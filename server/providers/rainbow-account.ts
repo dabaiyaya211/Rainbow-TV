@@ -12,6 +12,7 @@ import { createHash } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { readFile } from 'node:fs/promises';
 import { currentGeneration } from '../generation-tracking.ts';
+import { loopbackFetch } from '../loopback-fetch.ts';
 import { MissingProviderCredentialsError, VideoPendingError, VideoRecoveryAccessError } from './errors.ts';
 import type { OpenDesignVideoOptions } from './opendesign-video-options.ts';
 import type { AccountStatus, ModelDescriptor, ModelModality, VideoOrder } from '../../shared/types.ts';
@@ -92,6 +93,14 @@ function requireConfig(): RainbowConfig {
   return cfg;
 }
 
+/**
+ * A test backend on this computer is reached directly: a desktop system proxy (for example a
+ * VPN client on 127.0.0.1:7897) would otherwise receive the request. Remote backends use fetch.
+ */
+function rainbowFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  return new URL(url).hostname === '127.0.0.1' ? loopbackFetch(url, init) : fetch(url, init);
+}
+
 function headers(cfg: RainbowConfig, extra: Record<string, string> = {}) {
   return { Authorization: `Bearer ${cfg.token}`, ...extra };
 }
@@ -119,7 +128,7 @@ async function errorFrom(res: Response): Promise<RainbowApiError> {
 }
 
 async function call(cfg: RainbowConfig, method: string, path: string, signal?: AbortSignal) {
-  return fetch(cfg.apiUrl + path, {
+  return rainbowFetch(cfg.apiUrl + path, {
     method,
     headers: headers(cfg, { Accept: 'application/json' }),
     signal: signalWithTimeout(REQUEST_TIMEOUT_MS, signal),
@@ -425,7 +434,7 @@ export async function uploadRainbowAsset(cfg: RainbowConfig, input: string | Buf
   for (let attempt = 0; attempt < 3; attempt++) {
     signal?.throwIfAborted();
     try {
-      const res = await fetch(cfg.apiUrl + '/api/assets', {
+      const res = await rainbowFetch(cfg.apiUrl + '/api/assets', {
         method: 'POST',
         headers: headers(cfg, { 'Content-Type': mime }),
         body: new Uint8Array(bytes),
@@ -506,7 +515,7 @@ async function submitOnce(cfg: RainbowConfig, requestId: string, body: Record<st
     }
     let res: Response;
     try {
-      res = await fetch(cfg.apiUrl + '/api/generations', {
+      res = await rainbowFetch(cfg.apiUrl + '/api/generations', {
         method: 'POST',
         headers: headers(cfg, { 'Content-Type': 'application/json', Accept: 'application/json' }),
         body: JSON.stringify(body),
@@ -579,7 +588,7 @@ async function downloadRainbowVideo(cfg: RainbowConfig, taskId: string, expected
   for (let attempt = 0; attempt < 4; attempt++) {
     signal?.throwIfAborted();
     try {
-      const res = await fetch(`${cfg.apiUrl}/api/generations/${encodeURIComponent(taskId)}/content`, {
+      const res = await rainbowFetch(`${cfg.apiUrl}/api/generations/${encodeURIComponent(taskId)}/content`, {
         headers: headers(cfg),
         signal: signalWithTimeout(10 * 60_000, signal),
       });
