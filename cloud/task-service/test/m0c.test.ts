@@ -209,6 +209,26 @@ describe('M0-C Rainbow API v1 (simulated supplier)', () => {
   });
 });
 
+describe('M0-C supplier behaviour seen in the real run', () => {
+  test('supplier accepts first and rejects at status time (HTTP 400 on GET): task fails once, customer refunded, polling stops', async () => {
+    const env = await startEnv({ balanceUsd: 10 });
+    try {
+      const b0 = (await env.call('GET', '/api/account')).body.balance_quota;
+      const r = await env.call('POST', '/api/generations', { client_request_id: crid(), model: 'muse-video-2.0', prompt: 'late validation [mock:poll-400]', duration: 5, resolution: '720p' });
+      assert.equal(r.status, 202);
+      const t = await env.waitFor(r.body.id, ['failed', 'needs_review']);
+      assert.equal(t.status, 'failed');
+      assert.equal(t.error.message, 'prompt is required');
+      assert.equal(t.charged_quota, 0);
+      assert.equal((await env.call('GET', '/api/account')).body.balance_quota, b0, 'refunded in full');
+      const polls = env.mock.stats.polls;
+      await new Promise((res) => setTimeout(res, 300));
+      assert.equal(env.mock.stats.polls, polls, 'no more polling after the final answer');
+      assert.ok(t.events.some((e: any) => e.kind === 'upstream_failed' && e.detail.upstream?.task_id), 'supplier answer kept for billing checks');
+    } finally { await env.stop(); }
+  });
+});
+
 describe('M0-C safety limits', () => {
   test('spend cap: a generation that would push purchase cost over the cap is refused before any hold or upstream call', async () => {
     // muse-video-2.0 costs us $0.03/s: 5 s = $0.15. Cap $0.40 -> two fit ($0.30), the third ($0.45) does not.

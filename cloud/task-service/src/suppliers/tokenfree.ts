@@ -119,6 +119,18 @@ export class TokenFreeAdapter implements SupplierAdapter {
     }
     const retryAfterMs = parseRetryAfter(res.headers.get('retry-after'));
     if (!res.ok) {
+      // 造片工厂 accepts a POST first and validates later (seen 2026-12-19): a task with bad
+      // input then answers the status query with HTTP 400 {error:{message,type}, task_id}.
+      // That is a final failure of this task, not a hiccup: stop polling and settle it.
+      if (res.status === 400 || res.status === 422) {
+        let body: Record<string, any> | undefined;
+        try { body = await res.json() as Record<string, any>; } catch { /* not JSON */ }
+        if (body && body.error) {
+          const e = errorOf(body);
+          return { kind: 'failed', upstreamStatus: `http_${res.status}`, code: e.code || 'upstream_rejected', message: e.message || `HTTP ${res.status}`, raw: trimRaw(body) };
+        }
+        return { kind: 'transient', httpStatus: res.status, retryAfterMs, reason: `HTTP ${res.status}` };
+      }
       await res.body?.cancel();
       return { kind: 'transient', httpStatus: res.status, retryAfterMs, reason: `HTTP ${res.status}` };
     }

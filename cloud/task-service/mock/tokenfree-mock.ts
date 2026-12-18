@@ -10,6 +10,7 @@
 //   [mock:submit-timeout] creates the task but answers the POST too late (client times out)
 //   [mock:submit-500]   creates the task, then answers 500
 //   [mock:submit-400]   rejects parameters (no task)
+//   [mock:poll-400]     accepted, then every status query answers 400 {error} (late validation, like the real supplier)
 //   [mock:poll-flaky]   first status call 429 (Retry-After: 1), second 503, then normal
 //   [mock:download-flaky] first content download 503
 //   [mock:download-gone]  content always 404 (expired temporary file)
@@ -187,6 +188,7 @@ export async function startMockUpstream(o: MockOptions): Promise<MockUpstream> {
       const t = tasks.get(m[1]);
       if (!t) return json(res, 404, { error: { code: 'not_found', message: 'no such task' } });
       t.polls++;
+      if (tag(t, 'poll-400')) return json(res, 400, { error: { message: 'prompt is required', type: 'api_error' }, task_id: t.id, poll_url: `/v1/images/tasks/${t.id}` });
       if (tag(t, 'poll-flaky') && t.polls === 1) return json(res, 429, { error: { code: 'rate_limited' } }, { 'retry-after': '1' });
       if (tag(t, 'poll-flaky') && t.polls === 2) return json(res, 503, { error: { code: 'unavailable' } });
       const p = tag(t, 'poll-flaky') ? t.polls - 2 : t.polls;

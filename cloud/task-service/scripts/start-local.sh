@@ -33,7 +33,9 @@ export RTV_WALLET=newapi
 export NEWAPI_URL="${NEWAPI_URL:-http://127.0.0.1:3300}"
 export RTV_DATA_DIR="${RTV_DATA_DIR:-$TESTENV/task-service-data}"
 export RTV_PORT="${RTV_PORT:-3310}"
-export NODE_USE_ENV_PROXY=1   # honour HTTPS_PROXY for the real supplier if this machine needs one
+# Outbound proxy: by default honour HTTPS_PROXY. RTV_SUPPLIER_DIRECT=1 connects to the supplier
+# directly instead (2026-12-19: this machine's local proxy cut supplier POSTs after 5 s, GETs were fine).
+if [[ "${RTV_SUPPLIER_DIRECT:-0}" == "1" ]]; then unset NODE_USE_ENV_PROXY; else export NODE_USE_ENV_PROXY=1; fi
 
 NODE="node --disable-warning=ExperimentalWarning"
 if [[ -z "${TOKENFREE_API_KEY:-}" ]]; then
