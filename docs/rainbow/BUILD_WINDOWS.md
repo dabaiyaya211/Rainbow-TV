@@ -89,6 +89,8 @@ npm --prefix desktop run pack:dir                   # 免安装版
 | `pack:win` 打包 NSIS 安装包 | ✅ 打包过程中官方冒烟检查全部通过（服务、MCP、Pi 离线会话、视频合成、WebM 转 H.264） | 约 1.5 分钟 |
 | 运行打包好的 `win-unpacked\OpenTV.exe` | ✅ 首页正常 | — |
 
+**干净环境复验**：从 GitHub 下载本分支的 ZIP，解压到一个新文件夹，只运行 `scripts\rainbow\build-windows.ps1`（使用全新的 MSYS2 目录）。从下载工具链到生成安装包一共用时 **10 分 26 秒**，退出码 0，打包版能正常启动。
+
 产物：`OpenTV-0.1.3-win-x64-setup.exe`，164 MB（171,791,368 字节），未签名，SHA-256 `2cb06af3715c3c58e7c7c776e0957dbf2c40d1c5b32fb94572d483c39bee0492`（每次构建都会变）。
 
 启动截图和构建日志附在任务 RAI-1 里。截图里本机 OpenDesign 账户信息已遮掉。安装包不放进仓库，也没有对外发布。
