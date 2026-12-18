@@ -50,4 +50,6 @@ else
   : "${RTV_SPEND_CAP_USD:?real supplier: set RTV_SPEND_CAP_USD to the approved test spend cap}"
   echo "real supplier; spend cap \$${RTV_SPEND_CAP_USD}; relay public URL: ${RTV_RELAY_PUBLIC_URL:-<none: reference uploads disabled>}"
 fi
+# PID file so stop scripts kill exactly this process (other people may run their own copies).
+echo $$ > "$TESTENV/task-service.pid"
 exec $NODE "$HERE/src/main.ts" >> "$LOGS/task-service.log" 2>&1

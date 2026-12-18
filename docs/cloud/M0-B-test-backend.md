@@ -54,7 +54,8 @@ node cloud/newapi/bootstrap.ts
 setsid nohup cloud/task-service/scripts/start-local.sh > $RTV_TESTENV/start-task-service.out 2>&1 &
 
 # 停止：结束对应进程
-pkill -f new-api-v1.0.0-rc.53 ; kill $(cat $RTV_TESTENV/mock-tokenfree.pid) ; pkill -f task-service/src/main.ts
+kill $(cat $RTV_TESTENV/task-service.pid) $(cat $RTV_TESTENV/mock-tokenfree.pid) ; pkill -f new-api-v1.0.0-rc.53
+# 只按 PID 文件停止自己的进程；不要用 pkill 按名字匹配，会误杀别人在同一台机器上起的副本
 ```
 
 需要 Node.js ≥ 24.2，没有其他依赖（不用 `npm install`）。
