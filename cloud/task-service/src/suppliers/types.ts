@@ -59,6 +59,8 @@ export interface SupplierAdapter {
   listModels(): Promise<UpstreamModel[]>;
   submit(req: GenerationRequest, ctx: { taskId: string }): Promise<SubmitResult>;
   poll(upstreamId: string): Promise<PollResult>;
+  /** Supplier account balance, if the supplier exposes it (for billing reconciliation). Free, read-only. */
+  usage?(): Promise<{ balanceUsd: number | null; raw: unknown }>;
   /** Stream the finished video to destPath. */
   download(upstreamId: string, destPath: string): Promise<DownloadResult>;
 }

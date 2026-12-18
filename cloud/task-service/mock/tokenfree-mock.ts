@@ -142,6 +142,9 @@ export async function startMockUpstream(o: MockOptions): Promise<MockUpstream> {
         : models.map((m) => ({ object: 'model', ...m }));
       return json(res, 200, { object: 'list', data });
     }
+    if (req.method === 'GET' && path === '/v1/usage') {
+      return json(res, 200, { balance: 100, remaining: 100, unit: 'USD', planName: 'mock', usage: { total: { requests: stats.submits } } });
+    }
     if (req.method === 'POST' && path === '/v1/videos') {
       const b = await body(req);
       stats.submits++;

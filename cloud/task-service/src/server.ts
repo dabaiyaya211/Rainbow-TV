@@ -133,6 +133,14 @@ export async function startApp(cfg: Config, opts: StartOptions = {}): Promise<Ap
       m = /^\/admin\/accounts\/([\w-]{1,64})\/sessions$/.exec(path);
       if (m && method === 'POST') return send(res, 201, sessions.issue(m[1], 'admin'));
       if (method === 'GET' && path === '/admin/spend') return send(res, 200, tasks.spendSummary());
+      if (method === 'GET' && path === '/admin/suppliers/usage') {
+        const out: Record<string, unknown> = {};
+        for (const [id, a] of suppliers) {
+          if (!a.usage) { out[id] = { supported: false }; continue; }
+          try { out[id] = { supported: true, at: Date.now(), ...(await a.usage()) }; } catch (err) { out[id] = { supported: true, error: (err as Error).message }; }
+        }
+        return send(res, 200, out);
+      }
       if (method === 'GET' && path === '/admin/assets') {
         return send(res, 200, { relay: { store: assets.blob.kind, base_url: assets.baseUrl, listen_url: assets.relayListenUrl, links_usable: assets.linksUsable, recent_requests: assets.relayLog.slice(-100) }, data: store.listAssets(200).map((a) => ({ ...assets.view(a), account_id: a.account_id, fetch_count: a.fetch_count, last_fetch_at: a.last_fetch_at, delete_reason: a.delete_reason })) });
       }

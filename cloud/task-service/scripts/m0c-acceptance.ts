@@ -63,6 +63,9 @@ log(`logged in as account ${login.body.account_id}`);
 const health = (await call('GET', '/healthz', { noAuth: true })).body;
 const balanceBefore = (await call('GET', '/api/account')).body.balance;
 const spendBefore = (await call('GET', '/admin/spend', { admin: true })).body;
+const supplierUsage = async (): Promise<any> => (await call('GET', '/admin/suppliers/usage', { admin: true })).body;
+const supplierBefore = await supplierUsage();
+rec.supplier_before = supplierBefore;
 rec.balance_before = balanceBefore;
 rec.spend_before = { cap_usd: spendBefore.cap_usd, committed_usd: spendBefore.committed_usd };
 rec.health = health;
@@ -167,6 +170,12 @@ rec.money = {
   purchase_cost_usd: Math.round(rec.runs.reduce((s: number, x: any) => s + (x.admin?.cost_usd ?? 0), 0) * 1e6) / 1e6,
 };
 rec.reconcile = (await call('GET', '/admin/reconcile', { admin: true })).body;
+// Supplier side: its wallet balance drop should equal our recorded purchase cost.
+const supplierAfter = await supplierUsage();
+rec.supplier_after = supplierAfter;
+const sb = supplierBefore?.tokenfree?.balanceUsd; const sa = supplierAfter?.tokenfree?.balanceUsd;
+rec.money.supplier_balance_drop_usd = typeof sb === 'number' && typeof sa === 'number' ? Math.round((sb - sa) * 1e8) / 1e8 : null;
+rec.money.supplier_matches_cost = rec.money.supplier_balance_drop_usd === null ? null : Math.abs(rec.money.supplier_balance_drop_usd - rec.money.purchase_cost_usd) < 0.005;
 const spendAfter = (await call('GET', '/admin/spend', { admin: true })).body;
 rec.spend_after = { cap_usd: spendAfter.cap_usd, committed_usd: spendAfter.committed_usd, remaining_usd: spendAfter.remaining_usd };
 log(`balance after: ${balanceAfter.quota} (drop ${rec.money.balance_drop_quota}; charged ${charged}; matches=${rec.money.balance_matches_ledger}); purchase cost $${rec.money.purchase_cost_usd}`);
@@ -226,6 +235,9 @@ if (RECORD) {
   L.push(`- 客户余额（New API）：之前 ${q(balanceBefore.quota)}，之后 ${q(balanceAfter.quota)}，**减少 ${q(rec.money.balance_drop_quota)}**`);
   L.push(`- 账本扣费合计：${q(charged)}${held ? `；仍冻结 ${q(held)}` : ''} → 余额变化与账本${rec.money.balance_matches_ledger ? '**一致**' : '**不一致**'}`);
   L.push(`- 我们的采购成本合计（按实际秒数 × 采购单价）：**$${rec.money.purchase_cost_usd}**`);
+  if (rec.money.supplier_balance_drop_usd !== null) {
+    L.push(`- 供应商钱包（\`GET /v1/usage\`）：之前 $${supplierBefore.tokenfree.balanceUsd}，之后 $${supplierAfter.tokenfree.balanceUsd}，**减少 $${rec.money.supplier_balance_drop_usd}** → 与我们记录的采购成本${rec.money.supplier_matches_cost ? '**一致**' : '**不一致，需核对**'}`);
+  }
   L.push(`- 后台对账 \`/admin/reconcile\`：${rec.reconcile.ok ? '**无问题**' : `有 ${rec.reconcile.problems.length} 项待处理`}`, '');
   L.push('### 账本明细', '');
   for (const r of rec.runs.filter((x: any) => x.admin)) {

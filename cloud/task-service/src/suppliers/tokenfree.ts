@@ -63,6 +63,16 @@ export class TokenFreeAdapter implements SupplierAdapter {
     return list.filter((m) => typeof m?.id === 'string').map((m) => parseModel(m));
   }
 
+  /** GET /v1/usage: wallet balance in USD (checked 2026-12-19: {balance, remaining, unit: "USD", usage: {...}}). */
+  async usage(): Promise<{ balanceUsd: number | null; raw: unknown }> {
+    const res = await fetch(`${this.base}/v1/usage`, { headers: this.authHeaders(), signal: AbortSignal.timeout(this.o.requestTimeoutMs) });
+    if (!res.ok) { await res.body?.cancel(); throw new Error(`GET /v1/usage: HTTP ${res.status}`); }
+    const body = await res.json() as Record<string, any>;
+    const unit = String(body.unit ?? 'USD').toUpperCase();
+    const bal = toNum(body.remaining) ?? toNum(body.balance);
+    return { balanceUsd: unit === 'USD' && bal !== undefined ? bal : null, raw: { balance: body.balance, remaining: body.remaining, unit: body.unit, usage_total: body.usage?.total ?? null } };
+  }
+
   async submit(req: GenerationRequest, ctx: { taskId: string }): Promise<SubmitResult> {
     const payload: Record<string, unknown> = {
       model: req.model, prompt: req.prompt, duration: req.duration, resolution: req.resolution,
