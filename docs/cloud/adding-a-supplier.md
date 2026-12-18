@@ -41,7 +41,7 @@
 
 ## 4. 定价
 
-在 `config/pricing.json` 里为新模型加 `"<供应商id>/<模型id>": { "cost_usd_per_second": …, "price_usd_per_second": …, "min_seconds": …, "max_seconds": …, "resolutions": [...] }`（供应商目录里已经给出的范围可以不写）。没有定价的模型会显示为不可用，客户无法下单（这是有意的：防止按 0 元卖出去）。暂时不想卖的模型加 `"hidden": true`。
+在 `config/pricing.json` 里为新模型加 `"<供应商id>/<模型id>": { "cost_usd_per_second": …, "price_usd_per_second": …, "min_seconds": …, "max_seconds": …, "resolutions": [...] }`（供应商目录里已经给出的范围可以不写）。没有定价的模型客户看不到、也无法下单（这是有意的：防止按 0 元卖出去）。暂时不想卖的模型加 `"hidden": true`；供应商保留的旧名字用 `"alias_of": "<供应商id>/<正式模型id>"` 标记，对客户隐藏。
 
 在 `pricing.json` 的 `suppliers` 里为这家配失败计费规则：先用默认 `{"failure_billing": "refund_all"}`；确认了供应商失败时扣不扣钱、扣多少写在哪个字段后，在适配器 `poll()` 的失败结果里填 `chargedSeconds` / `chargedUsd`，再改成 `"follow_upstream"`（规则见 [M0-B-test-backend.md](M0-B-test-backend.md) 的"失败计费规则"一节）。
 

@@ -16,6 +16,8 @@ NEWAPI_VERSION="${NEWAPI_VERSION:-v1.0.0-rc.53}"
 NEWAPI_SHA256="${NEWAPI_SHA256:-d44f4b89220c9f42363aa763dc085fa381b0fd59938ab0488be6c7a76d534d15}"
 NEWAPI_PORT="${NEWAPI_PORT:-3300}"
 TESTENV="${RTV_TESTENV:?set RTV_TESTENV to the test environment directory (outside the repo)}"
+mkdir -p "$TESTENV"
+TESTENV="$(cd "$TESTENV" && pwd)"   # absolute: we cd into the data dir before exec
 
 BIN_DIR="$TESTENV/bin"
 DATA_DIR="$TESTENV/newapi-data"

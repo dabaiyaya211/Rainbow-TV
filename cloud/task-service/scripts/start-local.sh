@@ -11,6 +11,7 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TESTENV="${RTV_TESTENV:?set RTV_TESTENV}"
+mkdir -p "$TESTENV"; TESTENV="$(cd "$TESTENV" && pwd)"
 SECRETS="$TESTENV/task-service.secret.env"
 LOGS="$TESTENV/logs"
 mkdir -p "$LOGS"

@@ -19,6 +19,8 @@ export interface CatalogModel {
   unavailableReason?: string;
   /** Taken off sale in the pricing file: not listed to customers, no new tasks. */
   hidden: boolean;
+  /** Set when this supplier model id is an old name for another model; implies hidden. */
+  aliasOf?: string;
   /** Customer price in New API quota units per second (integer). */
   priceQuotaPerSecond: number;
   priceUsdPerSecond: number;
@@ -66,14 +68,15 @@ export class Catalog {
     const cost = p.cost_usd_per_second ?? m.costUsdPerSecond;
     const price = p.price_usd_per_second ?? (cost !== undefined ? cost * pricing.default_markup : undefined);
     const base = {
-      id: key, supplier, model: m.id, hidden: p.hidden === true,
+      id: key, supplier, model: m.id, hidden: p.hidden === true || !!p.alias_of,
+      ...(p.alias_of ? { aliasOf: p.alias_of } : {}),
       // Our file can narrow or fill in limits the supplier does not report.
       minSeconds: p.min_seconds ?? m.minSeconds,
       maxSeconds: p.max_seconds ?? m.maxSeconds,
       resolutions: p.resolutions ?? m.resolutions,
     };
     if (base.hidden) {
-      return { ...base, available: false, unavailableReason: 'hidden', priceQuotaPerSecond: 0, priceUsdPerSecond: 0, costUsdMicrosPerSecond: 0 };
+      return { ...base, available: false, unavailableReason: base.aliasOf ? 'alias' : 'hidden', priceQuotaPerSecond: 0, priceUsdPerSecond: 0, costUsdMicrosPerSecond: 0 };
     }
     if (cost === undefined || price === undefined) {
       return { ...base, available: false, unavailableReason: 'no_price_configured', priceQuotaPerSecond: 0, priceUsdPerSecond: 0, costUsdMicrosPerSecond: 0 };
@@ -102,7 +105,12 @@ export class Catalog {
     await Promise.all(jobs);
   }
 
-  /** Customer view leaves hidden models out; the admin view (includeHidden) shows them. */
+  /**
+   * Customer view lists only models that are on sale: hidden models, aliases and
+   * models with no configured price are left out, so a model the supplier adds
+   * later stays invisible until we price it. The admin view (includeHidden) shows
+   * everything with the reason.
+   */
   async list(o: { includeHidden?: boolean } = {}): Promise<{ models: CatalogModel[]; suppliers: SupplierCatalogState[] }> {
     await this.refresh();
     const pricing = this.pricing();
@@ -111,14 +119,14 @@ export class Catalog {
     for (const st of this.state.values()) {
       for (const m of st.upstream) {
         const joined = this.join(st.supplier, m, pricing);
-        if (o.includeHidden || !joined.hidden) models.push(joined);
+        if (o.includeHidden || joined.available) models.push(joined);
       }
       suppliers.push({ supplier: st.supplier, fetchedAt: st.fetchedAt, error: st.error });
     }
     return { models, suppliers };
   }
 
-  /** Accepts "<supplier>/<model>" or a bare model id when exactly one supplier offers it. Hidden models resolve as unknown. */
+  /** Accepts "<supplier>/<model>" or a bare model id when exactly one supplier offers it. Hidden, alias and unpriced models resolve as unknown. */
   async resolve(requested: string): Promise<CatalogModel | { error: string }> {
     const { models } = await this.list();
     const exact = models.find((m) => m.id === requested);

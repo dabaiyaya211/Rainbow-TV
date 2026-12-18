@@ -24,6 +24,8 @@ const MOCK_KEY = 'mock-key-not-a-secret';
 const dataDir = mkdtempSync(join(tmpdir(), 'rtv-e2e-'));
 // bareModels: like the real 造片工厂 (checked 2026-12-19), /v1/models returns ids only.
 const mock = await startMockUpstream({ apiKey: MOCK_KEY, hangMs: 3_000, pollIntervalSeconds: 8, bareModels: true });
+// Same six names the real supplier returned on 2026-12-19 (the three below have no price in the supplier docs).
+for (const id of ['muse-video', 'magi-2', 'wan3-t']) mock.models.push({ id, min_duration: 1, max_duration: 10, resolutions: ['720p'] });
 // Editable copy of the pricing file: scenarios 9–10 change it while the service runs.
 const pricingFile = join(dataDir, 'pricing.json');
 copyFileSync(resolve(import.meta.dirname, '../config/pricing.json'), pricingFile);
@@ -85,6 +87,19 @@ async function scenario(name: string, expect: string, fn: (row: Row) => Promise<
 const ledgerLine = (t: any) => t.ledger.map((l: any) => `${l.type} ${l.amount_quota} (${usd(l.amount_quota)}) [${l.wallet_status}]${l.cost_usd_micros ? ` cost $${l.cost_usd_micros / 1e6}` : ''}`).join(' → ');
 
 const startBalance = await newApiBalance();
+
+await scenario('0. 模型目录（上游给 6 个模型名）', '客户只看到 3 个有价格的模型；muse-video 是 muse-video-2.0 的旧名字、magi-2/wan3-t 无价格，都隐藏且不能下单', async (row) => {
+  const ids = (await api('GET', '/api/models')).body.data.map((m: any) => m.id).sort();
+  check(row, JSON.stringify(ids) === JSON.stringify(['tokenfree/muse-video-2.0', 'tokenfree/omni-1.2-flash', 'tokenfree/seedance-2.5']), `客户看到：${ids.join('、')}`);
+  const adm = (await admin('GET', '/admin/catalog')).body.models;
+  const hiddenOnes = adm.filter((m: any) => m.hidden).map((m: any) => `${m.model}（${m.aliasOf ? `别名→${m.aliasOf}` : '隐藏'}）`);
+  check(row, hiddenOnes.length === 3, `管理员看到的隐藏模型：${hiddenOnes.join('、')}`);
+  const b0 = await newApiBalance();
+  const s0 = mock.stats.submits;
+  const codes: string[] = [];
+  for (const model of ['muse-video', 'magi-2', 'wan3-t']) codes.push(`${model}→${(await api('POST', '/api/generations', body({ model, duration: 4 }))).status}`);
+  check(row, codes.every((c) => c.endsWith('400')) && mock.stats.submits === s0 && (await newApiBalance()) === b0, `下单被拒：${codes.join('、')}；上游未收到提交，余额未变`);
+});
 
 await scenario('1. 正常生成（10 秒）', '预扣 10 秒 → 成功 → 按实际 10 秒扣费', async (row) => {
   const b0 = await newApiBalance();

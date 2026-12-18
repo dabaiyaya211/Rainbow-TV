@@ -10,6 +10,8 @@ export interface PricingEntry {
   price_usd_per_second?: number;
   /** Take the model off sale: not listed, no new tasks. Running tasks finish normally. */
   hidden?: boolean;
+  /** Old/alternate supplier name for another model (e.g. muse-video -> muse-video-2.0). Always hidden from customers so one model is not listed twice. */
+  alias_of?: string;
   /** Limits from the supplier's documentation, used when its /v1/models does not report them. */
   min_seconds?: number;
   max_seconds?: number;

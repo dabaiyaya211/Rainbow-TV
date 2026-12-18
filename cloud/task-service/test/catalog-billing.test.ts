@@ -65,6 +65,35 @@ describe('catalog: real-supplier shape, documented limits, hide switch', () => {
     assert.equal(env.mock.stats.submits, s0, 'nothing sent upstream');
   });
 
+  test('real supplier list (6 ids): customers see only the 3 priced models; muse-video is an alias, magi-2/wan3-t hidden', async () => {
+    for (const id of ['muse-video', 'magi-2', 'wan3-t']) env.mock.models.push({ id, min_duration: 1, max_duration: 10, resolutions: ['720p'] });
+    try {
+      await env.admin('POST', '/admin/catalog/refresh');
+      const ids = (await env.call('GET', '/api/models')).body.data.map((m: any) => m.id).sort();
+      assert.deepEqual(ids, ['tokenfree/muse-video-2.0', 'tokenfree/omni-1.2-flash', 'tokenfree/seedance-2.5']);
+      const admin = (await env.admin('GET', '/admin/catalog')).body.models;
+      const alias = admin.find((m: any) => m.id === 'tokenfree/muse-video');
+      assert.equal(alias.hidden, true);
+      assert.equal(alias.aliasOf, 'tokenfree/muse-video-2.0');
+      assert.equal(alias.unavailableReason, 'alias');
+      for (const id of ['tokenfree/magi-2', 'tokenfree/wan3-t']) {
+        const m = admin.find((x: any) => x.id === id);
+        assert.equal(m.hidden, true, `${id} hidden`);
+        assert.equal(m.unavailableReason, 'hidden');
+      }
+      const s0 = env.mock.stats.submits;
+      for (const model of ['muse-video', 'magi-2', 'wan3-t']) {
+        const rej = await env.call('POST', '/api/generations', req({ model, duration: 4 }));
+        assert.equal(rej.status, 400, model);
+        assert.equal(rej.body.error.code, 'unknown_model', model);
+      }
+      assert.equal(env.mock.stats.submits, s0, 'hidden/alias models never reach the supplier');
+    } finally {
+      env.mock.models.splice(3);
+      await env.admin('POST', '/admin/catalog/refresh');
+    }
+  });
+
   test('hide a model by editing the pricing file: gone from the list, no new tasks, back when unhidden', async () => {
     const ok = await env.call('POST', '/api/generations', req({ prompt: 'running before hide [mock:slow]' }));
     assert.equal(ok.status, 202);

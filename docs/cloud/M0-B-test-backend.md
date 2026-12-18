@@ -42,7 +42,7 @@ New API 自带视频任务转发，但是：(1) 它不按"实际生成秒数"结
 
 ```bash
 cd Rainbow-TV                     # 仓库目录
-export RTV_TESTENV=../rainbow-tv-testenv
+export RTV_TESTENV=../rainbow-tv-testenv   # 相对路径也可以，脚本会自动换成绝对路径
 
 # 1) New API（首次会下载官方程序并核对校验和）
 setsid nohup cloud/newapi/start-local.sh > $RTV_TESTENV/newapi-stdout.log 2>&1 &
@@ -62,14 +62,14 @@ pkill -f new-api-v1.0.0-rc.53 ; kill $(cat $RTV_TESTENV/mock-tokenfree.pid) ; pk
 ## 怎么验收（不懂代码也能做）
 
 1. **打开 New API 后台**：浏览器访问 http://localhost:3300 ，用 `rtvadmin` 登录（密码在 `admin.secret.env`）。在"用户管理"里能看到 `demo-customer`（id=2）和它的余额。
-2. **看测试记录**：[M0-B-test-record.md](M0-B-test-record.md)。它是脚本自动生成的，11 个场景都连着真实的 New API 余额跑：正常、时长变短、失败退款、失败但上游扣了我们的钱、重复提交、提交超时、提交 500、轮询 429/503、余额不足、把失败规则改成"跟上游走"、下架模型。开头核对"New API 实际少掉的钱 = 我们账本记的扣费合计"。
+2. **看测试记录**：[M0-B-test-record.md](M0-B-test-record.md)。它是脚本自动生成的，12 个场景都连着真实的 New API 余额跑：模型目录（客户只看到 3 个有价格的模型）、正常、时长变短、失败退款、失败但上游扣了我们的钱、重复提交、提交超时、提交 500、轮询 429/503、余额不足、把失败规则改成"跟上游走"、下架模型。开头核对"New API 实际少掉的钱 = 我们账本记的扣费合计"。
 3. **自己重跑一遍**（约 1 分钟，不花钱）：
    ```bash
    set -a; source $RTV_TESTENV/task-service.secret.env; set +a
    RTV_DEMO_ACCOUNT=2 node cloud/task-service/scripts/e2e-newapi.ts --out /tmp/record.md
    ```
    跑完后，在 New API 后台刷新 demo-customer，余额会减少 $2.625（就是记录里写的扣费合计）。
-4. **自动化测试**（29 项，含超时/重复提交防护、失败计费规则、下架开关）：
+4. **自动化测试**（30 项，含超时/重复提交防护、失败计费规则、下架开关、模型目录隐藏规则）：
    ```bash
    cd cloud/task-service && npm test
    ```
@@ -80,7 +80,7 @@ pkill -f new-api-v1.0.0-rc.53 ; kill $(cat $RTV_TESTENV/mock-tokenfree.pid) ; pk
 
 | 接口 | 说明 |
 | --- | --- |
-| `GET /api/models` | 模型目录：实时读取供应商 `GET /v1/models`（缓存 10 分钟），再合并价格表 `cloud/task-service/config/pricing.json`。供应商有、但我们没定价的模型显示为不可用；价格表里标了 `"hidden": true` 的模型不显示。 |
+| `GET /api/models` | 模型目录：实时读取供应商 `GET /v1/models`（缓存 10 分钟），再合并价格表 `cloud/task-service/config/pricing.json`。**客户只看到在售的模型**：供应商有、但我们没定价的模型，以及价格表里标了 `"hidden": true` 或 `"alias_of"` 的模型，都不显示、也不能下单。这样供应商以后新增模型时，在我们定价之前客户看不到。 |
 | `GET /api/account` | 当前余额（New API 额度；1 美元 = 500 000 额度） |
 | `POST /api/generations` | 提交生成。必填 `client_request_id`（同一请求重试时必须用同一个值）、`model`、`prompt`、`duration`、`resolution`；可选 `ratio`、`reference_images`/`reference_videos`/`reference_audios`（HTTPS 数组）、`input_reference`、`last_frame`。返回 202 + 任务。余额不足 402；参数错误 400；同一编号换了内容 409。 |
 | `GET /api/generations/{id}` | 查询状态 |
@@ -90,7 +90,7 @@ pkill -f new-api-v1.0.0-rc.53 ; kill $(cat $RTV_TESTENV/mock-tokenfree.pid) ; pk
 | `GET /admin/generations[?status=submit_unknown,needs_review]` | 任务列表 / 待处理列表 |
 | `GET /admin/generations/{id}` | 任务详情：上游编号、采购成本、账本、全部事件 |
 | `POST /admin/generations/{id}/resolve` | 人工处理（见下） |
-| `GET /admin/catalog` | 管理员看到的完整模型目录（含已下架的，标 `hidden`），以及价格表是否有改坏（`pricing_file_error`） |
+| `GET /admin/catalog` | 管理员看到的完整模型目录（含已下架、别名和没定价的，分别标 `hidden` / `aliasOf` / `unavailableReason`），以及价格表是否有改坏（`pricing_file_error`） |
 | `POST /admin/catalog/refresh` | 立即重新读取供应商模型目录 |
 
 任务状态：`queued`（排队）→ `running`（生成中）→ `downloading`（取回成片）→ `settling`（退款处理中）→ `succeeded` / `failed`；另有 `submit_unknown`（提交结果不明，等人工）和 `needs_review`（需要人工判断）。
@@ -128,6 +128,19 @@ pkill -f new-api-v1.0.0-rc.53 ; kill $(cat $RTV_TESTENV/mock-tokenfree.pid) ; pk
 - 新的生成请求返回 400（未知模型），不预扣、不调用上游；
 - 已经在跑的任务不受影响，照常完成和结算；
 - 删掉 `"hidden"` 即恢复上架。
+
+**别名**：供应商给同一个模型保留的旧名字，用 `"alias_of": "<供应商id>/<正式模型id>"` 标记，永远对客户隐藏（避免同一个模型出现两次）。
+
+**阶段 0 的模型上架情况（CEO 2026-12-18 决定）**
+
+| 上游模型名 | 客户能否看到 / 下单 | 原因 |
+|---|---|---|
+| `muse-video-2.0` | ✅ 在售 | 有资料：720p，1–60 秒，采购 $0.03/秒 |
+| `omni-1.2-flash` | ✅ 在售 | 有资料：720p，3–15 秒，采购 $0.10/秒 |
+| `seedance-2.5` | ✅ 在售 | 有资料：480p/720p，4–30 秒，采购 $0.65/秒（阶段 0 测试只用 480p） |
+| `muse-video` | ❌ 隐藏（`alias_of`） | 供应商资料写明是 muse-video-2.0 的旧名字 |
+| `magi-2` | ❌ 隐藏（`hidden`） | 资料里没有价格和能力说明；拿到后在 `pricing.json` 补上价格/范围并删掉 `hidden` 即可上架 |
+| `wan3-t` | ❌ 隐藏（`hidden`） | 同上 |
 
 价格表如果改坏了（不是合法 JSON、规则值写错），服务会**忽略这次修改、继续用上一个正确版本**，并在 `GET /admin/catalog` 的 `pricing_file_error` 里提示。`quota_per_usd`（1 美元 = 多少额度）运行中不能改，必须重启。
 
@@ -168,7 +181,7 @@ node --disable-warning=ExperimentalWarning cloud/task-service/scripts/check-upst
 因此：
 
 - 时长/分辨率范围和采购价写在 `config/pricing.json` 里（来自老板提供的接口资料），提交前就在我们这边拦下超范围请求，不再只靠上游返回 400。
-- `muse-video`、`magi-2`、`wan3-t` 资料里没有价格和范围，后台显示为"不可用"、不接单。要上架，需要 CEO 提供它们的采购价、售价和时长/分辨率范围，加到 `pricing.json` 即可（不用改代码）。
+- `muse-video` 是 `muse-video-2.0` 的旧名字，按别名隐藏；`magi-2`、`wan3-t` 资料里没有价格和范围，阶段 0 隐藏、不测试（CEO 2026-12-18 决定，见上方"阶段 0 的模型上架情况"）。以后要上架，在 `pricing.json` 补上采购价、售价和时长/分辨率范围并删掉 `hidden` 即可（不用改代码）。
 
 **不要**在没有 CEO 批准测试花费上限之前，带着真实密钥启动任务服务（那会允许真实付费生成，属于 M0-C）。
 

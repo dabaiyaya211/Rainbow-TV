@@ -40,9 +40,10 @@ describe('M0-B task service with simulated 造片工厂', () => {
     const priced = models.find((m: any) => m.id === 'tokenfree/brand-new-model');
     assert.equal(priced.available, true);
     assert.ok(Math.abs(priced.price_per_second.usd - 0.3) < 1e-9, 'price = upstream cost x default markup 1.5');
-    const unpriced = models.find((m: any) => m.id === 'tokenfree/unpriced-model');
-    assert.equal(unpriced.available, false);
-    assert.equal(unpriced.unavailable_reason, 'no_price_configured');
+    assert.ok(!models.some((m: any) => m.id === 'tokenfree/unpriced-model'), 'a model with no price is not listed to customers');
+    const unpriced = (await env.admin('GET', '/admin/catalog')).body.models.find((m: any) => m.id === 'tokenfree/unpriced-model');
+    assert.equal(unpriced.available, false, 'operators see it, marked unavailable');
+    assert.equal(unpriced.unavailableReason, 'no_price_configured');
     const submitsBefore = env.mock.stats.submits;
     const rej = await env.call('POST', '/api/generations', req({ model: 'unpriced-model', duration: 4 }));
     assert.equal(rej.status, 400);
