@@ -3,7 +3,7 @@ import { createReadStream } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Catalog } from './catalog.ts';
-import type { Config } from './config.ts';
+import { type Config, LivePricing } from './config.ts';
 import { Store } from './db.ts';
 import { buildSuppliers } from './suppliers/registry.ts';
 import type { SupplierAdapter } from './suppliers/types.ts';
@@ -58,7 +58,8 @@ export async function startApp(cfg: Config, opts: StartOptions = {}): Promise<Ap
   const store = new Store(cfg.dataDir);
   const suppliers = opts.suppliers ?? buildSuppliers(cfg);
   const wallet: Wallet = opts.wallet ?? (cfg.wallet.kind === 'newapi' ? new NewApiWallet(cfg.wallet.url, cfg.wallet.pat) : new LocalWallet(store));
-  const catalog = new Catalog(suppliers, cfg.pricing, cfg.catalogTtlMs);
+  const live = cfg.pricingFile ? new LivePricing(cfg.pricingFile, cfg.pricing) : undefined;
+  const catalog = new Catalog(suppliers, live ? () => live.get() : () => cfg.pricing, cfg.catalogTtlMs);
   const tasks = new TaskService(store, wallet, suppliers, catalog, cfg);
   tasks.recoverOnStartup();
 
@@ -77,9 +78,9 @@ export async function startApp(cfg: Config, opts: StartOptions = {}): Promise<Ap
         const rows = status ? store.tasksWithStatus(status.split(',') as never) : store.listTasks(200);
         return send(res, 200, { data: rows.map((t) => tasks.view(t)).map((v, i) => ({ ...v, account_id: rows[i].account_id, upstream_id: rows[i].upstream_id, review_reason: rows[i].review_reason })) });
       }
-      if (method === 'POST' && path === '/admin/catalog/refresh') {
-        await catalog.refresh(true);
-        return send(res, 200, await catalog.list());
+      if ((method === 'POST' && path === '/admin/catalog/refresh') || (method === 'GET' && path === '/admin/catalog')) {
+        if (method === 'POST') await catalog.refresh(true);
+        return send(res, 200, { ...(await catalog.list({ includeHidden: true })), pricing_file_error: live?.lastError ?? null });
       }
       let m = /^\/admin\/generations\/([\w-]+)$/.exec(path);
       if (m && method === 'GET') {

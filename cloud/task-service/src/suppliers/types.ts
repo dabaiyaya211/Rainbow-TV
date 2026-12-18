@@ -36,7 +36,12 @@ export type SubmitResult =
 export type PollResult =
   | { kind: 'queued' | 'running'; upstreamStatus: string; progress?: number }
   | { kind: 'succeeded'; upstreamStatus: string; actualSeconds?: number }
-  | { kind: 'failed'; upstreamStatus: string; code: string; message: string }
+  /**
+   * The supplier gave up. chargedSeconds / chargedUsd: what the supplier says it
+   * billed us for this failed task (0 = nothing). Leave both undefined when the
+   * supplier does not say; the per-supplier failure rule decides what happens.
+   */
+  | { kind: 'failed'; upstreamStatus: string; code: string; message: string; chargedSeconds?: number; chargedUsd?: number }
   /** Could not get an answer this time (429/5xx/timeout/404). Keep asking about the SAME id. */
   | { kind: 'transient'; httpStatus?: number; retryAfterMs?: number; reason: string };
 

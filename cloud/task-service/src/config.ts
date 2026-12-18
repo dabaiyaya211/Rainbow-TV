@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 export type Env = Record<string, string | undefined>;
@@ -8,12 +8,33 @@ export interface PricingEntry {
   cost_usd_per_second?: number;
   /** What we charge the customer per generated second (USD). Optional: falls back to cost x default_markup. */
   price_usd_per_second?: number;
+  /** Take the model off sale: not listed, no new tasks. Running tasks finish normally. */
+  hidden?: boolean;
+  /** Limits from the supplier's documentation, used when its /v1/models does not report them. */
+  min_seconds?: number;
+  max_seconds?: number;
+  resolutions?: string[];
+}
+
+/**
+ * What the customer pays when the supplier reports a FAILED generation.
+ *  - refund_all (default): always refund the whole hold.
+ *  - follow_upstream: charge the customer for what the supplier says it charged us
+ *    (0 -> full refund). If the supplier does not say, use failure_charge_unreported.
+ */
+export type FailureBilling = 'refund_all' | 'follow_upstream';
+export interface SupplierBilling {
+  failure_billing?: FailureBilling;
+  /** follow_upstream only: what to do when the supplier does not report a charge. Default refund_all. */
+  failure_charge_unreported?: 'refund_all' | 'review';
 }
 export interface Pricing {
   quota_per_usd: number;
   default_markup: number;
   /** keyed by "<supplier>/<model>" */
   models: Record<string, PricingEntry>;
+  /** keyed by supplier id */
+  suppliers: Record<string, SupplierBilling>;
 }
 
 export interface SupplierConfig {
@@ -36,7 +57,9 @@ export interface Config {
   adminKey: string;
   wallet: WalletConfig;
   suppliers: SupplierConfig[];
+  /** Startup pricing. When pricingFile is set, edits to that file apply without a restart. */
   pricing: Pricing;
+  pricingFile?: string;
   pollMinMs: number;
   pollMaxMs: number;
   pollBackoffMaxMs: number;
@@ -57,10 +80,59 @@ const num = (v: string | undefined, d: number): number => {
   return n;
 };
 
+const FAILURE_MODES = new Set(['refund_all', 'follow_upstream']);
+const UNREPORTED_MODES = new Set(['refund_all', 'review']);
+
 export function loadPricing(path: string): Pricing {
   const raw = JSON.parse(readFileSync(path, 'utf8')) as Pricing;
   if (!raw.quota_per_usd || !raw.models) throw new Error(`invalid pricing file ${path}`);
-  return { quota_per_usd: raw.quota_per_usd, default_markup: raw.default_markup ?? 1, models: raw.models };
+  const suppliers = raw.suppliers ?? {};
+  for (const [id, b] of Object.entries(suppliers)) {
+    if (id.startsWith('_') || !b || typeof b !== 'object') continue;
+    if (b.failure_billing !== undefined && !FAILURE_MODES.has(b.failure_billing)) throw new Error(`${path}: suppliers.${id}.failure_billing must be refund_all or follow_upstream`);
+    if (b.failure_charge_unreported !== undefined && !UNREPORTED_MODES.has(b.failure_charge_unreported)) throw new Error(`${path}: suppliers.${id}.failure_charge_unreported must be refund_all or review`);
+  }
+  return { quota_per_usd: raw.quota_per_usd, default_markup: raw.default_markup ?? 1, models: raw.models, suppliers };
+}
+
+export function failureRule(p: Pricing, supplier: string): Required<SupplierBilling> {
+  const b = p.suppliers[supplier] ?? {};
+  return { failure_billing: b.failure_billing ?? 'refund_all', failure_charge_unreported: b.failure_charge_unreported ?? 'refund_all' };
+}
+
+/**
+ * Pricing that follows edits to the pricing file (hide a model, change a price,
+ * change a failure rule) without restarting. A broken edit is ignored and the
+ * last good version stays in force. quota_per_usd cannot change at runtime
+ * because existing balances are denominated in it.
+ */
+export class LivePricing {
+  private current: Pricing;
+  private stamp = '';
+  lastError: string | null = null;
+  private readonly path: string;
+
+  constructor(path: string, initial: Pricing) {
+    this.path = path;
+    this.current = initial;
+    try { const st = statSync(path); this.stamp = `${st.mtimeMs}:${st.size}`; } catch { /* checked on next get() */ }
+  }
+
+  get(): Pricing {
+    let stamp: string;
+    try { const st = statSync(this.path); stamp = `${st.mtimeMs}:${st.size}`; } catch (err) { this.lastError = (err as Error).message; return this.current; }
+    if (stamp === this.stamp) return this.current;
+    this.stamp = stamp;
+    try {
+      const next = loadPricing(this.path);
+      if (next.quota_per_usd !== this.current.quota_per_usd) throw new Error('quota_per_usd cannot change while running; restart the service');
+      this.current = next;
+      this.lastError = null;
+    } catch (err) {
+      this.lastError = `pricing file not reloaded: ${(err as Error).message}`;
+    }
+    return this.current;
+  }
 }
 
 /** Build config from environment. Secrets are only ever read from env, never from files in the repo. */
@@ -89,6 +161,7 @@ export function loadConfig(env: Env): Config {
       apiKey: env.TOKENFREE_API_KEY,
     }],
     pricing: loadPricing(pricingPath),
+    pricingFile: pricingPath,
     // Supplier guidance: poll every 8–10 s.
     pollMinMs: num(env.RTV_POLL_MIN_MS, 8_000),
     pollMaxMs: num(env.RTV_POLL_MAX_MS, 10_000),

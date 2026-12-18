@@ -31,7 +31,7 @@ const DONE = new Set(['done', 'completed', 'succeeded', 'success']);
 const FAILED = new Set(['failed', 'error', 'cancelled', 'canceled', 'expired']);
 
 const toNum = (v: unknown): number | undefined => {
-  const n = typeof v === 'string' ? Number(v) : v;
+  const n = typeof v === 'string' ? (v.trim() === '' ? NaN : Number(v)) : v;
   return typeof n === 'number' && Number.isFinite(n) ? n : undefined;
 };
 
@@ -124,7 +124,11 @@ export class TokenFreeAdapter implements SupplierAdapter {
     }
     if (FAILED.has(status)) {
       const e = errorOf(body);
-      return { kind: 'failed', upstreamStatus: status, code: e.code || 'upstream_failed', message: e.message || status };
+      // Whether/what 造片工厂 bills for failed tasks is not documented yet (to be confirmed in M0-C).
+      // These fields are only used if the pricing file sets failure_billing=follow_upstream.
+      const chargedSeconds = toNum(body.billed_seconds) ?? toNum(body.charged_seconds) ?? toNum(body.usage?.seconds);
+      const chargedUsd = toNum(body.charged_usd) ?? toNum(body.cost_usd) ?? toNum(body.usage?.cost_usd);
+      return { kind: 'failed', upstreamStatus: status, code: e.code || 'upstream_failed', message: e.message || status, chargedSeconds, chargedUsd };
     }
     return { kind: 'transient', httpStatus: res.status, retryAfterMs, reason: `unrecognized status "${status}"` };
   }

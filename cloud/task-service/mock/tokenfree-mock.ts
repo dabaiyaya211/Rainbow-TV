@@ -4,7 +4,9 @@
 //   (none)              queued -> processing -> completed, video.duration = requested
 //   [mock:short]        completes with 1.5 s less than requested (bill actual seconds)
 //   [mock:no-duration]  completes without any duration field
-//   [mock:fail]         fails with an error after processing
+//   [mock:fail]         fails with an error after processing (says nothing about billing)
+//   [mock:fail-charged] fails, reporting billed_seconds = 4 (supplier charged us for 4 s)
+//   [mock:fail-free]    fails, reporting billed_seconds = 0 (supplier charged nothing)
 //   [mock:submit-timeout] creates the task but answers the POST too late (client times out)
 //   [mock:submit-500]   creates the task, then answers 500
 //   [mock:submit-400]   rejects parameters (no task)
@@ -14,6 +16,9 @@
 //   [mock:slow]         stays "processing" for many polls
 // Content downloads redirect (302) to a separate "CDN" server on another port;
 // the CDN records whether an Authorization header arrived (it must not).
+//
+// With bareModels, GET /v1/models returns only ids (like the real 造片工厂 on
+// 2026-12-19: no durations, resolutions or prices).
 //
 // Standalone: node mock/tokenfree-mock.ts --port 3320 --cdn-port 3321 [--key <key>]
 import { createHash, randomUUID } from 'node:crypto';
@@ -65,6 +70,8 @@ export interface MockOptions {
   cdnPort?: number;
   host?: string;
   apiKey: string;
+  /** GET /v1/models returns ids only, like the real supplier. */
+  bareModels?: boolean;
   /** How long a [mock:submit-timeout] POST is held before answering. */
   hangMs?: number;
   pollIntervalSeconds?: number;
@@ -128,7 +135,10 @@ export async function startMockUpstream(o: MockOptions): Promise<MockUpstream> {
     }
     if (req.method === 'GET' && path === '/v1/models') {
       stats.modelsRequests++;
-      return json(res, 200, { object: 'list', data: models.map((m) => ({ object: 'model', ...m })) });
+      const data = o.bareModels
+        ? models.map((m) => ({ id: m.id, object: 'model', created: 1704067200, owned_by: 'openai', type: 'model', display_name: m.id }))
+        : models.map((m) => ({ object: 'model', ...m }));
+      return json(res, 200, { object: 'list', data });
     }
     if (req.method === 'POST' && path === '/v1/videos') {
       const b = await body(req);
@@ -167,6 +177,8 @@ export async function startMockUpstream(o: MockOptions): Promise<MockUpstream> {
       const slow = tag(t, 'slow') ? 1000 : 0;
       if (p <= queuedPolls) return json(res, 200, { id: t.id, object: 'video', model: t.model, status: 'queued', progress: 0 });
       if (p <= queuedPolls + processingPolls + slow) return json(res, 200, { id: t.id, object: 'video', model: t.model, status: 'processing', progress: 50 });
+      if (tag(t, 'fail-charged')) return json(res, 200, { id: t.id, object: 'video', model: t.model, status: 'failed', billed_seconds: 4, error: { code: 'generation_failed', message: 'mock failed after 4 s' } });
+      if (tag(t, 'fail-free')) return json(res, 200, { id: t.id, object: 'video', model: t.model, status: 'failed', billed_seconds: 0, error: { code: 'generation_failed', message: 'mock failed, not billed' } });
       if (tag(t, 'fail')) return json(res, 200, { id: t.id, object: 'video', model: t.model, status: 'failed', error: { code: 'content_policy', message: 'mock generation failed' } });
       const duration = tag(t, 'short') ? t.duration - 1.5 : t.duration;
       if (tag(t, 'no-duration')) return json(res, 200, { id: t.id, object: 'video', model: t.model, status: 'completed', progress: 100 });

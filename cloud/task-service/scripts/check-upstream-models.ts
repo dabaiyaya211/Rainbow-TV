@@ -1,18 +1,19 @@
 // Free connectivity check for 造片工厂: ONLY calls GET /v1/models.
 // It never submits a generation, so it cannot cost money.
 //
-//   TOKENFREE_API_KEY=... node scripts/check-upstream-models.ts [--raw]
+//   node scripts/check-upstream-models.ts [--raw]
 //
-// The key is read from the environment (filled from the secret store) and is
+// The key is read from TOKENFREE_API_KEY, or VIDEO_KEY (the name of the
+// Paperclip secret, 2026-12-18). It is
 // never printed. --raw also prints the first model object as returned, so we
 // can confirm which fields (duration limits, resolutions, price) exist.
 import { TokenFreeAdapter } from '../src/suppliers/tokenfree.ts';
 
 const env = process.env;
 const baseUrl = env.TOKENFREE_BASE_URL ?? 'https://creative.tokenfree.dev';
-const apiKey = env.TOKENFREE_API_KEY;
+const apiKey = env.TOKENFREE_API_KEY || env.VIDEO_KEY;
 if (!apiKey) {
-  console.error('TOKENFREE_API_KEY is not set (expected from the secret store). Nothing was called.');
+  console.error('Neither TOKENFREE_API_KEY nor VIDEO_KEY is set (expected from the secret store). Nothing was called.');
   process.exit(2);
 }
 

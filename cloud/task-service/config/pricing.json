@@ -1,10 +1,14 @@
 {
-  "_comment": "Selling prices for the TEST environment only. The list of models comes from each supplier's GET /v1/models; this file only says what each model costs us and what we charge. A model the supplier lists but that has no cost here (and no cost in the supplier's catalog) is shown as unavailable. Keys are <supplier>/<model>. Amounts in USD per generated second.",
+  "_comment": "Selling prices for the TEST environment only. The list of models comes from each supplier's GET /v1/models; this file says what each model costs us, what we charge, its documented limits (造片工厂's /v1/models does not report them), and whether it is on sale. A model the supplier lists but that has no cost here (and no cost in the supplier's catalog) is shown as unavailable. Set \"hidden\": true to take a model off sale (not listed, no new tasks; running tasks finish). Edits apply without a restart; a broken edit is ignored and reported at GET /admin/catalog. Keys are <supplier>/<model>. Amounts in USD per generated second.",
   "quota_per_usd": 500000,
   "default_markup": 1.5,
   "models": {
-    "tokenfree/muse-video-2.0": { "cost_usd_per_second": 0.03, "price_usd_per_second": 0.05 },
-    "tokenfree/omni-1.2-flash": { "cost_usd_per_second": 0.10, "price_usd_per_second": 0.15 },
-    "tokenfree/seedance-2.5": { "cost_usd_per_second": 0.65, "price_usd_per_second": 0.98 }
+    "tokenfree/muse-video-2.0": { "cost_usd_per_second": 0.03, "price_usd_per_second": 0.05, "min_seconds": 1, "max_seconds": 60, "resolutions": ["720p"] },
+    "tokenfree/omni-1.2-flash": { "cost_usd_per_second": 0.10, "price_usd_per_second": 0.15, "min_seconds": 3, "max_seconds": 15, "resolutions": ["720p"] },
+    "tokenfree/seedance-2.5": { "cost_usd_per_second": 0.65, "price_usd_per_second": 0.98, "min_seconds": 4, "max_seconds": 30, "resolutions": ["480p", "720p"] }
+  },
+  "suppliers": {
+    "_comment": "failure_billing: what the customer pays when the supplier reports a failed generation. refund_all (default) = always refund everything. follow_upstream = charge what the supplier says it billed us (0 = full refund); if it does not say, failure_charge_unreported decides: refund_all (default) or review (an operator checks the supplier bill).",
+    "tokenfree": { "failure_billing": "refund_all" }
   }
 }

@@ -3,14 +3,16 @@
 //   hold (预扣)  ->  submit ONCE  ->  poll same upstream id  ->  download  ->  settle
 //                                                                           |- capture actual seconds (扣费)
 //                                                                           '- release the rest     (退回)
-//   any definite failure  ->  release the whole hold (失败退回)
+//   upstream failure      ->  per-supplier rule (pricing file): default release the whole hold (失败退回);
+//                             follow_upstream charges what the supplier says it charged us
+//   submit rejected / operator failure -> release the whole hold
 //   any "we can't tell"   ->  stop and keep the hold for an operator (never resend / never double-refund)
 import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import type { Catalog, CatalogModel } from './catalog.ts';
-import type { Config } from './config.ts';
+import { type Config, failureRule } from './config.ts';
 import type { LedgerRow, Store, TaskRow } from './db.ts';
-import type { GenerationRequest, SupplierAdapter } from './suppliers/types.ts';
+import type { GenerationRequest, PollResult, SupplierAdapter } from './suppliers/types.ts';
 import type { Wallet } from './wallet.ts';
 
 export interface HttpResult { status: number; body: unknown }
@@ -263,11 +265,12 @@ export class TaskService {
     const charge = Math.min(task.hold_quota, Math.max(0, o.chargeQuota));
     const release = task.hold_quota - charge;
     this.store.tx(() => {
-      if (final === 'succeeded') {
-        this.store.addLedger({ task_id: id, account_id: task.account_id, type: 'capture', amount_quota: charge, seconds: o.billedSeconds, cost_usd_micros: o.costMicros, wallet_status: 'none', note: null });
+      if (final === 'succeeded' || charge > 0 || o.costMicros > 0) {
+        const note = final === 'succeeded' ? null : charge > 0 ? 'failed generation: supplier billed it, customer charged per failure rule' : 'failed generation: supplier billed us, customer refunded';
+        this.store.addLedger({ task_id: id, account_id: task.account_id, type: 'capture', amount_quota: charge, seconds: o.billedSeconds, cost_usd_micros: o.costMicros, wallet_status: 'none', note });
       }
       if (release > 0) {
-        this.store.addLedger({ task_id: id, account_id: task.account_id, type: 'release', amount_quota: release, seconds: null, cost_usd_micros: 0, wallet_status: 'pending', note: final === 'failed' ? 'refund: generation failed' : 'unused part of hold' });
+        this.store.addLedger({ task_id: id, account_id: task.account_id, type: 'release', amount_quota: release, seconds: null, cost_usd_micros: 0, wallet_status: 'pending', note: final === 'failed' ? (charge > 0 ? 'refund: generation failed (uncharged part)' : 'refund: generation failed') : 'unused part of hold' });
       }
       this.store.updateTask(id, {
         status: 'settling', final_status: final, charged_quota: charge, billed_seconds: o.billedSeconds, cost_usd_micros: o.costMicros,
@@ -309,6 +312,52 @@ export class TaskService {
       this.store.updateTask(id, { status: t.final_status as TaskRow['status'], completed_at: Date.now() });
       this.store.event(id, t.final_status);
     }
+  }
+
+  /** Turn "the supplier billed us N seconds / $X" into a customer charge and our cost. */
+  private failureCharge(task: TaskRow, seconds: number | undefined, usd: number | undefined): { chargeQuota: number; costMicros: number; billedSeconds: number } | undefined {
+    let secs = seconds;
+    if (secs === undefined && usd !== undefined) {
+      if (usd <= 0) secs = 0;
+      else if (task.cost_usd_micros_per_second > 0) secs = (usd * 1e6) / task.cost_usd_micros_per_second;
+    }
+    if (secs === undefined || !Number.isFinite(secs)) return undefined;
+    secs = Math.max(0, secs);
+    const billed = Math.min(secs, task.requested_seconds);
+    return {
+      chargeQuota: Math.ceil(task.price_quota_per_second * billed),
+      costMicros: usd !== undefined ? Math.max(0, Math.round(usd * 1e6)) : Math.round(task.cost_usd_micros_per_second * secs),
+      billedSeconds: billed,
+    };
+  }
+
+  /**
+   * Upstream said "failed". What the customer pays follows the supplier's
+   * failure rule from the pricing file (read now, so edits apply immediately):
+   *  - refund_all (default): customer gets everything back; if the supplier still
+   *    billed us, that cost is recorded so reconciliation shows the loss.
+   *  - follow_upstream: customer pays exactly what the supplier billed us
+   *    (converted at this task's price); 0 -> full refund. If the supplier does not
+   *    say, failure_charge_unreported picks full refund or operator review.
+   */
+  private async settleUpstreamFailure(task: TaskRow, r: Extract<PollResult, { kind: 'failed' }>): Promise<void> {
+    const rule = failureRule(this.catalog.pricing(), task.supplier);
+    const reported = this.failureCharge(task, r.chargedSeconds, r.chargedUsd);
+    const fail = { errorCode: r.code, errorMessage: r.message };
+    if (rule.failure_billing === 'follow_upstream') {
+      if (reported) {
+        this.store.event(task.id, 'failure_rule', { rule: 'follow_upstream', supplier_charged_seconds: reported.billedSeconds, charge_quota: reported.chargeQuota });
+        await this.finalize(task.id, 'failed', { ...reported, ...fail });
+        return;
+      }
+      if (rule.failure_charge_unreported === 'review') {
+        this.store.event(task.id, 'failure_rule', { rule: 'follow_upstream', note: 'supplier did not report a charge; operator to decide' });
+        this.needsReview(task, 'failure_charge_unreported', { error_code: r.code, error_message: r.message });
+        return;
+      }
+    }
+    this.store.event(task.id, 'failure_rule', { rule: rule.failure_billing, outcome: 'full refund', supplier_cost_usd: reported ? reported.costMicros / 1e6 : null });
+    await this.finalize(task.id, 'failed', { chargeQuota: 0, costMicros: reported?.costMicros ?? 0, billedSeconds: 0, ...fail });
   }
 
   // ---------- worker ----------
@@ -362,8 +411,8 @@ export class TaskService {
       }
       case 'failed':
         this.store.updateTask(id, { upstream_status: r.upstreamStatus, poll_count: pollCount });
-        this.store.event(id, 'upstream_failed', { code: r.code, message: r.message });
-        await this.finalize(id, 'failed', { chargeQuota: 0, costMicros: 0, billedSeconds: 0, errorCode: r.code, errorMessage: r.message });
+        this.store.event(id, 'upstream_failed', { code: r.code, message: r.message, charged_seconds: r.chargedSeconds ?? null, charged_usd: r.chargedUsd ?? null });
+        await this.settleUpstreamFailure(this.reload(id), r);
         return;
       case 'succeeded':
         this.store.updateTask(id, { status: 'downloading', upstream_status: r.upstreamStatus, poll_count: pollCount, actual_seconds: r.actualSeconds ?? null, next_poll_at: Date.now() });
@@ -466,6 +515,20 @@ export class TaskService {
         if (this.store.ledgerForTask(id).some((r) => r.wallet_status === 'unknown')) return conflict('resolve the unknown wallet operation first');
         await this.finalize(id, 'failed', { chargeQuota: 0, costMicros: 0, billedSeconds: 0, errorCode: 'operator_failed', errorMessage: note ?? 'failed by operator' });
         break;
+      case 'fail_and_charge': {
+        // For a failed task where the supplier billed us but did not say so in the API
+        // (failure_charge_unreported=review): charge what the supplier's bill shows.
+        if (task.status !== 'needs_review' && task.status !== 'submit_unknown') return conflict('only for needs_review / submit_unknown tasks');
+        if (this.store.ledgerForTask(id).some((r) => r.wallet_status === 'unknown')) return conflict('resolve the unknown wallet operation first');
+        const secs = body.supplier_charged_seconds === undefined ? undefined : Number(body.supplier_charged_seconds);
+        const usd = body.supplier_charged_usd === undefined ? undefined : Number(body.supplier_charged_usd);
+        if ((secs === undefined && usd === undefined) || (secs !== undefined && !(secs >= 0)) || (usd !== undefined && !(usd >= 0))) {
+          return { status: 400, body: { error: { code: 'invalid_request', message: 'supplier_charged_seconds or supplier_charged_usd (>= 0) required' } } };
+        }
+        const c = this.failureCharge(task, secs, usd)!;
+        await this.finalize(id, 'failed', { ...c, errorCode: task.error_code ?? 'operator_failed', errorMessage: note ?? task.error_message ?? 'failed by operator; charged per supplier bill' });
+        break;
+      }
       case 'wallet_applied':
       case 'wallet_not_applied': {
         const row = this.store.getLedger(Number(body.ledger_id));
@@ -474,7 +537,7 @@ export class TaskService {
         break;
       }
       default:
-        return { status: 400, body: { error: { code: 'invalid_request', message: 'action must be attach_upstream | not_submitted | resume | fail_and_refund | wallet_applied | wallet_not_applied' } } };
+        return { status: 400, body: { error: { code: 'invalid_request', message: 'action must be attach_upstream | not_submitted | resume | fail_and_refund | fail_and_charge | wallet_applied | wallet_not_applied' } } };
     }
     return { status: 200, body: this.adminView(this.reload(id)) };
   }

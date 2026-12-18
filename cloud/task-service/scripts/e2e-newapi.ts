@@ -3,7 +3,7 @@
 //
 //   NEWAPI_URL=http://127.0.0.1:3300 NEWAPI_ADMIN_PAT=... RTV_DEMO_ACCOUNT=2 \
 //     node scripts/e2e-newapi.ts --out ../../docs/cloud/M0-B-test-record.md
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { loadPricing, type Config } from '../src/config.ts';
@@ -22,11 +22,23 @@ const outPath = outIdx > 0 ? resolve(process.argv[outIdx + 1]) : undefined;
 
 const MOCK_KEY = 'mock-key-not-a-secret';
 const dataDir = mkdtempSync(join(tmpdir(), 'rtv-e2e-'));
-const mock = await startMockUpstream({ apiKey: MOCK_KEY, hangMs: 3_000, pollIntervalSeconds: 8 });
+// bareModels: like the real 造片工厂 (checked 2026-12-19), /v1/models returns ids only.
+const mock = await startMockUpstream({ apiKey: MOCK_KEY, hangMs: 3_000, pollIntervalSeconds: 8, bareModels: true });
+// Editable copy of the pricing file: scenarios 9–10 change it while the service runs.
+const pricingFile = join(dataDir, 'pricing.json');
+copyFileSync(resolve(import.meta.dirname, '../config/pricing.json'), pricingFile);
+let bump = 0;
+const editPricing = (fn: (p: any) => void) => {
+  const p = JSON.parse(readFileSync(pricingFile, 'utf8'));
+  fn(p);
+  writeFileSync(pricingFile, JSON.stringify(p, null, 2));
+  const t = Date.now() / 1000 + ++bump;
+  utimesSync(pricingFile, t, t);
+};
 const cfg: Config = {
   host: '127.0.0.1', port: 0, dataDir, serviceKey: 'e2e-service-key', adminKey: 'e2e-admin-key',
   wallet: { kind: 'newapi', url: NEWAPI_URL, pat: PAT }, suppliers: [],
-  pricing: loadPricing(resolve(import.meta.dirname, '../config/pricing.json')),
+  pricing: loadPricing(pricingFile), pricingFile,
   // Real supplier guidance is 8–10 s; shortened here so the record takes seconds, not minutes.
   pollMinMs: 300, pollMaxMs: 500, pollBackoffMaxMs: 3_000, taskDeadlineMs: 120_000,
   submitTimeoutMs: 1_000, requestTimeoutMs: 5_000, downloadTimeoutMs: 10_000, downloadMaxAttempts: 3,
@@ -109,6 +121,17 @@ await scenario('3. 上游生成失败', '全额退回，成本 0', async (row) =
   row.detail.push(`账本：${ledgerLine(t)}`);
 });
 
+await scenario('3b. 上游失败但上游扣了我们 4 秒（默认规则：失败全额退回）', '客户全额退回；我们的采购成本 $0.12 记入账本', async (row) => {
+  const b0 = await newApiBalance();
+  const c = await api('POST', '/api/generations', body({ prompt: 'x [mock:fail-charged]' }));
+  const t = await waitFor(c.body.id, ['succeeded', 'failed', 'needs_review']);
+  const b1 = await newApiBalance();
+  check(row, t.status === 'failed' && t.charged_quota === 0, `状态 ${t.status}，向客户收费 ${usd(t.charged_quota)}`);
+  check(row, b0 === b1, `New API 余额 ${usd(b0)} → ${usd(b1)}（未扣钱）`);
+  check(row, t.cost_usd === 0.12, `采购成本记录 $${t.cost_usd}（4 秒 × $0.03）`);
+  row.detail.push(`账本：${ledgerLine(t)}`);
+});
+
 await scenario('4. 同一请求编号重复提交 3 次', '只生成一次、只预扣一次', async (row) => {
   const b0 = await newApiBalance();
   const s0 = mock.stats.submits;
@@ -169,6 +192,36 @@ await scenario('8. 余额不足（请求 seedance-2.5 30 秒 ≈ $29.40）', '�
   check(row, mock.stats.submits === s0 && b0 === b1, '上游未被调用，余额不变');
 });
 
+await scenario('9. 把造片工厂的失败规则改成"跟上游走"（改配置文件，不重启）', '上游扣 4 秒 → 客户按 4 秒付；上游没扣 → 全额退回', async (row) => {
+  editPricing((p) => { p.suppliers.tokenfree = { failure_billing: 'follow_upstream' }; });
+  const b0 = await newApiBalance();
+  const c = await api('POST', '/api/generations', body({ prompt: 'x [mock:fail-charged]' }));
+  const t = await waitFor(c.body.id, ['succeeded', 'failed', 'needs_review']);
+  const b1 = await newApiBalance();
+  check(row, t.status === 'failed' && t.billed_seconds === 4, `状态 ${t.status}，按 ${t.billed_seconds} 秒收费`);
+  check(row, b0 - b1 === 100_000, `New API 余额 ${usd(b0)} → ${usd(b1)}（扣 ${usd(b0 - b1)} = 4 秒 × $0.05）`);
+  row.detail.push(`账本：${ledgerLine(t)}`);
+  const c2 = await api('POST', '/api/generations', body({ prompt: 'x [mock:fail-free]' }));
+  const t2 = await waitFor(c2.body.id, ['succeeded', 'failed', 'needs_review']);
+  const b2 = await newApiBalance();
+  check(row, t2.status === 'failed' && b2 === b1, `上游报告未扣费：状态 ${t2.status}，余额 ${usd(b1)} → ${usd(b2)}（全额退回）`);
+  editPricing((p) => { p.suppliers.tokenfree = { failure_billing: 'refund_all' }; });
+});
+
+await scenario('10. 下架模型 muse-video-2.0（改配置文件，不重启）', '模型目录不再显示；新任务被拒绝、不扣钱；恢复后可用', async (row) => {
+  editPricing((p) => { p.models['tokenfree/muse-video-2.0'].hidden = true; });
+  const listed = (await api('GET', '/api/models')).body.data.map((m: any) => m.id);
+  check(row, !listed.includes('tokenfree/muse-video-2.0'), `下架后模型目录：${listed.join('、')}`);
+  const b0 = await newApiBalance();
+  const s0 = mock.stats.submits;
+  const c = await api('POST', '/api/generations', body({}));
+  const b1 = await newApiBalance();
+  check(row, c.status === 400 && mock.stats.submits === s0 && b0 === b1, `下单 HTTP ${c.status} ${c.body.error?.code}；上游未被调用；余额不变`);
+  editPricing((p) => { delete p.models['tokenfree/muse-video-2.0'].hidden; });
+  const back = (await api('GET', '/api/models')).body.data.map((m: any) => m.id);
+  check(row, back.includes('tokenfree/muse-video-2.0'), '恢复后重新出现在模型目录');
+});
+
 const rec = (await admin('GET', '/admin/reconcile')).body;
 const endBalance = await newApiBalance();
 const models = (await api('GET', '/api/models')).body.data.map((m: any) => `${m.id}（${m.min_seconds}–${m.max_seconds} 秒，${(m.resolutions ?? []).join('/')}，售价 $${m.price_per_second.usd}/秒）`);
@@ -191,7 +244,7 @@ const md = [
   `- 测试客户 New API 余额：开始 ${usd(startBalance)} → 结束 ${usd(endBalance)}，净扣 ${usd(startBalance - endBalance)}；账本记录的扣费合计 ${usd(rec.totals.captured_quota)} —— ${walletMatchesLedger ? '✅ 两者一致' : '❌ 不一致'}`,
   `- 本次记录的采购成本合计（模拟价）：$${rec.totals.cost_usd}`,
   '',
-  '模型目录（从模拟上游 GET /v1/models 读取，与价格表合并）：',
+  '模型目录（模拟上游 GET /v1/models 只返回模型名，与真实造片工厂一致；时长/分辨率/价格来自价格表）：',
   ...models.map((m: string) => `- ${m}`),
   '',
   ...rows.flatMap((r) => [`## ${r.ok ? '✅' : '❌'} ${r.name}`, '', `预期：${r.expect}`, '', ...r.detail.map((d) => `- ${d}`), '']),

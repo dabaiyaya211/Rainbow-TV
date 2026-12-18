@@ -62,14 +62,14 @@ pkill -f new-api-v1.0.0-rc.53 ; kill $(cat $RTV_TESTENV/mock-tokenfree.pid) ; pk
 ## 怎么验收（不懂代码也能做）
 
 1. **打开 New API 后台**：浏览器访问 http://localhost:3300 ，用 `rtvadmin` 登录（密码在 `admin.secret.env`）。在"用户管理"里能看到 `demo-customer`（id=2）和它的余额。
-2. **看测试记录**：[M0-B-test-record.md](M0-B-test-record.md)。它是脚本自动生成的，8 个场景都连着真实的 New API 余额跑：正常、时长变短、失败退款、重复提交、提交超时、提交 500、轮询 429/503、余额不足。最后一行核对"New API 实际少掉的钱 = 我们账本记的扣费合计"。
+2. **看测试记录**：[M0-B-test-record.md](M0-B-test-record.md)。它是脚本自动生成的，11 个场景都连着真实的 New API 余额跑：正常、时长变短、失败退款、失败但上游扣了我们的钱、重复提交、提交超时、提交 500、轮询 429/503、余额不足、把失败规则改成"跟上游走"、下架模型。开头核对"New API 实际少掉的钱 = 我们账本记的扣费合计"。
 3. **自己重跑一遍**（约 1 分钟，不花钱）：
    ```bash
    set -a; source $RTV_TESTENV/task-service.secret.env; set +a
    RTV_DEMO_ACCOUNT=2 node cloud/task-service/scripts/e2e-newapi.ts --out /tmp/record.md
    ```
-   跑完后，在 New API 后台刷新 demo-customer，余额会减少 $2.425（就是记录里写的扣费合计）。
-4. **自动化测试**（20 项，含超时/重复提交防护）：
+   跑完后，在 New API 后台刷新 demo-customer，余额会减少 $2.625（就是记录里写的扣费合计）。
+4. **自动化测试**（29 项，含超时/重复提交防护、失败计费规则、下架开关）：
    ```bash
    cd cloud/task-service && npm test
    ```
@@ -80,7 +80,7 @@ pkill -f new-api-v1.0.0-rc.53 ; kill $(cat $RTV_TESTENV/mock-tokenfree.pid) ; pk
 
 | 接口 | 说明 |
 | --- | --- |
-| `GET /api/models` | 模型目录：实时读取供应商 `GET /v1/models`，再合并价格表 `cloud/task-service/config/pricing.json`。供应商有、但我们没定价的模型显示为不可用。 |
+| `GET /api/models` | 模型目录：实时读取供应商 `GET /v1/models`（缓存 10 分钟），再合并价格表 `cloud/task-service/config/pricing.json`。供应商有、但我们没定价的模型显示为不可用；价格表里标了 `"hidden": true` 的模型不显示。 |
 | `GET /api/account` | 当前余额（New API 额度；1 美元 = 500 000 额度） |
 | `POST /api/generations` | 提交生成。必填 `client_request_id`（同一请求重试时必须用同一个值）、`model`、`prompt`、`duration`、`resolution`；可选 `ratio`、`reference_images`/`reference_videos`/`reference_audios`（HTTPS 数组）、`input_reference`、`last_frame`。返回 202 + 任务。余额不足 402；参数错误 400；同一编号换了内容 409。 |
 | `GET /api/generations/{id}` | 查询状态 |
@@ -90,6 +90,7 @@ pkill -f new-api-v1.0.0-rc.53 ; kill $(cat $RTV_TESTENV/mock-tokenfree.pid) ; pk
 | `GET /admin/generations[?status=submit_unknown,needs_review]` | 任务列表 / 待处理列表 |
 | `GET /admin/generations/{id}` | 任务详情：上游编号、采购成本、账本、全部事件 |
 | `POST /admin/generations/{id}/resolve` | 人工处理（见下） |
+| `GET /admin/catalog` | 管理员看到的完整模型目录（含已下架的，标 `hidden`），以及价格表是否有改坏（`pricing_file_error`） |
 | `POST /admin/catalog/refresh` | 立即重新读取供应商模型目录 |
 
 任务状态：`queued`（排队）→ `running`（生成中）→ `downloading`（取回成片）→ `settling`（退款处理中）→ `succeeded` / `failed`；另有 `submit_unknown`（提交结果不明，等人工）和 `needs_review`（需要人工判断）。
@@ -98,10 +99,37 @@ pkill -f new-api-v1.0.0-rc.53 ; kill $(cat $RTV_TESTENV/mock-tokenfree.pid) ; pk
 
 - **预扣**：提交前按"请求秒数 × 每秒售价"从 New API 余额里扣出来。余额不够就直接拒绝，不调用上游。
 - **成功**：按实际生成秒数扣费（优先用供应商返回的 `video.duration`），最多不超过请求秒数；多预扣的部分退回。没有返回时长时按请求秒数收费，并在事件里记一笔。
-- **失败**：全额退回。
-- **采购成本**：每次成功都按"实际秒数 × 采购单价"记录美元成本（以微美元整数存储，不丢精度）。
+- **失败**：按供应商配置的"失败计费规则"处理（见下一节），默认全额退回。上游明确拒绝提交（4xx，没建任务）、管理员确认没提交上去，一律全额退回。
+- **采购成本**：每次成功都按"实际秒数 × 采购单价"记录美元成本（以微美元整数存储，不丢精度）。失败任务如果上游报告扣了我们的钱，也记下这笔成本（即使客户全额退回），对账能看出亏损。
 - 售价/成本在 `config/pricing.json`；测试价：muse-video-2.0 成本 $0.03 售 $0.05/秒，omni-1.2-flash 成本 $0.10 售 $0.15/秒，seedance-2.5 成本 $0.65 售 $0.98/秒（售价是占位，等 CEO 定价）。
 - **对账**：每个结束的任务都必须满足"预扣 = 扣费 + 退回"；`/admin/reconcile` 会列出任何不平的任务、结果不明的钱包操作、等待人工处理的任务。
+
+## 失败计费规则（按供应商配置，2026-12-18 老板决定）
+
+原则：**失败计费跟上游走**——上游失败不扣钱，就全额退给客户；上游扣了，就按上游实际扣的数扣客户。
+
+在 `config/pricing.json` 的 `suppliers` 里给每家供应商配：
+
+| 配置 | 含义 |
+| --- | --- |
+| `"failure_billing": "refund_all"`（**默认**） | 上游报告失败 → 客户全额退回。如果上游仍扣了我们的钱，只记成本，不向客户收。 |
+| `"failure_billing": "follow_upstream"` | 上游报告扣了 N 秒（或 X 美元）→ 客户按 N 秒 × 我们的每秒售价付（不超过预扣），其余退回；上游报告扣 0 → 全额退回。 |
+| `"failure_charge_unreported": "refund_all"`（默认）或 `"review"` | 仅在 `follow_upstream` 下有用：上游失败时**没说**扣没扣钱怎么办。`review` = 保留预扣、转人工；管理员对照供应商账单用 `{"action":"fail_and_charge","supplier_charged_seconds":N}`（或 `supplier_charged_usd`）结算，或用 `fail_and_refund` 全额退回。 |
+
+**造片工厂目前用默认值 `refund_all`**。它的失败任务是否收费、在哪个字段返回，接口资料里没写；适配器已预留读取 `billed_seconds` / `charged_seconds` / `usage.seconds` / `charged_usd` / `cost_usd` 这些字段，M0-C 实测后再确定字段名和是否切换到 `follow_upstream`。
+
+规则在处理每个失败任务的当下读取，改配置文件后**不用重启**，下一个失败任务就按新规则算。
+
+## 模型下架开关（为 M0-C 预留，已可用）
+
+在 `config/pricing.json` 里给某个模型加 `"hidden": true`，保存即生效（不用重启）：
+
+- 客户的模型目录里不再出现；
+- 新的生成请求返回 400（未知模型），不预扣、不调用上游；
+- 已经在跑的任务不受影响，照常完成和结算；
+- 删掉 `"hidden"` 即恢复上架。
+
+价格表如果改坏了（不是合法 JSON、规则值写错），服务会**忽略这次修改、继续用上一个正确版本**，并在 `GET /admin/catalog` 的 `pricing_file_error` 里提示。`quota_per_usd`（1 美元 = 多少额度）运行中不能改，必须重启。
 
 ## "同一任务只提交一次"的做法
 
@@ -121,15 +149,26 @@ pkill -f new-api-v1.0.0-rc.53 ; kill $(cat $RTV_TESTENV/mock-tokenfree.pid) ; pk
 - 边下载边计算 sha256，核对 Content-Length，先写临时文件再改名。上限默认 2 GB。
 - 下载临时失败（5xx/超时）自动重试最多 6 次；成片过期（404/410）进入 `needs_review` 并保留预扣——因为上游很可能已经收了我们的钱，退不退客户需要人来定。
 
-## 拿到造片工厂密钥之后（只做不花钱的连通性检查）
+## 造片工厂密钥与连通性检查（2026-12-19 已完成）
 
-密钥由老板在 Paperclip 密钥管理中填写，以环境变量 `TOKENFREE_API_KEY` 提供给运行环境。然后只执行：
+密钥由老板在 Paperclip 密钥管理中填写，名称 `video_key`，在运行环境里是环境变量 `VIDEO_KEY`。检查脚本读取 `TOKENFREE_API_KEY` 或 `VIDEO_KEY`：
 
 ```bash
-NODE_USE_ENV_PROXY=1 node --disable-warning=ExperimentalWarning cloud/task-service/scripts/check-upstream-models.ts --raw
+node --disable-warning=ExperimentalWarning cloud/task-service/scripts/check-upstream-models.ts --raw
 ```
 
-这个脚本只调用 `GET /v1/models`，不会提交任何生成任务，不会产生费用；不会打印密钥。输出里会显示每个模型的时长范围、分辨率、单价是否由供应商提供——用来确认我们解析 `/v1/models` 的字段是否和真实返回一致。
+这个脚本只调用 `GET /v1/models`，不会提交任何生成任务，不会产生费用；不会打印密钥。
+
+**2026-12-19 的检查结果**（只调用了一次 `GET /v1/models`，没有提交生成任务）：
+
+- `GET creative.tokenfree.dev/v1/models` → **HTTP 200，约 1 秒**。
+- 返回 6 个模型：`seedance-2.5`、`omni-1.2-flash`、`muse-video`、`magi-2`、`wan3-t`、`muse-video-2.0`。
+- 每个模型只有 `id / object / created / owned_by / type / display_name` 字段，**不返回时长范围、分辨率和价格**。
+
+因此：
+
+- 时长/分辨率范围和采购价写在 `config/pricing.json` 里（来自老板提供的接口资料），提交前就在我们这边拦下超范围请求，不再只靠上游返回 400。
+- `muse-video`、`magi-2`、`wan3-t` 资料里没有价格和范围，后台显示为"不可用"、不接单。要上架，需要 CEO 提供它们的采购价、售价和时长/分辨率范围，加到 `pricing.json` 即可（不用改代码）。
 
 **不要**在没有 CEO 批准测试花费上限之前，带着真实密钥启动任务服务（那会允许真实付费生成，属于 M0-C）。
 
@@ -138,8 +177,9 @@ NODE_USE_ENV_PROXY=1 node --disable-warning=ExperimentalWarning cloud/task-servi
 - **部署位置**：现在在本机（WSL）上跑，只有本机能访问。上云需要公司云服务器和域名（由 CEO / 负责人开通），届时改为 HTTPS + 反向代理，并把 New API 的 `SESSION_COOKIE_SECURE`、`TRUSTED_PROXIES` 配好。没有 Docker，所以用的是官方单文件程序 + SQLite；上云后建议换 MySQL/PostgreSQL 并加定时备份。
 - **客户鉴权**：测试版用共享服务密钥 + 账户 id，只适合内部测试。
 - **New API 余额扣减**：New API 的减额接口不会拒绝扣成负数，所以我们先查余额再扣；同一账户的预扣在服务内是排队执行的，但如果将来部署多个任务服务实例，需要再加一层跨实例的锁。
-- **造片工厂 `/v1/models` 的具体字段**未见文档，适配器兼容了几种常见写法；拿到密钥后用上面的脚本确认。
-- **失败任务供应商是否收费**：目前假设失败不收费（成本记 0），需要和供应商确认。
+- **造片工厂 `/v1/models` 只返回模型名**（已用真实密钥确认）：时长/分辨率/价格靠 `pricing.json` 维护，供应商调价或改范围时需要人工同步。
+- **失败任务供应商是否收费、在哪个字段返回**：未知，M0-C 实测确认；在此之前造片工厂用"失败全额退回"。
+- **只接入一家**：第二家供应商按 2026-12-18 决定暂不接入、不测试，只保留接入步骤说明（[adding-a-supplier.md](adding-a-supplier.md)）。
 - **New API 版本**：v1.0.0-rc.53 属于候选版本（该项目近期只发 rc 版）。启动脚本固定了版本和校验和，升级时改脚本里的两行。
 - **素材中转**（把客户本地素材变成上游可访问的 HTTPS 链接）不在本次范围，当前只接受客户已给出的公开 HTTPS 链接。
 
@@ -152,9 +192,11 @@ NODE_USE_ENV_PROXY=1 node --disable-warning=ExperimentalWarning cloud/task-servi
 | `cloud/task-service/src/tasks.ts` | 任务生命周期 + 账本（预扣/扣费/退回）+ 人工处理 + 对账 |
 | `cloud/task-service/src/wallet.ts` | 余额接口：New API 实现 + 测试用本地实现 |
 | `cloud/task-service/src/suppliers/` | 供应商适配器（`types.ts` 是统一约定，`tokenfree.ts` 是造片工厂） |
-| `cloud/task-service/src/catalog.ts` | 模型目录（供应商 `/v1/models` + 价格表） |
+| `cloud/task-service/src/catalog.ts` | 模型目录（供应商 `/v1/models` + 价格表，含下架开关） |
+| `cloud/task-service/config/pricing.json` | 价格、模型范围、下架开关、各供应商失败计费规则（改了即生效） |
 | `cloud/task-service/mock/tokenfree-mock.ts` | 模拟造片工厂 |
-| `cloud/task-service/test/flow.test.ts` | 自动化测试（20 项） |
+| `cloud/task-service/test/flow.test.ts` | 自动化测试：主流程、超时/重复提交、并发退款（20 项） |
+| `cloud/task-service/test/catalog-billing.test.ts` | 自动化测试：失败计费规则、下架开关、价格表热更新（9 项） |
 | `cloud/task-service/scripts/e2e-newapi.ts` | 连真实 New API 的全流程测试，生成测试记录 |
 | `cloud/task-service/scripts/check-upstream-models.ts` | 拿到密钥后的免费连通性检查 |
 | [adding-a-supplier.md](adding-a-supplier.md) | 接入第二家供应商的步骤 |

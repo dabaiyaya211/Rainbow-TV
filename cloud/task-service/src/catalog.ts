@@ -1,7 +1,11 @@
 // Model catalog = what the suppliers say they offer (live GET /v1/models),
-// joined with our pricing file (what it costs us / what we charge).
+// joined with our pricing file (what it costs us, what we charge, documented
+// limits, and whether we have taken a model off sale).
+//
+// The supplier list is cached for catalogTtlMs; the pricing file is joined on
+// every read, so hiding a model or changing a price applies immediately.
 import type { Pricing } from './config.ts';
-import type { SupplierAdapter } from './suppliers/types.ts';
+import type { SupplierAdapter, UpstreamModel } from './suppliers/types.ts';
 
 export interface CatalogModel {
   /** Public id: "<supplier>/<model>". */
@@ -13,6 +17,8 @@ export interface CatalogModel {
   resolutions?: string[];
   available: boolean;
   unavailableReason?: string;
+  /** Taken off sale in the pricing file: not listed to customers, no new tasks. */
+  hidden: boolean;
   /** Customer price in New API quota units per second (integer). */
   priceQuotaPerSecond: number;
   priceUsdPerSecond: number;
@@ -24,18 +30,20 @@ export interface SupplierCatalogState {
   supplier: string;
   fetchedAt: number | null;
   error: string | null;
-  models: CatalogModel[];
 }
 
+interface CachedSupplier extends SupplierCatalogState { upstream: UpstreamModel[] }
+
 export class Catalog {
-  private state = new Map<string, SupplierCatalogState>();
+  private state = new Map<string, CachedSupplier>();
   private inflight = new Map<string, Promise<void>>();
 
   private readonly suppliers: Map<string, SupplierAdapter>;
-  private readonly pricing: Pricing;
+  /** Current pricing (re-read from the file when it changes). */
+  readonly pricing: () => Pricing;
   private readonly ttlMs: number;
 
-  constructor(suppliers: Map<string, SupplierAdapter>, pricing: Pricing, ttlMs: number) {
+  constructor(suppliers: Map<string, SupplierAdapter>, pricing: () => Pricing, ttlMs: number) {
     this.suppliers = suppliers;
     this.pricing = pricing;
     this.ttlMs = ttlMs;
@@ -45,27 +53,37 @@ export class Catalog {
     const prev = this.state.get(id);
     try {
       const upstream = await adapter.listModels();
-      const models = upstream.map((m): CatalogModel => {
-        const key = `${id}/${m.id}`;
-        const p = this.pricing.models[key] ?? {};
-        const cost = p.cost_usd_per_second ?? m.costUsdPerSecond;
-        const price = p.price_usd_per_second ?? (cost !== undefined ? cost * this.pricing.default_markup : undefined);
-        const base = { id: key, supplier: id, model: m.id, minSeconds: m.minSeconds, maxSeconds: m.maxSeconds, resolutions: m.resolutions };
-        if (cost === undefined || price === undefined) {
-          return { ...base, available: false, unavailableReason: 'no_price_configured', priceQuotaPerSecond: 0, priceUsdPerSecond: 0, costUsdMicrosPerSecond: 0 };
-        }
-        return {
-          ...base, available: true,
-          priceUsdPerSecond: price,
-          priceQuotaPerSecond: Math.round(price * this.pricing.quota_per_usd),
-          costUsdMicrosPerSecond: Math.round(cost * 1_000_000),
-        };
-      });
-      this.state.set(id, { supplier: id, fetchedAt: Date.now(), error: null, models });
+      this.state.set(id, { supplier: id, fetchedAt: Date.now(), error: null, upstream });
     } catch (err) {
       // Keep serving the last good list if we have one.
-      this.state.set(id, { supplier: id, fetchedAt: prev?.fetchedAt ?? null, error: (err as Error).message, models: prev?.models ?? [] });
+      this.state.set(id, { supplier: id, fetchedAt: prev?.fetchedAt ?? null, error: (err as Error).message, upstream: prev?.upstream ?? [] });
     }
+  }
+
+  private join(supplier: string, m: UpstreamModel, pricing: Pricing): CatalogModel {
+    const key = `${supplier}/${m.id}`;
+    const p = pricing.models[key] ?? {};
+    const cost = p.cost_usd_per_second ?? m.costUsdPerSecond;
+    const price = p.price_usd_per_second ?? (cost !== undefined ? cost * pricing.default_markup : undefined);
+    const base = {
+      id: key, supplier, model: m.id, hidden: p.hidden === true,
+      // Our file can narrow or fill in limits the supplier does not report.
+      minSeconds: p.min_seconds ?? m.minSeconds,
+      maxSeconds: p.max_seconds ?? m.maxSeconds,
+      resolutions: p.resolutions ?? m.resolutions,
+    };
+    if (base.hidden) {
+      return { ...base, available: false, unavailableReason: 'hidden', priceQuotaPerSecond: 0, priceUsdPerSecond: 0, costUsdMicrosPerSecond: 0 };
+    }
+    if (cost === undefined || price === undefined) {
+      return { ...base, available: false, unavailableReason: 'no_price_configured', priceQuotaPerSecond: 0, priceUsdPerSecond: 0, costUsdMicrosPerSecond: 0 };
+    }
+    return {
+      ...base, available: true,
+      priceUsdPerSecond: price,
+      priceQuotaPerSecond: Math.round(price * pricing.quota_per_usd),
+      costUsdMicrosPerSecond: Math.round(cost * 1_000_000),
+    };
   }
 
   async refresh(force = false): Promise<void> {
@@ -84,18 +102,23 @@ export class Catalog {
     await Promise.all(jobs);
   }
 
-  async list(): Promise<{ models: CatalogModel[]; suppliers: Omit<SupplierCatalogState, 'models'>[] }> {
+  /** Customer view leaves hidden models out; the admin view (includeHidden) shows them. */
+  async list(o: { includeHidden?: boolean } = {}): Promise<{ models: CatalogModel[]; suppliers: SupplierCatalogState[] }> {
     await this.refresh();
+    const pricing = this.pricing();
     const models: CatalogModel[] = [];
-    const suppliers: Omit<SupplierCatalogState, 'models'>[] = [];
+    const suppliers: SupplierCatalogState[] = [];
     for (const st of this.state.values()) {
-      models.push(...st.models);
+      for (const m of st.upstream) {
+        const joined = this.join(st.supplier, m, pricing);
+        if (o.includeHidden || !joined.hidden) models.push(joined);
+      }
       suppliers.push({ supplier: st.supplier, fetchedAt: st.fetchedAt, error: st.error });
     }
     return { models, suppliers };
   }
 
-  /** Accepts "<supplier>/<model>" or a bare model id when exactly one supplier offers it. */
+  /** Accepts "<supplier>/<model>" or a bare model id when exactly one supplier offers it. Hidden models resolve as unknown. */
   async resolve(requested: string): Promise<CatalogModel | { error: string }> {
     const { models } = await this.list();
     const exact = models.find((m) => m.id === requested);
