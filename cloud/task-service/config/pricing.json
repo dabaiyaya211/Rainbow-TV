@@ -1,0 +1,10 @@
+{
+  "_comment": "Selling prices for the TEST environment only. The list of models comes from each supplier's GET /v1/models; this file only says what each model costs us and what we charge. A model the supplier lists but that has no cost here (and no cost in the supplier's catalog) is shown as unavailable. Keys are <supplier>/<model>. Amounts in USD per generated second.",
+  "quota_per_usd": 500000,
+  "default_markup": 1.5,
+  "models": {
+    "tokenfree/muse-video-2.0": { "cost_usd_per_second": 0.03, "price_usd_per_second": 0.05 },
+    "tokenfree/omni-1.2-flash": { "cost_usd_per_second": 0.10, "price_usd_per_second": 0.15 },
+    "tokenfree/seedance-2.5": { "cost_usd_per_second": 0.65, "price_usd_per_second": 0.98 }
+  }
+}

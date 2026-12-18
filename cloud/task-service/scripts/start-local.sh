@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Start the Rainbow-TV test task service next to the test New API.
+#
+#   RTV_TESTENV=/path/to/rainbow-tv-testenv cloud/task-service/scripts/start-local.sh
+#
+# - Secrets come from $RTV_TESTENV/*.secret.env (mode 600, outside the repo).
+# - If TOKENFREE_API_KEY is NOT set, the simulated 造片工厂 is started on
+#   127.0.0.1:3320 (+ fake CDN on :3321) and used as the upstream: no cost.
+# - If TOKENFREE_API_KEY IS set (from the secret store), the real supplier is
+#   used. Only do that after the boss approved a spend limit (M0-C).
+set -euo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TESTENV="${RTV_TESTENV:?set RTV_TESTENV}"
+SECRETS="$TESTENV/task-service.secret.env"
+LOGS="$TESTENV/logs"
+mkdir -p "$LOGS"
+
+touch "$SECRETS"; chmod 600 "$SECRETS"
+add_secret() { grep -q "^$1=" "$SECRETS" || echo "$1=$(head -c 24 /dev/urandom | base64 | tr -d '=+/\n')" >> "$SECRETS"; }
+add_secret RTV_SERVICE_KEY
+add_secret RTV_ADMIN_KEY
+add_secret MOCK_TOKENFREE_KEY
+set -a; source "$SECRETS"; set +a
+: "${NEWAPI_ADMIN_PAT:?run cloud/newapi/bootstrap.ts first}"
+
+export RTV_WALLET=newapi
+export NEWAPI_URL="${NEWAPI_URL:-http://127.0.0.1:3300}"
+export RTV_DATA_DIR="${RTV_DATA_DIR:-$TESTENV/task-service-data}"
+export RTV_PORT="${RTV_PORT:-3310}"
+export NODE_USE_ENV_PROXY=1   # honour HTTPS_PROXY for the real supplier if this machine needs one
+
+NODE="node --disable-warning=ExperimentalWarning"
+if [[ -z "${TOKENFREE_API_KEY:-}" ]]; then
+  echo "TOKENFREE_API_KEY not set -> using the simulated supplier"
+  $NODE "$HERE/mock/tokenfree-mock.ts" --port 3320 --cdn-port 3321 --key "$MOCK_TOKENFREE_KEY" >> "$LOGS/mock-tokenfree.log" 2>&1 &
+  echo $! > "$TESTENV/mock-tokenfree.pid"
+  export TOKENFREE_BASE_URL=http://127.0.0.1:3320
+  export TOKENFREE_API_KEY="$MOCK_TOKENFREE_KEY"
+  sleep 1
+fi
+exec $NODE "$HERE/src/main.ts" >> "$LOGS/task-service.log" 2>&1

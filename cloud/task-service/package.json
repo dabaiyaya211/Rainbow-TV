@@ -1,0 +1,17 @@
+{
+  "name": "@rainbow-tv/task-service",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Rainbow-TV cloud: video generation tasks, billing ledger and supplier adapters (sits next to New API, does not modify it)",
+  "type": "module",
+  "engines": {
+    "node": ">=24.2"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/main.ts",
+    "mock": "node --disable-warning=ExperimentalWarning mock/tokenfree-mock.ts",
+    "test": "node --disable-warning=ExperimentalWarning --test --test-concurrency=1 test/*.test.ts",
+    "check-upstream": "node --disable-warning=ExperimentalWarning scripts/check-upstream-models.ts",
+    "e2e:newapi": "node --disable-warning=ExperimentalWarning scripts/e2e-newapi.ts"
+  }
+}
