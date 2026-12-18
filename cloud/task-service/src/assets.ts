@@ -1,0 +1,169 @@
+// Asset relay (素材中转).
+//
+//   client ──POST /api/assets──► our disk (temporary)
+//   task submit ──► signed, expiring HTTPS link ──► supplier fetches it
+//   task finished ──► file deleted        (never-used uploads: deleted after unusedTtlMs)
+//
+// The supplier needs a public HTTPS link it can fetch without logging in. The
+// links are served by a SEPARATE small listener (relay) that only knows one
+// route, GET/HEAD /r/<asset>/<expiry>/<signature>.<ext>, so that listener is
+// the only thing that ever has to be reachable from the internet (through a
+// reverse proxy, tunnel or, later, object storage). The generation API, admin
+// API and New API stay private.
+import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createReadStream } from 'node:fs';
+import { rm, writeFile } from 'node:fs/promises';
+import { createServer, type IncomingMessage, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
+import type { RelayConfig } from './config.ts';
+import type { AssetRow, Store } from './db.ts';
+
+export const ASSET_ID_RE = /^asset_[a-f0-9]{32}$/;
+
+const IMAGE_TYPES: Record<string, { ext: string; sniff: (b: Buffer) => boolean }> = {
+  'image/png': { ext: 'png', sniff: (b) => b.length > 8 && b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) },
+  'image/jpeg': { ext: 'jpg', sniff: (b) => b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
+  'image/webp': { ext: 'webp', sniff: (b) => b.length > 12 && b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP' },
+};
+
+export class HttpError extends Error {
+  readonly status: number;
+  readonly code: string;
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export class AssetService {
+  private readonly store: Store;
+  private readonly cfg: RelayConfig;
+  /** Base URL handed to the supplier (public URL, or the relay listener itself). */
+  baseUrl = '';
+  private relay?: Server;
+
+  constructor(store: Store, cfg: RelayConfig) {
+    this.store = store;
+    this.cfg = cfg;
+  }
+
+  get maxBytes(): number { return this.cfg.maxAssetBytes; }
+
+  /** Store an upload. The body must really be a PNG / JPEG / WebP image (checked by its first bytes, not by its name). */
+  async upload(accountId: string, body: Buffer, contentType: string | undefined, filename: string | undefined): Promise<AssetRow> {
+    const type = (contentType ?? '').split(';')[0].trim().toLowerCase();
+    const spec = IMAGE_TYPES[type];
+    if (!spec) throw new HttpError(415, 'unsupported_media_type', 'Upload a PNG, JPEG or WebP image (Content-Type image/png, image/jpeg or image/webp)');
+    if (body.length === 0) throw new HttpError(400, 'invalid_request', 'empty upload');
+    if (!spec.sniff(body)) throw new HttpError(415, 'unsupported_media_type', `the file is not a valid ${type} image`);
+    const id = `asset_${randomUUID().replace(/-/g, '')}`;
+    const path = join(this.store.assetDir, `${id}.${spec.ext}`);
+    await writeFile(path, body, { mode: 0o600 });
+    const now = Date.now();
+    const row = {
+      id, account_id: accountId, kind: 'image', content_type: type, bytes: body.length,
+      sha256: createHash('sha256').update(body).digest('hex'), path,
+      filename: filename ? filename.slice(0, 200) : null, created_at: now, expires_at: now + this.cfg.unusedTtlMs,
+    };
+    this.store.insertAsset(row);
+    return this.store.getAsset(id)!;
+  }
+
+  /** An asset this account may use in a new generation. */
+  usable(accountId: string, id: string): AssetRow | undefined {
+    const a = this.store.getAsset(id);
+    if (!a || a.account_id !== accountId || a.deleted_at) return undefined;
+    return a;
+  }
+
+  private sign(id: string, exp: number): string {
+    return createHmac('sha256', this.cfg.secret).update(`${id}.${exp}`).digest('base64url').slice(0, 43);
+  }
+
+  /** Signed link the supplier can fetch until it expires. */
+  signedUrl(a: AssetRow, ttlMs = this.cfg.urlTtlMs): { url: string; expiresAt: number } {
+    const exp = Math.floor((Date.now() + ttlMs) / 1000);
+    const ext = IMAGE_TYPES[a.content_type]?.ext ?? 'bin';
+    return { url: `${this.baseUrl}/r/${a.id}/${exp}/${this.sign(a.id, exp)}.${ext}`, expiresAt: exp * 1000 };
+  }
+
+  async delete(a: AssetRow, reason: string): Promise<void> {
+    await rm(a.path, { force: true });
+    this.store.updateAsset(a.id, { deleted_at: Date.now(), delete_reason: reason });
+  }
+
+  /** Delete what is no longer needed. Called from the worker tick. */
+  async sweep(): Promise<number> {
+    const due = this.store.assetsToDelete(Date.now());
+    for (const a of due) await this.delete(a, a.first_used_at ? 'generation finished' : 'never used, expired');
+    return due.length;
+  }
+
+  view(a: AssetRow): Record<string, unknown> {
+    return {
+      id: a.id, object: 'asset', kind: a.kind, content_type: a.content_type, bytes: a.bytes, sha256: a.sha256, filename: a.filename,
+      created_at: a.created_at, expires_at: a.first_used_at ? null : a.expires_at, used: a.first_used_at !== null,
+      deleted: a.deleted_at !== null, deleted_at: a.deleted_at,
+    };
+  }
+
+  // ---------- relay listener ----------
+  private handleRelay(req: IncomingMessage, res: import('node:http').ServerResponse): void {
+    const deny = (status: number): void => { res.writeHead(status, { 'content-type': 'text/plain', 'cache-control': 'no-store' }); res.end(String(status)); };
+    if (req.method !== 'GET' && req.method !== 'HEAD') return deny(405);
+    const m = /^\/r\/(asset_[a-f0-9]{32})\/(\d{9,12})\/([A-Za-z0-9_-]{43})\.[a-z]{2,5}$/.exec((req.url ?? '').split('?')[0]);
+    if (!m) return deny(404);
+    const [, id, expStr, sig] = m;
+    const exp = Number(expStr);
+    const want = Buffer.from(this.sign(id, exp));
+    const got = Buffer.from(sig);
+    if (want.length !== got.length || !timingSafeEqual(want, got)) return deny(403);
+    if (exp * 1000 < Date.now()) return deny(410);
+    const a = this.store.getAsset(id);
+    if (!a || a.deleted_at) return deny(410);
+    this.store.noteAssetFetch(id);
+    res.writeHead(200, {
+      'content-type': a.content_type, 'content-length': String(a.bytes), 'cache-control': 'private, no-store',
+      'x-content-type-options': 'nosniff',
+    });
+    if (req.method === 'HEAD') { res.end(); return; }
+    createReadStream(a.path).on('error', () => res.destroy()).pipe(res);
+  }
+
+  async startRelay(): Promise<void> {
+    if (this.cfg.port < 0) { this.baseUrl = (this.cfg.publicUrl ?? '').replace(/\/+$/, ''); return; }
+    this.relay = createServer((req, res) => this.handleRelay(req, res));
+    await new Promise<void>((resolve) => this.relay!.listen(this.cfg.port, this.cfg.host, resolve));
+    const addr = this.relay.address() as AddressInfo;
+    this.baseUrl = (this.cfg.publicUrl ?? `http://${addr.address}:${addr.port}`).replace(/\/+$/, '');
+  }
+
+  get relayListenUrl(): string | null {
+    const addr = this.relay?.address() as AddressInfo | null | undefined;
+    return addr ? `http://${addr.address}:${addr.port}` : null;
+  }
+
+  /** Links can be handed to the supplier: public HTTPS, or plain http explicitly allowed (mock only). */
+  get linksUsable(): boolean { return this.baseUrl.startsWith('https://') || (this.cfg.allowHttp && this.baseUrl.startsWith('http://')); }
+
+  async stop(): Promise<void> {
+    if (!this.relay) return;
+    this.relay.closeAllConnections();
+    await new Promise<void>((resolve) => this.relay!.close(() => resolve()));
+  }
+}
+
+export async function readBody(req: IncomingMessage, limit: number): Promise<Buffer> {
+  const declared = Number(req.headers['content-length']);
+  if (Number.isFinite(declared) && declared > limit) throw new HttpError(413, 'payload_too_large', `file larger than ${limit} bytes`);
+  let size = 0;
+  const chunks: Buffer[] = [];
+  for await (const c of req) {
+    size += (c as Buffer).length;
+    if (size > limit) throw new HttpError(413, 'payload_too_large', `file larger than ${limit} bytes`);
+    chunks.push(c as Buffer);
+  }
+  return Buffer.concat(chunks);
+}

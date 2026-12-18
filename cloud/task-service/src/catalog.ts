@@ -15,6 +15,16 @@ export interface CatalogModel {
   minSeconds?: number;
   maxSeconds?: number;
   resolutions?: string[];
+  /** Fixed durations, when the model does not take any value in min..max. */
+  allowedSeconds?: number[];
+  /** Quality tiers, lowest first; ["standard"] when the supplier has none. */
+  qualities: string[];
+  ratios?: string[];
+  /** Reference inputs the model accepts (reference_images, input_reference, last_frame). */
+  inputs: string[];
+  displayName: string;
+  /** What a client should send when the customer has not chosen: 5 s (or the nearest allowed), lowest quality, lowest resolution. */
+  defaults: { seconds: number; resolution: string | null; quality: string };
   available: boolean;
   unavailableReason?: string;
   /** Taken off sale in the pricing file: not listed to customers, no new tasks. */
@@ -73,16 +83,22 @@ export class Catalog {
       // Our file can narrow or fill in limits the supplier does not report.
       minSeconds: p.min_seconds ?? m.minSeconds,
       maxSeconds: p.max_seconds ?? m.maxSeconds,
-      resolutions: p.resolutions ?? m.resolutions,
+      resolutions: sortResolutions(p.resolutions ?? m.resolutions),
+      ...(p.allowed_seconds?.length ? { allowedSeconds: [...p.allowed_seconds].sort((a, b) => a - b) } : {}),
+      qualities: p.qualities?.length ? p.qualities : ['standard'],
+      ...(p.ratios?.length ? { ratios: p.ratios } : {}),
+      inputs: p.inputs ?? ['reference_images', 'input_reference'],
+      displayName: p.display_name ?? m.displayName ?? m.id,
     };
+    const withDefaults = { ...base, defaults: defaultsFor(base) };
     if (base.hidden) {
-      return { ...base, available: false, unavailableReason: base.aliasOf ? 'alias' : 'hidden', priceQuotaPerSecond: 0, priceUsdPerSecond: 0, costUsdMicrosPerSecond: 0 };
+      return { ...withDefaults, available: false, unavailableReason: base.aliasOf ? 'alias' : 'hidden', priceQuotaPerSecond: 0, priceUsdPerSecond: 0, costUsdMicrosPerSecond: 0 };
     }
     if (cost === undefined || price === undefined) {
-      return { ...base, available: false, unavailableReason: 'no_price_configured', priceQuotaPerSecond: 0, priceUsdPerSecond: 0, costUsdMicrosPerSecond: 0 };
+      return { ...withDefaults, available: false, unavailableReason: 'no_price_configured', priceQuotaPerSecond: 0, priceUsdPerSecond: 0, costUsdMicrosPerSecond: 0 };
     }
     return {
-      ...base, available: true,
+      ...withDefaults, available: true,
       priceUsdPerSecond: price,
       priceQuotaPerSecond: Math.round(price * pricing.quota_per_usd),
       costUsdMicrosPerSecond: Math.round(cost * 1_000_000),
@@ -136,4 +152,29 @@ export class Catalog {
     if (bare.length > 1) return { error: `model "${requested}" is offered by several suppliers; use one of ${bare.map((m) => m.id).join(', ')}` };
     return { error: `unknown model "${requested}"` };
   }
+}
+
+/** Phase-0 default length (boss, 2026-12-18): 5 seconds, or the nearest length the model allows. */
+export const DEFAULT_SECONDS = 5;
+
+const resolutionRank = (r: string): number => {
+  const m = /(\d+)\s*p$/i.exec(r) ?? /x\s*(\d+)$/i.exec(r);
+  return m ? Number(m[1]) : Number.MAX_SAFE_INTEGER;
+};
+
+/** Lowest first ("480p" before "720p" before "1080p"); unknown labels keep their order at the end. */
+export function sortResolutions(list: string[] | undefined): string[] | undefined {
+  if (!list) return undefined;
+  return list.map((r, i) => ({ r, i })).sort((a, b) => resolutionRank(a.r) - resolutionRank(b.r) || a.i - b.i).map((x) => x.r);
+}
+
+export function defaultsFor(m: { minSeconds?: number; maxSeconds?: number; allowedSeconds?: number[]; resolutions?: string[]; qualities: string[] }): CatalogModel['defaults'] {
+  let seconds = DEFAULT_SECONDS;
+  if (m.allowedSeconds?.length) {
+    seconds = m.allowedSeconds.reduce((best, s) => (Math.abs(s - DEFAULT_SECONDS) < Math.abs(best - DEFAULT_SECONDS) ? s : best), m.allowedSeconds[0]);
+  } else {
+    if (m.minSeconds !== undefined) seconds = Math.max(seconds, m.minSeconds);
+    if (m.maxSeconds !== undefined) seconds = Math.min(seconds, m.maxSeconds);
+  }
+  return { seconds, resolution: m.resolutions?.[0] ?? null, quality: m.qualities[0] };
 }

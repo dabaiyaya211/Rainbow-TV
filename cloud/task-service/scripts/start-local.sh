@@ -7,7 +7,11 @@
 # - If TOKENFREE_API_KEY is NOT set, the simulated 造片工厂 is started on
 #   127.0.0.1:3320 (+ fake CDN on :3321) and used as the upstream: no cost.
 # - If TOKENFREE_API_KEY IS set (from the secret store), the real supplier is
-#   used. Only do that after the boss approved a spend limit (M0-C).
+#   used. Then RTV_SPEND_CAP_USD is required (approved test spend cap, M0-C):
+#   the service refuses any generation that would push purchase cost over it.
+# - Reference uploads are served to the supplier by the relay listener
+#   (127.0.0.1:${RTV_RELAY_PORT:-3311}). A real supplier needs it reachable as public HTTPS:
+#   set RTV_RELAY_PUBLIC_URL to that address (reverse proxy / tunnel to the relay port ONLY).
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TESTENV="${RTV_TESTENV:?set RTV_TESTENV}"
@@ -21,6 +25,7 @@ add_secret() { grep -q "^$1=" "$SECRETS" || echo "$1=$(head -c 24 /dev/urandom |
 add_secret RTV_SERVICE_KEY
 add_secret RTV_ADMIN_KEY
 add_secret MOCK_TOKENFREE_KEY
+add_secret RTV_RELAY_SECRET
 set -a; source "$SECRETS"; set +a
 : "${NEWAPI_ADMIN_PAT:?run cloud/newapi/bootstrap.ts first}"
 
@@ -37,6 +42,10 @@ if [[ -z "${TOKENFREE_API_KEY:-}" ]]; then
   echo $! > "$TESTENV/mock-tokenfree.pid"
   export TOKENFREE_BASE_URL=http://127.0.0.1:3320
   export TOKENFREE_API_KEY="$MOCK_TOKENFREE_KEY"
+  export RTV_RELAY_ALLOW_HTTP=1   # the mock runs on this machine and can fetch plain-http relay links
   sleep 1
+else
+  : "${RTV_SPEND_CAP_USD:?real supplier: set RTV_SPEND_CAP_USD to the approved test spend cap}"
+  echo "real supplier; spend cap \$${RTV_SPEND_CAP_USD}; relay public URL: ${RTV_RELAY_PUBLIC_URL:-<none: reference uploads disabled>}"
 fi
 exec $NODE "$HERE/src/main.ts" >> "$LOGS/task-service.log" 2>&1

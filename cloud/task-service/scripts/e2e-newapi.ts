@@ -45,6 +45,8 @@ const cfg: Config = {
   pollMinMs: 300, pollMaxMs: 500, pollBackoffMaxMs: 3_000, taskDeadlineMs: 120_000,
   submitTimeoutMs: 1_000, requestTimeoutMs: 5_000, downloadTimeoutMs: 10_000, downloadMaxAttempts: 3,
   catalogTtlMs: 60_000, workerTickMs: 100, maxVideoBytes: 100 * 1024 * 1024,
+  relay: { port: 0, host: '127.0.0.1', allowHttp: true, secret: 'e2e-relay-secret', urlTtlMs: 60 * 60_000, maxAssetBytes: 10 * 1024 * 1024, unusedTtlMs: 24 * 60 * 60_000 },
+  videoRetentionMs: 72 * 60 * 60_000, sessionTtlMs: 60 * 60_000,
 };
 const suppliers = new Map([['tokenfree', new TokenFreeAdapter({ baseUrl: mock.url, apiKey: MOCK_KEY, submitTimeoutMs: cfg.submitTimeoutMs, requestTimeoutMs: cfg.requestTimeoutMs, downloadTimeoutMs: cfg.downloadTimeoutMs, maxVideoBytes: cfg.maxVideoBytes })]]);
 const app = await startApp(cfg, { suppliers, wallet: new NewApiWallet(NEWAPI_URL, PAT) });

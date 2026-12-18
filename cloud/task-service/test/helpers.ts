@@ -33,6 +33,8 @@ export function testConfig(dataDir: string, over: Partial<Config> = {}): Config 
     pollMinMs: 30, pollMaxMs: 60, pollBackoffMaxMs: 200, taskDeadlineMs: 30_000,
     submitTimeoutMs: 400, requestTimeoutMs: 1_000, downloadTimeoutMs: 2_000, downloadMaxAttempts: 3,
     catalogTtlMs: 60_000, workerTickMs: 15, maxVideoBytes: 50 * 1024 * 1024,
+    relay: { port: 0, host: '127.0.0.1', allowHttp: true, secret: 'relay-test-secret', urlTtlMs: 60_000, maxAssetBytes: 1024 * 1024, unusedTtlMs: 60 * 60_000 },
+    videoRetentionMs: 60 * 60_000, sessionTtlMs: 60 * 60_000,
     ...over,
   };
 }

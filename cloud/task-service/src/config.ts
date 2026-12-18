@@ -16,6 +16,16 @@ export interface PricingEntry {
   min_seconds?: number;
   max_seconds?: number;
   resolutions?: string[];
+  /** Fixed durations the model accepts (when it does not take any value in min..max). */
+  allowed_seconds?: number[];
+  /** Quality tiers, lowest first. The supplier may have none: then ["standard"]. */
+  qualities?: string[];
+  /** Aspect ratios the model accepts, e.g. ["16:9","9:16"]. Optional. */
+  ratios?: string[];
+  /** Reference inputs the model accepts: reference_images, input_reference, last_frame. Default: reference_images + input_reference. */
+  inputs?: string[];
+  /** Name shown to customers. Defaults to the supplier model id. */
+  display_name?: string;
 }
 
 /**
@@ -73,6 +83,31 @@ export interface Config {
   catalogTtlMs: number;
   workerTickMs: number;
   maxVideoBytes: number;
+  /** Asset relay (素材中转): customer uploads served to the supplier through signed, expiring links. */
+  relay: RelayConfig;
+  /** How long a finished video stays on our disk if the client never confirms it saved it. */
+  videoRetentionMs: number;
+  /** Optional cap on our purchase cost (USD) across all tasks in this data dir. New submissions that would exceed it are refused. */
+  spendCapUsd?: number;
+  /** Lifetime of a customer session token from POST /api/session. */
+  sessionTtlMs: number;
+}
+
+export interface RelayConfig {
+  /** Separate listener that serves ONLY signed asset links (the only thing that may be exposed publicly). 0 = random port, -1 = disabled. */
+  port: number;
+  host: string;
+  /** Public base URL the supplier can reach, e.g. https://assets.example.com. When unset, the listener's own URL is used (works for the mock only). */
+  publicUrl?: string;
+  /** Allow plain-http links (mock supplier on this machine only). A real supplier needs public HTTPS. */
+  allowHttp: boolean;
+  /** HMAC key for link signatures. */
+  secret: string;
+  /** Link lifetime (the supplier may fetch the file late, while the task is queued). */
+  urlTtlMs: number;
+  maxAssetBytes: number;
+  /** An uploaded asset that is never used is deleted after this long. */
+  unusedTtlMs: number;
 }
 
 const num = (v: string | undefined, d: number): number => {
@@ -176,5 +211,18 @@ export function loadConfig(env: Env): Config {
     catalogTtlMs: num(env.RTV_CATALOG_TTL_MS, 10 * 60_000),
     workerTickMs: num(env.RTV_WORKER_TICK_MS, 1_000),
     maxVideoBytes: num(env.RTV_MAX_VIDEO_BYTES, 2 * 1024 ** 3),
+    relay: {
+      port: num(env.RTV_RELAY_PORT, 3311),
+      host: env.RTV_RELAY_HOST ?? '127.0.0.1',
+      publicUrl: env.RTV_RELAY_PUBLIC_URL || undefined,
+      allowHttp: env.RTV_RELAY_ALLOW_HTTP === '1',
+      secret: required('RTV_RELAY_SECRET'),
+      urlTtlMs: num(env.RTV_RELAY_URL_TTL_MS, 2 * 60 * 60_000),
+      maxAssetBytes: num(env.RTV_MAX_ASSET_BYTES, 10 * 1024 ** 2),
+      unusedTtlMs: num(env.RTV_ASSET_UNUSED_TTL_MS, 24 * 60 * 60_000),
+    },
+    videoRetentionMs: num(env.RTV_VIDEO_RETENTION_MS, 72 * 60 * 60_000),
+    spendCapUsd: env.RTV_SPEND_CAP_USD ? num(env.RTV_SPEND_CAP_USD, 0) : undefined,
+    sessionTtlMs: num(env.RTV_SESSION_TTL_MS, 30 * 24 * 60 * 60_000),
   };
 }

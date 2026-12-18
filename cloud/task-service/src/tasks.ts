@@ -8,7 +8,9 @@
 //   submit rejected / operator failure -> release the whole hold
 //   any "we can't tell"   ->  stop and keep the hold for an operator (never resend / never double-refund)
 import { createHash, randomUUID } from 'node:crypto';
+import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { ASSET_ID_RE, type AssetService } from './assets.ts';
 import type { Catalog, CatalogModel } from './catalog.ts';
 import { type Config, failureRule } from './config.ts';
 import type { LedgerRow, Store, TaskRow } from './db.ts';
@@ -18,8 +20,19 @@ import type { Wallet } from './wallet.ts';
 export interface HttpResult { status: number; body: unknown }
 
 const FINAL = new Set(['succeeded', 'failed']);
+/** How often a client should ask about a running generation. */
+export const CLIENT_POLL_MS = 5_000;
+/** Simplified status for clients. */
+const STAGE: Record<string, string> = {
+  created: 'queued', submitting: 'queued', queued: 'queued', running: 'running',
+  downloading: 'finishing', settling: 'finishing', succeeded: 'succeeded', failed: 'failed',
+  submit_unknown: 'attention', needs_review: 'attention',
+};
 const STRING_LIST_FIELDS = ['reference_images', 'reference_videos', 'reference_audios'] as const;
 const URL_FIELDS = ['input_reference', 'last_frame'] as const;
+
+/** A reference input: one of the customer's uploaded assets, or a public HTTPS link. */
+const isRef = (v: unknown): boolean => (typeof v === 'string' && ASSET_ID_RE.test(v)) || isHttpsUrl(v);
 
 function isHttpsUrl(v: unknown): boolean {
   if (typeof v !== 'string') return false;
@@ -29,7 +42,9 @@ function isHttpsUrl(v: unknown): boolean {
   } catch { return false; }
 }
 
-interface ValidRequest { clientRequestId: string; model: string; gen: Omit<GenerationRequest, 'model'> }
+/** As sent by the client: duration / resolution / quality may be left out (catalog defaults apply). */
+type ClientGen = Omit<GenerationRequest, 'model' | 'duration' | 'resolution'> & { duration?: number; resolution?: string };
+interface ValidRequest { clientRequestId: string; model: string; gen: ClientGen }
 
 export function validateCreate(body: unknown): ValidRequest | { error: string } {
   if (!body || typeof body !== 'object') return { error: 'JSON body required' };
@@ -40,21 +55,27 @@ export function validateCreate(body: unknown): ValidRequest | { error: string } 
   }
   if (typeof b.model !== 'string' || !b.model) return { error: 'model is required' };
   if (typeof b.prompt !== 'string' || !b.prompt.trim()) return { error: 'prompt is required' };
-  if (typeof b.duration !== 'number' || !Number.isFinite(b.duration) || b.duration <= 0) return { error: 'duration (seconds) is required' };
-  if (typeof b.resolution !== 'string' || !b.resolution) return { error: 'resolution is required' };
+  if (b.duration !== undefined && (typeof b.duration !== 'number' || !Number.isFinite(b.duration) || b.duration <= 0)) return { error: 'duration must be a positive number of seconds (or left out for the model default)' };
+  if (b.resolution !== undefined && (typeof b.resolution !== 'string' || !b.resolution)) return { error: 'resolution must be a string (or left out for the model default)' };
+  if (b.quality !== undefined && (typeof b.quality !== 'string' || !b.quality)) return { error: 'quality must be a string (or left out for the model default)' };
   if (b.ratio !== undefined && typeof b.ratio !== 'string') return { error: 'ratio must be a string' };
-  const gen: Omit<GenerationRequest, 'model'> = { prompt: b.prompt, duration: b.duration, resolution: b.resolution };
+  const gen: ClientGen = { prompt: b.prompt };
+  if (b.duration !== undefined) gen.duration = b.duration as number;
+  if (b.resolution !== undefined) gen.resolution = b.resolution as string;
+  if (b.quality !== undefined) gen.quality = b.quality as string;
   if (b.ratio !== undefined) gen.ratio = b.ratio as string;
   for (const k of STRING_LIST_FIELDS) {
     const v = b[k];
     if (v === undefined) continue;
-    if (!Array.isArray(v) || !v.every(isHttpsUrl)) return { error: `${k} must be an array of public HTTPS URLs` };
+    // Only images can be uploaded in phase 0; videos/audios must already be public HTTPS links.
+    const ok = k === 'reference_images' ? isRef : isHttpsUrl;
+    if (!Array.isArray(v) || v.length > 9 || !v.every(ok)) return { error: k === 'reference_images' ? `${k} must be an array (max 9) of asset ids from POST /api/assets or public HTTPS URLs` : `${k} must be an array of public HTTPS URLs` };
     gen[k] = v as string[];
   }
   for (const k of URL_FIELDS) {
     const v = b[k];
     if (v === undefined) continue;
-    if (!isHttpsUrl(v)) return { error: `${k} must be a public HTTPS URL` };
+    if (!isRef(v)) return { error: `${k} must be an asset id from POST /api/assets or a public HTTPS URL` };
     gen[k] = v as string;
   }
   return { clientRequestId: crid, model: b.model, gen };
@@ -70,14 +91,17 @@ export class TaskService {
   /** One actor per task at a time (worker, operator action or the creating request). */
   private taskLocks = new Map<string, Promise<void>>();
   private ticking = false;
+  private lastSweep = 0;
 
   readonly store: Store;
   readonly wallet: Wallet;
   readonly suppliers: Map<string, SupplierAdapter>;
   readonly catalog: Catalog;
   readonly cfg: Config;
+  readonly assets: AssetService | undefined;
 
-  constructor(store: Store, wallet: Wallet, suppliers: Map<string, SupplierAdapter>, catalog: Catalog, cfg: Config) {
+  constructor(store: Store, wallet: Wallet, suppliers: Map<string, SupplierAdapter>, catalog: Catalog, cfg: Config, assets?: AssetService) {
+    this.assets = assets;
     this.store = store;
     this.wallet = wallet;
     this.suppliers = suppliers;
@@ -149,21 +173,50 @@ export class TaskService {
     const replay = this.replayIfExists(accountId, v);
     if (replay) return replay;
 
+    // Hidden, unknown, alias and unpriced models are all "not on sale": one fixed code,
+    // so a client with a stale catalog knows to refresh it. Nothing is held or sent.
     const model = await this.catalog.resolve(v.model);
-    if ('error' in model) return { status: 400, body: { error: { code: 'unknown_model', message: model.error } } };
-    const bad = this.checkModelLimits(model, v.gen);
+    if ('error' in model || !model.available) {
+      return { status: 409, body: { error: { code: 'model_unavailable', message: `model "${v.model}" is not available; refresh the model list (GET /api/models)` } } };
+    }
+    const full: Omit<GenerationRequest, 'model'> = {
+      ...v.gen,
+      duration: v.gen.duration ?? model.defaults.seconds,
+      resolution: v.gen.resolution ?? model.defaults.resolution ?? '',
+      quality: v.gen.quality ?? model.defaults.quality,
+    };
+    if (!full.resolution) return { status: 400, body: { error: { code: 'invalid_parameters', message: `resolution is required for ${model.id}` } } };
+    const bad = this.checkModelLimits(model, full);
     if (bad) return { status: 400, body: { error: { code: 'invalid_parameters', message: bad } } };
 
-    const gen: GenerationRequest = { model: model.model, ...v.gen };
+    // Uploaded assets -> signed links the supplier can fetch.
+    const refs = this.resolveAssets(accountId, full);
+    if ('error' in refs) return refs.error;
+
+    // Test spend cap on our purchase cost: checked and the task row written with no await
+    // in between, so two simultaneous requests cannot both slip under the cap.
+    const estimateMicros = Math.round(model.costUsdMicrosPerSecond * full.duration);
+    if (this.cfg.spendCapUsd !== undefined) {
+      const committed = this.spendCommittedMicros();
+      const capMicros = Math.round(this.cfg.spendCapUsd * 1e6);
+      if (committed + estimateMicros > capMicros) {
+        return { status: 503, body: { error: { code: 'spend_cap_reached', message: `test spend cap reached: committed $${(committed / 1e6).toFixed(4)} + this generation ~$${(estimateMicros / 1e6).toFixed(4)} > cap $${this.cfg.spendCapUsd}` } } };
+      }
+    }
+
+    const gen: GenerationRequest = { model: model.model, ...refs.gen };
     const now = Date.now();
     const id = `gen_${randomUUID().replace(/-/g, '')}`;
     try {
-      this.store.insertTask({
-        id, account_id: accountId, client_request_id: v.clientRequestId, request_hash: requestHash(model.id, v.gen),
-        supplier: model.supplier, model: model.id, request_json: JSON.stringify(gen), status: 'created',
-        requested_seconds: v.gen.duration, price_quota_per_second: model.priceQuotaPerSecond,
-        cost_usd_micros_per_second: model.costUsdMicrosPerSecond, deadline_at: now + this.cfg.taskDeadlineMs,
-        created_at: now, updated_at: now,
+      this.store.tx(() => {
+        this.store.insertTask({
+          id, account_id: accountId, client_request_id: v.clientRequestId, request_hash: requestHash(model.id, v.gen),
+          supplier: model.supplier, model: model.id, request_json: JSON.stringify(gen), status: 'created',
+          requested_seconds: full.duration, price_quota_per_second: model.priceQuotaPerSecond,
+          cost_usd_micros_per_second: model.costUsdMicrosPerSecond, deadline_at: now + this.cfg.taskDeadlineMs,
+          created_at: now, updated_at: now,
+        });
+        for (const r of refs.used) this.store.linkAsset(id, r.assetId, r.field);
       });
     } catch (err) {
       // Two identical requests raced past the replay check: the UNIQUE constraint picked one winner.
@@ -173,9 +226,9 @@ export class TaskService {
       }
       throw err;
     }
-    this.store.event(id, 'created', { model: model.id, requested_seconds: v.gen.duration });
+    this.store.event(id, 'created', { model: model.id, requested_seconds: full.duration, resolution: full.resolution, quality: full.quality, assets: refs.used.map((r) => `${r.field}:${r.assetId}`), estimated_cost_usd: estimateMicros / 1e6 });
 
-    const holdAmount = Math.ceil(model.priceQuotaPerSecond * v.gen.duration);
+    const holdAmount = Math.ceil(model.priceQuotaPerSecond * full.duration);
     const result = await this.lockTask(id, async (): Promise<HttpResult> => {
       const held = await this.withAccountLock(accountId, () => this.applyHold(id, holdAmount));
       if (held !== 'ok') return held;
@@ -197,11 +250,74 @@ export class TaskService {
   }
 
   private checkModelLimits(m: CatalogModel, gen: Omit<GenerationRequest, 'model'>): string | null {
-    if (!m.available) return `model ${m.id} is not available (${m.unavailableReason})`;
+    if (m.allowedSeconds && !m.allowedSeconds.includes(gen.duration)) return `duration must be one of ${m.allowedSeconds.join(', ')}s for ${m.id}`;
+    if (gen.quality !== undefined && !m.qualities.includes(gen.quality)) return `quality must be one of ${m.qualities.join(', ')} for ${m.id}`;
+    if (gen.ratio !== undefined && m.ratios && !m.ratios.includes(gen.ratio)) return `ratio must be one of ${m.ratios.join(', ')} for ${m.id}`;
+    for (const k of ['reference_images', 'input_reference', 'last_frame'] as const) {
+      if (gen[k] !== undefined && !m.inputs.includes(k)) return `${m.id} does not accept ${k}`;
+    }
     if (m.minSeconds !== undefined && gen.duration < m.minSeconds) return `duration must be >= ${m.minSeconds}s for ${m.id}`;
     if (m.maxSeconds !== undefined && gen.duration > m.maxSeconds) return `duration must be <= ${m.maxSeconds}s for ${m.id}`;
     if (m.resolutions && !m.resolutions.includes(gen.resolution)) return `resolution must be one of ${m.resolutions.join(', ')} for ${m.id}`;
     return null;
+  }
+
+  /** Replace asset ids by signed links; check the customer owns them and they still exist. */
+  private resolveAssets(accountId: string, gen: Omit<GenerationRequest, 'model'>): { gen: Omit<GenerationRequest, 'model'>; used: { field: string; assetId: string }[] } | { error: HttpResult } {
+    const used: { field: string; assetId: string }[] = [];
+    const out: Omit<GenerationRequest, 'model'> = { ...gen };
+    const swap = (field: string, v: string): string | HttpResult => {
+      if (!ASSET_ID_RE.test(v)) return v;
+      const a = this.assets?.usable(accountId, v);
+      if (!a) return { status: 400, body: { error: { code: 'asset_unavailable', message: `asset ${v} does not exist, belongs to another account or was already deleted; upload it again` } } };
+      if (!this.assets!.linksUsable) return { status: 503, body: { error: { code: 'asset_relay_unavailable', message: 'reference uploads are not available right now (no public link host configured); nothing was charged' } } };
+      used.push({ field, assetId: a.id });
+      return this.assets!.signedUrl(a).url;
+    };
+    if (gen.reference_images) {
+      const list: string[] = [];
+      for (const v of gen.reference_images) {
+        const r = swap('reference_images', v);
+        if (typeof r !== 'string') return { error: r };
+        list.push(r);
+      }
+      out.reference_images = list;
+    }
+    for (const k of ['input_reference', 'last_frame'] as const) {
+      if (gen[k] === undefined) continue;
+      const r = swap(k, gen[k]!);
+      if (typeof r !== 'string') return { error: r };
+      out[k] = r;
+    }
+    return { gen: out, used };
+  }
+
+  /**
+   * Purchase cost already committed (micro-USD): actual cost of settled tasks, and
+   * for anything not settled yet the larger of the recorded and the estimated cost
+   * (requested seconds x purchase price), so in-flight work counts against the cap.
+   */
+  spendCommittedMicros(): number {
+    let sum = 0;
+    for (const t of this.store.listTasks(1_000_000)) {
+      if (FINAL.has(t.status) || t.status === 'settling') sum += t.cost_usd_micros;
+      else sum += Math.max(t.cost_usd_micros, Math.round(t.cost_usd_micros_per_second * t.requested_seconds));
+    }
+    return sum;
+  }
+
+  spendSummary(): Record<string, unknown> {
+    const tasks = this.store.listTasks(1_000_000);
+    const settled = tasks.filter((t) => FINAL.has(t.status) || t.status === 'settling');
+    const committed = this.spendCommittedMicros();
+    return {
+      cap_usd: this.cfg.spendCapUsd ?? null,
+      committed_usd: committed / 1e6,
+      settled_cost_usd: settled.reduce((s, t) => s + t.cost_usd_micros, 0) / 1e6,
+      in_flight_estimate_usd: (committed - settled.reduce((s, t) => s + t.cost_usd_micros, 0)) / 1e6,
+      remaining_usd: this.cfg.spendCapUsd === undefined ? null : Math.max(0, this.cfg.spendCapUsd - committed / 1e6),
+      tasks: tasks.map((t) => ({ id: t.id, model: t.model, status: t.status, requested_seconds: t.requested_seconds, billed_seconds: t.billed_seconds, actual_seconds: t.actual_seconds, cost_usd: t.cost_usd_micros / 1e6, charged_quota: t.charged_quota, upstream_id: t.upstream_id })),
+    };
   }
 
   private async applyHold(id: string, amount: number): Promise<'ok' | HttpResult> {
@@ -374,6 +490,10 @@ export class TaskService {
         ...downloads.map((t) => this.guard(t.id, () => this.downloadOne(t.id))),
         ...settling.map((t) => this.guard(t.id, () => this.applyPendingReleases(t.id))),
       ]);
+      if (now - this.lastSweep >= 1_000) {
+        this.lastSweep = now;
+        await this.sweep();
+      }
     } finally {
       this.ticking = false;
     }
@@ -399,7 +519,7 @@ export class TaskService {
     switch (r.kind) {
       case 'queued':
       case 'running':
-        this.store.updateTask(id, { status: r.kind, upstream_status: r.upstreamStatus, poll_count: pollCount, consecutive_poll_errors: 0, next_poll_at: Date.now() + task.poll_interval_ms });
+        this.store.updateTask(id, { status: r.kind, upstream_status: r.upstreamStatus, poll_count: pollCount, consecutive_poll_errors: 0, next_poll_at: Date.now() + task.poll_interval_ms, ...(r.progress !== undefined ? { progress: r.progress } : {}) });
         if (task.upstream_status !== r.upstreamStatus) this.store.event(id, 'upstream_status', { status: r.upstreamStatus });
         return;
       case 'transient': {
@@ -415,7 +535,7 @@ export class TaskService {
         await this.settleUpstreamFailure(this.reload(id), r);
         return;
       case 'succeeded':
-        this.store.updateTask(id, { status: 'downloading', upstream_status: r.upstreamStatus, poll_count: pollCount, actual_seconds: r.actualSeconds ?? null, next_poll_at: Date.now() });
+        this.store.updateTask(id, { status: 'downloading', upstream_status: r.upstreamStatus, poll_count: pollCount, actual_seconds: r.actualSeconds ?? null, progress: 100, next_poll_at: Date.now() });
         this.store.event(id, 'upstream_succeeded', { actual_seconds: r.actualSeconds ?? null });
         await this.downloadOne(id);
         return;
@@ -451,6 +571,32 @@ export class TaskService {
       costMicros: Math.round(task.cost_usd_micros_per_second * generated),
       billedSeconds: billed,
     });
+  }
+
+  /** Housekeeping: delete reference uploads nobody needs any more and videos past retention. */
+  async sweep(): Promise<void> {
+    if (this.assets) {
+      const n = await this.assets.sweep();
+      if (n) console.log(`[task-service] deleted ${n} relayed asset(s)`);
+    }
+    for (const t of this.store.videosToExpire(Date.now() - this.cfg.videoRetentionMs)) {
+      await this.removeVideo(t, 'retention period over');
+    }
+  }
+
+  private async removeVideo(t: TaskRow, reason: string): Promise<void> {
+    if (t.video_path) await rm(t.video_path, { force: true });
+    this.store.updateTask(t.id, { video_deleted_at: Date.now() });
+    this.store.event(t.id, 'video_deleted', { reason });
+  }
+
+  /** The client saved the video locally: remove our copy (we do not keep customer videos). */
+  async deleteContent(accountId: string, id: string): Promise<HttpResult> {
+    const t = this.store.getTaskForAccount(accountId, id);
+    if (!t) return { status: 404, body: { error: { code: 'not_found' } } };
+    if (t.status !== 'succeeded') return { status: 409, body: { error: { code: 'not_ready', message: 'only a finished generation has a video' } } };
+    if (!t.video_deleted_at) await this.removeVideo(t, 'client confirmed it saved the video');
+    return { status: 200, body: this.view(this.reload(id)) };
   }
 
   /** After a restart nothing is re-sent: in-flight submissions become "unknown". */
@@ -603,13 +749,23 @@ export class TaskService {
 
   view(t: TaskRow): Record<string, unknown> {
     const q = this.cfg.pricing.quota_per_usd;
+    const hasVideo = t.status === 'succeeded' && !!t.video_path && !t.video_deleted_at;
+    const req = JSON.parse(t.request_json) as GenerationRequest;
     return {
-      id: t.id, object: 'generation', client_request_id: t.client_request_id, status: t.status,
+      id: t.id, object: 'generation', client_request_id: t.client_request_id, status: t.status, stage: STAGE[t.status] ?? t.status,
+      progress: t.status === 'succeeded' ? 100 : t.progress,
+      resolution: req.resolution, quality: req.quality ?? null,
+      poll_after_ms: FINAL.has(t.status) ? null : CLIENT_POLL_MS,
+      content: hasVideo ? {
+        url: `/api/generations/${t.id}/content`, bytes: t.video_bytes, sha256: t.video_sha256, content_type: 'video/mp4',
+        expires_at: (t.completed_at ?? t.updated_at) + this.cfg.videoRetentionMs,
+      } : null,
+      content_deleted_at: t.video_deleted_at,
       model: t.model, requested_seconds: t.requested_seconds, actual_seconds: t.actual_seconds, billed_seconds: t.billed_seconds,
       price_per_second: { quota: t.price_quota_per_second, usd: t.price_quota_per_second / q },
       hold_quota: t.hold_quota, charged_quota: t.charged_quota, released_quota: t.released_quota, charged_usd: t.charged_quota / q,
       error: t.error_code ? { code: t.error_code, message: t.error_message } : null,
-      content_url: t.status === 'succeeded' && t.video_path ? `/api/generations/${t.id}/content` : null,
+      content_url: hasVideo ? `/api/generations/${t.id}/content` : null,
       video: t.video_sha256 ? { bytes: t.video_bytes, sha256: t.video_sha256 } : null,
       created_at: t.created_at, completed_at: t.completed_at,
     };
@@ -619,6 +775,7 @@ export class TaskService {
     return {
       ...this.view(t), account_id: t.account_id, supplier: t.supplier, upstream_id: t.upstream_id, upstream_status: t.upstream_status,
       cost_usd: t.cost_usd_micros / 1e6, review_reason: t.review_reason, poll_count: t.poll_count, download_attempts: t.download_attempts,
+      assets: this.store.assetsForTask(t.id).map((a) => ({ id: a.id, field: a.field, bytes: a.bytes, sha256: a.sha256, fetch_count: a.fetch_count, last_fetch_at: a.last_fetch_at, deleted_at: a.deleted_at, delete_reason: a.delete_reason })),
       ledger: this.store.ledgerForTask(t.id), events: this.store.eventsForTask(t.id),
     };
   }

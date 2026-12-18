@@ -50,9 +50,31 @@ export interface TaskRow {
   video_path: string | null;
   video_sha256: string | null;
   video_bytes: number | null;
+  /** When the finished video was removed from our disk (client confirmed it saved it, or retention ran out). */
+  video_deleted_at: number | null;
+  /** Last progress the supplier reported (0-100), if any. */
+  progress: number | null;
   created_at: number;
   updated_at: number;
   completed_at: number | null;
+}
+
+export interface AssetRow {
+  id: string;
+  account_id: string;
+  kind: string;
+  content_type: string;
+  bytes: number;
+  sha256: string;
+  path: string;
+  filename: string | null;
+  created_at: number;
+  expires_at: number;
+  first_used_at: number | null;
+  deleted_at: number | null;
+  delete_reason: string | null;
+  fetch_count: number;
+  last_fetch_at: number | null;
 }
 
 export type LedgerType = 'hold' | 'capture' | 'release';
@@ -142,6 +164,42 @@ CREATE TABLE IF NOT EXISTS events (
 );
 CREATE INDEX IF NOT EXISTS events_task ON events (task_id);
 
+CREATE TABLE IF NOT EXISTS assets (
+  id TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  content_type TEXT NOT NULL,
+  bytes INTEGER NOT NULL,
+  sha256 TEXT NOT NULL,
+  path TEXT NOT NULL,
+  filename TEXT,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  first_used_at INTEGER,
+  deleted_at INTEGER,
+  delete_reason TEXT,
+  fetch_count INTEGER NOT NULL DEFAULT 0,
+  last_fetch_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS assets_account ON assets (account_id);
+
+CREATE TABLE IF NOT EXISTS task_assets (
+  task_id TEXT NOT NULL REFERENCES tasks(id),
+  asset_id TEXT NOT NULL REFERENCES assets(id),
+  field TEXT NOT NULL,
+  PRIMARY KEY (task_id, asset_id, field)
+);
+CREATE INDEX IF NOT EXISTS task_assets_asset ON task_assets (asset_id);
+
+CREATE TABLE IF NOT EXISTS sessions (
+  token_sha256 TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL,
+  source TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  revoked_at INTEGER
+);
+
 CREATE TABLE IF NOT EXISTS local_wallets (
   account_id TEXT PRIMARY KEY,
   balance_quota INTEGER NOT NULL
@@ -159,7 +217,15 @@ export class Store {
     this.db = new DatabaseSync(join(dataDir, 'tasks.db'));
     this.db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
     this.db.exec(SCHEMA);
+    // Columns added after M0-B (existing databases are upgraded in place).
+    const cols = new Set((this.db.prepare('PRAGMA table_info(tasks)').all() as { name: string }[]).map((c) => c.name));
+    if (!cols.has('video_deleted_at')) this.db.exec('ALTER TABLE tasks ADD COLUMN video_deleted_at INTEGER');
+    if (!cols.has('progress')) this.db.exec('ALTER TABLE tasks ADD COLUMN progress REAL');
+    this.assetDir = join(dataDir, 'assets');
+    mkdirSync(this.assetDir, { recursive: true });
   }
+
+  readonly assetDir: string;
 
   close(): void { this.db.close(); }
 
@@ -188,7 +254,7 @@ export class Store {
   insertTask(row: Omit<TaskRow, 'final_status' | 'upstream_id' | 'upstream_status' | 'actual_seconds' | 'billed_seconds'
     | 'hold_quota' | 'charged_quota' | 'released_quota' | 'cost_usd_micros' | 'error_code' | 'error_message' | 'review_reason'
     | 'poll_count' | 'consecutive_poll_errors' | 'poll_interval_ms' | 'next_poll_at' | 'download_attempts' | 'submit_started_at'
-    | 'video_path' | 'video_sha256' | 'video_bytes' | 'completed_at'>): void {
+    | 'video_path' | 'video_sha256' | 'video_bytes' | 'completed_at' | 'video_deleted_at' | 'progress'>): void {
     this.db.prepare(`INSERT INTO tasks (id, account_id, client_request_id, request_hash, supplier, model, request_json, status,
       requested_seconds, price_quota_per_second, cost_usd_micros_per_second, deadline_at, created_at, updated_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
@@ -214,6 +280,68 @@ export class Store {
   }
   listTasks(limit = 200): TaskRow[] {
     return this.db.prepare('SELECT * FROM tasks ORDER BY created_at DESC LIMIT ?').all(limit) as unknown as TaskRow[];
+  }
+  listTasksForAccount(accountId: string, o: { active?: boolean; clientRequestId?: string; limit: number }): TaskRow[] {
+    const where = ['account_id = ?'];
+    const args: (string | number)[] = [accountId];
+    if (o.clientRequestId) { where.push('client_request_id = ?'); args.push(o.clientRequestId); }
+    // "active" = what a client that was closed must pick up again: not finished yet,
+    // or finished successfully with a video still waiting to be saved.
+    if (o.active) where.push(`(status NOT IN ('succeeded','failed') OR (status = 'succeeded' AND video_path IS NOT NULL AND video_deleted_at IS NULL))`);
+    return this.db.prepare(`SELECT * FROM tasks WHERE ${where.join(' AND ')} ORDER BY created_at DESC LIMIT ?`).all(...args, o.limit) as unknown as TaskRow[];
+  }
+  /** Succeeded tasks whose video is still on disk and older than the cutoff. */
+  videosToExpire(completedBefore: number): TaskRow[] {
+    return this.db.prepare(`SELECT * FROM tasks WHERE status = 'succeeded' AND video_path IS NOT NULL AND video_deleted_at IS NULL AND completed_at < ?`).all(completedBefore) as unknown as TaskRow[];
+  }
+
+  // ---------- assets (素材中转) ----------
+  insertAsset(a: Omit<AssetRow, 'first_used_at' | 'deleted_at' | 'delete_reason' | 'fetch_count' | 'last_fetch_at'>): void {
+    this.db.prepare(`INSERT INTO assets (id, account_id, kind, content_type, bytes, sha256, path, filename, created_at, expires_at) VALUES (?,?,?,?,?,?,?,?,?,?)`)
+      .run(a.id, a.account_id, a.kind, a.content_type, a.bytes, a.sha256, a.path, a.filename, a.created_at, a.expires_at);
+  }
+  getAsset(id: string): AssetRow | undefined {
+    return this.db.prepare('SELECT * FROM assets WHERE id = ?').get(id) as AssetRow | undefined;
+  }
+  updateAsset(id: string, patch: Partial<AssetRow>): void {
+    const keys = Object.keys(patch).filter((k) => k !== 'id');
+    if (keys.length === 0) return;
+    this.db.prepare(`UPDATE assets SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).run(...keys.map((k) => (patch as Record<string, unknown>)[k] as never), id);
+  }
+  noteAssetFetch(id: string): void {
+    this.db.prepare('UPDATE assets SET fetch_count = fetch_count + 1, last_fetch_at = ? WHERE id = ?').run(Date.now(), id);
+  }
+  linkAsset(taskId: string, assetId: string, field: string): void {
+    this.db.prepare('INSERT OR IGNORE INTO task_assets (task_id, asset_id, field) VALUES (?,?,?)').run(taskId, assetId, field);
+    this.db.prepare('UPDATE assets SET first_used_at = COALESCE(first_used_at, ?) WHERE id = ?').run(Date.now(), assetId);
+  }
+  assetsForTask(taskId: string): (AssetRow & { field: string })[] {
+    return this.db.prepare('SELECT a.*, ta.field FROM task_assets ta JOIN assets a ON a.id = ta.asset_id WHERE ta.task_id = ? ORDER BY a.created_at').all(taskId) as unknown as (AssetRow & { field: string })[];
+  }
+  /** Number of unfinished tasks that still need this asset. */
+  activeUsesOfAsset(assetId: string): number {
+    const r = this.db.prepare(`SELECT COUNT(*) AS n FROM task_assets ta JOIN tasks t ON t.id = ta.task_id WHERE ta.asset_id = ? AND t.status NOT IN ('succeeded','failed')`).get(assetId) as { n: number };
+    return Number(r.n);
+  }
+  /** Assets that can go: used and no longer needed by any unfinished task, or never used and past their expiry. */
+  assetsToDelete(now: number): AssetRow[] {
+    return this.db.prepare(`SELECT a.* FROM assets a WHERE a.deleted_at IS NULL AND (a.first_used_at IS NOT NULL OR a.expires_at < ?)
+      AND NOT EXISTS (SELECT 1 FROM task_assets ta JOIN tasks t ON t.id = ta.task_id WHERE ta.asset_id = a.id AND t.status NOT IN ('succeeded','failed'))`).all(now) as unknown as AssetRow[];
+  }
+  listAssets(limit = 200): AssetRow[] {
+    return this.db.prepare('SELECT * FROM assets ORDER BY created_at DESC LIMIT ?').all(limit) as unknown as AssetRow[];
+  }
+
+  // ---------- customer sessions ----------
+  insertSession(s: { token_sha256: string; account_id: string; source: string; created_at: number; expires_at: number }): void {
+    this.db.prepare('INSERT INTO sessions (token_sha256, account_id, source, created_at, expires_at) VALUES (?,?,?,?,?)').run(s.token_sha256, s.account_id, s.source, s.created_at, s.expires_at);
+  }
+  sessionAccount(tokenSha256: string, now: number): string | undefined {
+    const r = this.db.prepare('SELECT account_id FROM sessions WHERE token_sha256 = ? AND revoked_at IS NULL AND expires_at > ?').get(tokenSha256, now) as { account_id: string } | undefined;
+    return r?.account_id;
+  }
+  revokeSession(tokenSha256: string): void {
+    this.db.prepare('UPDATE sessions SET revoked_at = ? WHERE token_sha256 = ? AND revoked_at IS NULL').run(Date.now(), tokenSha256);
   }
 
   addLedger(e: Omit<LedgerRow, 'id' | 'created_at' | 'updated_at' | 'wallet_error'>): number {

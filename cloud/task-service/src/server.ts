@@ -1,8 +1,10 @@
 import { timingSafeEqual } from 'node:crypto';
 import { createReadStream } from 'node:fs';
+import { AssetService, HttpError, readBody } from './assets.ts';
+import { Sessions } from './auth.ts';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { Catalog } from './catalog.ts';
+import { Catalog, type CatalogModel } from './catalog.ts';
 import { type Config, LivePricing } from './config.ts';
 import { Store } from './db.ts';
 import { buildSuppliers } from './suppliers/registry.ts';
@@ -16,6 +18,8 @@ export interface App {
   tasks: TaskService;
   store: Store;
   wallet: Wallet;
+  assets: AssetService;
+  sessions: Sessions;
   stop(): Promise<void>;
 }
 
@@ -60,8 +64,39 @@ export async function startApp(cfg: Config, opts: StartOptions = {}): Promise<Ap
   const wallet: Wallet = opts.wallet ?? (cfg.wallet.kind === 'newapi' ? new NewApiWallet(cfg.wallet.url, cfg.wallet.pat) : new LocalWallet(store));
   const live = cfg.pricingFile ? new LivePricing(cfg.pricingFile, cfg.pricing) : undefined;
   const catalog = new Catalog(suppliers, live ? () => live.get() : () => cfg.pricing, cfg.catalogTtlMs);
-  const tasks = new TaskService(store, wallet, suppliers, catalog, cfg);
+  const assets = new AssetService(store, cfg.relay);
+  await assets.startRelay();
+  const sessions = new Sessions(store, cfg.sessionTtlMs, cfg.wallet.kind === 'newapi' ? cfg.wallet.url : undefined);
+  const tasks = new TaskService(store, wallet, suppliers, catalog, cfg, assets);
   tasks.recoverOnStartup();
+
+  /** Customer view of a catalog entry (only on-sale models reach this). */
+  const modelView = (m: CatalogModel): Record<string, unknown> => ({
+    id: m.id, object: 'model', display_name: m.displayName,
+    durations: { min: m.minSeconds ?? null, max: m.maxSeconds ?? null, ...(m.allowedSeconds ? { allowed: m.allowedSeconds } : {}) },
+    resolutions: m.resolutions ?? [], qualities: m.qualities, ratios: m.ratios ?? null, inputs: m.inputs,
+    defaults: m.defaults,
+    price_per_second: { quota: m.priceQuotaPerSecond, usd: m.priceUsdPerSecond },
+    // kept for M0-B clients
+    min_seconds: m.minSeconds ?? null, max_seconds: m.maxSeconds ?? null,
+  });
+
+  /**
+   * Who is calling /api/*: a customer session token (Bearer rtv_...), or - internal
+   * test tools only - the shared service key plus X-Rainbow-Account.
+   */
+  const callerAccount = (req: IncomingMessage): string | { status: number; code: string; message?: string } => {
+    const m = /^Bearer\s+(.+)$/i.exec(req.headers.authorization ?? '');
+    if (!m) return { status: 401, code: 'unauthorized', message: 'log in first (POST /api/session)' };
+    const fromSession = sessions.accountFor(m[1]);
+    if (fromSession) return fromSession;
+    if (bearerMatches(req, cfg.serviceKey)) {
+      const account = String(req.headers['x-rainbow-account'] ?? '');
+      if (!/^[\w-]{1,64}$/.test(account)) return { status: 400, code: 'invalid_request', message: 'X-Rainbow-Account header required' };
+      return account;
+    }
+    return { status: 401, code: 'unauthorized', message: 'session expired or invalid; log in again' };
+  };
 
   const handle = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const url = new URL(req.url ?? '/', 'http://local');
@@ -92,31 +127,61 @@ export async function startApp(cfg: Config, opts: StartOptions = {}): Promise<Ap
         const r = await tasks.resolve(m[1], (await readJson(req) ?? {}) as Record<string, unknown>);
         return send(res, r.status, r.body);
       }
+      // Issue a customer session without a password (tests / demo accounts in the local wallet).
+      m = /^\/admin\/accounts\/([\w-]{1,64})\/sessions$/.exec(path);
+      if (m && method === 'POST') return send(res, 201, sessions.issue(m[1], 'admin'));
+      if (method === 'GET' && path === '/admin/spend') return send(res, 200, tasks.spendSummary());
+      if (method === 'GET' && path === '/admin/assets') {
+        return send(res, 200, { relay: { base_url: assets.baseUrl, listen_url: assets.relayListenUrl, links_usable: assets.linksUsable }, data: store.listAssets(200).map((a) => ({ ...assets.view(a), account_id: a.account_id, fetch_count: a.fetch_count, last_fetch_at: a.last_fetch_at, delete_reason: a.delete_reason })) });
+      }
       return send(res, 404, { error: { code: 'not_found' } });
     }
 
     if (path.startsWith('/api/')) {
-      // TEST-ONLY auth: one shared service key plus the New API user id in X-Rainbow-Account.
-      // The customer-facing login (New API user tokens) is a later milestone.
-      if (!bearerMatches(req, cfg.serviceKey)) return send(res, 401, { error: { code: 'unauthorized' } });
-      const account = String(req.headers['x-rainbow-account'] ?? '');
-      if (!/^[\w-]{1,64}$/.test(account)) return send(res, 400, { error: { code: 'invalid_request', message: 'X-Rainbow-Account header required' } });
+      if (path === '/api/session' && method === 'POST') {
+        const s = await sessions.login(await readJson(req));
+        return send(res, 201, { token: s.token, account_id: s.account_id, expires_at: s.expires_at });
+      }
+      const who = callerAccount(req);
+      if (typeof who !== 'string') return send(res, who.status, { error: { code: who.code, message: who.message } });
+      const account = who;
 
+      if (path === '/api/session' && method === 'DELETE') {
+        sessions.revoke((req.headers.authorization ?? '').replace(/^Bearer\s+/i, ''));
+        res.writeHead(204).end();
+        return;
+      }
       if (method === 'GET' && path === '/api/models') {
         const { models, suppliers: st } = await catalog.list();
-        return send(res, 200, {
-          object: 'list',
-          data: models.map((m) => ({
-            id: m.id, supplier: m.supplier, model: m.model, available: m.available, unavailable_reason: m.unavailableReason ?? null,
-            min_seconds: m.minSeconds ?? null, max_seconds: m.maxSeconds ?? null, resolutions: m.resolutions ?? null,
-            price_per_second: { quota: m.priceQuotaPerSecond, usd: m.priceUsdPerSecond },
-          })),
-          suppliers: st,
-        });
+        const fetchedAt = st.map((x) => x.fetchedAt).filter((x): x is number => x !== null);
+        return send(res, 200, { object: 'list', data: models.map(modelView), fetched_at: fetchedAt.length ? Math.min(...fetchedAt) : null });
       }
       if (method === 'GET' && path === '/api/account') {
         const balance = await wallet.balance(account);
-        return send(res, 200, { account_id: account, balance_quota: balance, balance_usd: balance / cfg.pricing.quota_per_usd, quota_per_usd: cfg.pricing.quota_per_usd });
+        const q = cfg.pricing.quota_per_usd;
+        return send(res, 200, { account_id: account, balance: { quota: balance, usd: balance / q }, quota_per_usd: q, balance_quota: balance, balance_usd: balance / q });
+      }
+      if (method === 'POST' && path === '/api/assets') {
+        const body = await readBody(req, assets.maxBytes);
+        const name = req.headers['x-filename'];
+        const a = await assets.upload(account, body, req.headers['content-type'], typeof name === 'string' ? decodeURIComponent(name) : undefined);
+        return send(res, 201, assets.view(a));
+      }
+      let am = /^\/api\/assets\/(asset_[a-f0-9]{32})$/.exec(path);
+      if (am) {
+        const a = store.getAsset(am[1]);
+        if (!a || a.account_id !== account) return send(res, 404, { error: { code: 'not_found' } });
+        if (method === 'GET') return send(res, 200, assets.view(a));
+        if (method === 'DELETE') {
+          if (store.activeUsesOfAsset(a.id) > 0) return send(res, 409, { error: { code: 'asset_in_use', message: 'a running generation still needs this file; it is deleted automatically when the generation ends' } });
+          if (!a.deleted_at) await assets.delete(a, 'deleted by client');
+          return send(res, 200, assets.view(store.getAsset(a.id)!));
+        }
+      }
+      if (method === 'GET' && path === '/api/generations') {
+        const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit') ?? 50) || 50));
+        const rows = store.listTasksForAccount(account, { active: url.searchParams.get('active') === 'true', clientRequestId: url.searchParams.get('client_request_id') ?? undefined, limit });
+        return send(res, 200, { object: 'list', data: rows.map((t) => tasks.view(t)) });
       }
       if (method === 'POST' && path === '/api/generations') {
         const r = await tasks.create(account, await readJson(req));
@@ -134,9 +199,15 @@ export async function startApp(cfg: Config, opts: StartOptions = {}): Promise<Ap
         return send(res, 200, { data: store.ledgerForTask(t.id).map(({ cost_usd_micros: _c, ...r }) => r) });
       }
       m = /^\/api\/generations\/([\w-]+)\/content$/.exec(path);
+      if (m && method === 'DELETE') {
+        const r = await tasks.deleteContent(account, m[1]);
+        return send(res, r.status, r.body);
+      }
       if (m && method === 'GET') {
         const t = store.getTaskForAccount(account, m[1]);
-        if (!t || t.status !== 'succeeded' || !t.video_path) return send(res, 404, { error: { code: 'not_ready' } });
+        if (!t) return send(res, 404, { error: { code: 'not_found' } });
+        if (t.video_deleted_at) return send(res, 410, { error: { code: 'content_deleted', message: 'the video was already removed from the server (saved by the client, or kept past the retention period)' } });
+        if (t.status !== 'succeeded' || !t.video_path) return send(res, 404, { error: { code: 'not_ready' } });
         res.writeHead(200, { 'content-type': 'video/mp4', 'content-length': String(t.video_bytes ?? ''), 'x-content-sha256': t.video_sha256 ?? '' });
         createReadStream(t.video_path).pipe(res);
         return;
@@ -146,7 +217,8 @@ export async function startApp(cfg: Config, opts: StartOptions = {}): Promise<Ap
   };
 
   const server = createServer((req, res) => {
-    handle(req, res).catch((err: Error & { status?: number }) => {
+    handle(req, res).catch((err: Error & { status?: number; code?: string }) => {
+      if (err instanceof HttpError) { if (!res.headersSent) send(res, err.status, { error: { code: err.code, message: err.message } }); return; }
       if (!res.headersSent) send(res, err.status ?? 500, { error: { code: err.status ? 'bad_request' : 'internal_error', message: err.status ? err.message : 'internal error' } });
       if (!err.status) console.error('[task-service] request failed:', err.message);
     });
@@ -160,7 +232,7 @@ export async function startApp(cfg: Config, opts: StartOptions = {}): Promise<Ap
   }
 
   return {
-    server, store, tasks, wallet,
+    server, store, tasks, wallet, assets, sessions,
     url: `http://${addr.address}:${addr.port}`,
     async stop() {
       if (timer) clearInterval(timer);
@@ -168,6 +240,7 @@ export async function startApp(cfg: Config, opts: StartOptions = {}): Promise<Ap
       for (let i = 0; i < 50 && (tasks as unknown as { ticking: boolean }).ticking; i++) await new Promise((r) => setTimeout(r, 20));
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));
+      await assets.stop();
       store.close();
     },
   };

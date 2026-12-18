@@ -53,6 +53,8 @@ export interface MockStats {
   cdnRequestsWithAuthorization: number;
   unauthorized: number;
   modelsRequests: number;
+  /** Reference files the mock downloaded at submit time (like the real supplier does). */
+  referenceFetches: { field: string; url: string; status: number; bytes: number; sha256: string | null }[];
 }
 
 export interface MockUpstream {
@@ -101,7 +103,7 @@ function listen(server: Server, port: number, host: string): Promise<AddressInfo
 export async function startMockUpstream(o: MockOptions): Promise<MockUpstream> {
   const host = o.host ?? '127.0.0.1';
   const log = o.log ?? (() => undefined);
-  const stats: MockStats = { submits: 0, submitsByIdempotencyKey: {}, polls: 0, contentRequests: 0, cdnRequests: 0, cdnRequestsWithAuthorization: 0, unauthorized: 0, modelsRequests: 0 };
+  const stats: MockStats = { submits: 0, submitsByIdempotencyKey: {}, polls: 0, contentRequests: 0, cdnRequests: 0, cdnRequestsWithAuthorization: 0, unauthorized: 0, modelsRequests: 0, referenceFetches: [] };
   const tasks = new Map<string, MockTask>();
   const models = DEFAULT_MOCK_MODELS.map((m) => ({ ...m }));
   const queuedPolls = o.queuedPolls ?? 1;
@@ -152,6 +154,17 @@ export async function startMockUpstream(o: MockOptions): Promise<MockUpstream> {
       if (!model) return json(res, 404, { error: { code: 'model_not_found', message: `model ${b.model} is not configured` } });
       if (b.duration < model.min_duration || b.duration > model.max_duration || !model.resolutions.includes(b.resolution) || b.prompt.includes('[mock:submit-400]')) {
         return json(res, 400, { error: { code: 'invalid_parameters', message: 'parameter out of range' } });
+      }
+      // The real supplier downloads reference files from the links it is given. Do the same,
+      // so the relay (signed link -> file) is exercised end to end. Unreachable -> 400, no task.
+      const refs: [string, string][] = [];
+      for (const u of Array.isArray(b.reference_images) ? b.reference_images : []) refs.push(['reference_images', String(u)]);
+      for (const k of ['input_reference', 'last_frame']) if (typeof b[k] === 'string') refs.push([k, b[k]]);
+      for (const [field, u] of refs) {
+        let status = 0; let buf: Buffer | null = null;
+        try { const r = await fetch(u, { signal: AbortSignal.timeout(5_000) }); status = r.status; if (r.ok) buf = Buffer.from(await r.arrayBuffer()); } catch { status = 0; }
+        stats.referenceFetches.push({ field, url: u, status, bytes: buf?.length ?? 0, sha256: buf ? createHash('sha256').update(buf).digest('hex') : null });
+        if (!buf) return json(res, 400, { error: { code: 'invalid_parameters', message: `${field}: could not download ${u.split('/').slice(0, 4).join('/')}/... (HTTP ${status})` } });
       }
       const t: MockTask = { id: `vid_${randomUUID().slice(0, 12)}`, model: b.model, prompt: b.prompt, duration: b.duration, resolution: b.resolution, polls: 0, downloads: 0, idempotencyKey: idem };
       tasks.set(t.id, t);

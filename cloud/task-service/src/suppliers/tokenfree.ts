@@ -213,6 +213,7 @@ function parseModel(m: Record<string, any>): UpstreamModel {
     id: m.id,
     minSeconds, maxSeconds,
     resolutions: Array.isArray(res) ? res.map(String) : typeof m.resolution === 'string' ? [m.resolution] : undefined,
+    displayName: typeof m.display_name === 'string' && m.display_name ? m.display_name : undefined,
     costUsdPerSecond: cost,
   };
 }

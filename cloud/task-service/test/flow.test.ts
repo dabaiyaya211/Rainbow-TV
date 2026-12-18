@@ -38,7 +38,7 @@ describe('M0-B task service with simulated 造片工厂', () => {
     assert.equal(refreshed.status, 200);
     const models = (await env.call('GET', '/api/models')).body.data;
     const priced = models.find((m: any) => m.id === 'tokenfree/brand-new-model');
-    assert.equal(priced.available, true);
+    assert.ok(priced, 'a supplier model with a published price is on sale');
     assert.ok(Math.abs(priced.price_per_second.usd - 0.3) < 1e-9, 'price = upstream cost x default markup 1.5');
     assert.ok(!models.some((m: any) => m.id === 'tokenfree/unpriced-model'), 'a model with no price is not listed to customers');
     const unpriced = (await env.admin('GET', '/admin/catalog')).body.models.find((m: any) => m.id === 'tokenfree/unpriced-model');
@@ -46,7 +46,8 @@ describe('M0-B task service with simulated 造片工厂', () => {
     assert.equal(unpriced.unavailableReason, 'no_price_configured');
     const submitsBefore = env.mock.stats.submits;
     const rej = await env.call('POST', '/api/generations', req({ model: 'unpriced-model', duration: 4 }));
-    assert.equal(rej.status, 400);
+    assert.equal(rej.status, 409);
+    assert.equal(rej.body.error.code, 'model_unavailable');
     assert.equal(env.mock.stats.submits, submitsBefore, 'unpriced model never reaches the supplier');
   });
 
@@ -125,7 +126,6 @@ describe('M0-B task service with simulated 造片工厂', () => {
     const s0 = env.mock.stats.submits;
     const b0 = await balance();
     const cases = [
-      [req({ model: 'no-such-model' }), 'unknown_model'],
       [req({ duration: 61 }), 'invalid_parameters'],
       [req({ resolution: '4k' }), 'invalid_parameters'],
       [req({ reference_images: ['http://insecure.example/a.png'] }), 'invalid_request'],
@@ -137,6 +137,9 @@ describe('M0-B task service with simulated 造片工厂', () => {
       assert.equal(r.status, 400, JSON.stringify(body));
       assert.equal(r.body.error.code, code);
     }
+    const unknown = await env.call('POST', '/api/generations', req({ model: 'no-such-model' }));
+    assert.equal(unknown.status, 409);
+    assert.equal(unknown.body.error.code, 'model_unavailable');
     assert.equal(env.mock.stats.submits, s0);
     assert.equal(await balance(), b0);
   });

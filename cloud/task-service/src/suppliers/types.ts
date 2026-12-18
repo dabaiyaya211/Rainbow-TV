@@ -8,6 +8,7 @@ export interface UpstreamModel {
   minSeconds?: number;
   maxSeconds?: number;
   resolutions?: string[];
+  displayName?: string;
   /** Purchase cost if the supplier publishes it in its catalog. */
   costUsdPerSecond?: number;
 }
@@ -17,6 +18,8 @@ export interface GenerationRequest {
   prompt: string;
   duration: number;
   resolution: string;
+  /** Our quality tier. Adapters forward it only if the supplier has such a parameter. */
+  quality?: string;
   ratio?: string;
   reference_images?: string[];
   reference_videos?: string[];

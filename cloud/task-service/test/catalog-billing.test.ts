@@ -84,8 +84,8 @@ describe('catalog: real-supplier shape, documented limits, hide switch', () => {
       const s0 = env.mock.stats.submits;
       for (const model of ['muse-video', 'magi-2', 'wan3-t']) {
         const rej = await env.call('POST', '/api/generations', req({ model, duration: 4 }));
-        assert.equal(rej.status, 400, model);
-        assert.equal(rej.body.error.code, 'unknown_model', model);
+        assert.equal(rej.status, 409, model);
+        assert.equal(rej.body.error.code, 'model_unavailable', model);
       }
       assert.equal(env.mock.stats.submits, s0, 'hidden/alias models never reach the supplier');
     } finally {
@@ -108,8 +108,8 @@ describe('catalog: real-supplier shape, documented limits, hide switch', () => {
 
     const s0 = env.mock.stats.submits;
     const rej = await env.call('POST', '/api/generations', req());
-    assert.equal(rej.status, 400);
-    assert.equal(rej.body.error.code, 'unknown_model');
+    assert.equal(rej.status, 409);
+    assert.equal(rej.body.error.code, 'model_unavailable');
     assert.equal(env.mock.stats.submits, s0, 'hidden model never reaches the supplier');
 
     // A task already running is not affected.
