@@ -182,6 +182,7 @@ import { injectTrackingRuntimeConfigIntoHtml } from '../shared/tracking-config.t
 import { injectUiPreferencesIntoHtml, parseUiPreferenceSource } from '../shared/ui-preferences.ts';
 import { lazyRemake, mountLazyRemake } from './remake/lazy.ts';
 import { lazyInteractive, mountLazyInteractive } from './interactive/lazy.ts';
+import { startRainbowRecovery } from './rainbow-recovery.ts'; // Rainbow
 import { HttpJobs, archiveDisposition, operationFailure, type JobLimits } from './workflows/http-jobs.ts';
 import { editorDimensions, editorRenderSettings } from './workflows/editor-render.ts';
 import { NodeValidationError, WorkflowExecutor } from './workflows/executor.ts';
@@ -390,6 +391,8 @@ export async function createServer(
   );
 
   const jobs = new HttpJobs(executor, options.jobLimits);
+  // Rainbow: resume unfinished Rainbow orders after a restart (docs/rainbow/RAINBOW_ACCOUNT_CHANNEL.md).
+  const stopRainbowRecovery = startRainbowRecovery(store, executor);
   let currentBaseUrl = listenerOrigin(host, configuredPort || DEFAULT_OPENTV_PORT);
   // The Studio CLI runs on the same machine as this server. Hosted clients
   // can arrive through a different site, protocol and port.
@@ -3831,6 +3834,7 @@ export async function createServer(
     const stopped = http.close();
     stopMonitor?.();
     stopHeap?.();
+    stopRainbowRecovery(); // Rainbow
     const closeWatcher = Promise.all([maintenance.drain(), stopped]).finally(() => watcher.closeAll());
     cancelLocalH3(providers);
     const clearState = shouldWriteRuntimeState && clearRuntimeStateIfOwned(process.pid, runtimeStatePath).catch(() => undefined);
