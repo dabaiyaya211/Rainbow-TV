@@ -1,0 +1,13 @@
+{
+  "size": {
+    "ignore": ["desktop/scripts/**/*.cjs", "desktop/scripts/**/*.sh"]
+  },
+  "verify": {
+    "base": "origin/main",
+    "lint": true,
+    "size": true,
+    "ratchet": true,
+    "clones": false,
+    "unused": false
+  }
+}
