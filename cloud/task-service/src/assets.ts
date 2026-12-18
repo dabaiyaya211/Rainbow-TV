@@ -4,20 +4,24 @@
 //   task submit ──► signed, expiring HTTPS link ──► supplier fetches it
 //   task finished ──► file deleted        (never-used uploads: deleted after unusedTtlMs)
 //
-// The supplier needs a public HTTPS link it can fetch without logging in. The
-// links are served by a SEPARATE small listener (relay) that only knows one
-// route, GET/HEAD /r/<asset>/<expiry>/<signature>.<ext>, so that listener is
-// the only thing that ever has to be reachable from the internet (through a
-// reverse proxy, tunnel or, later, object storage). The generation API, admin
-// API and New API stay private.
+// The supplier needs a public HTTPS link it can fetch without logging in. Where
+// the file lives is a BlobStore (src/storage.ts):
+//   - local (phase 0): our disk, served by a SEPARATE small listener (relay) that
+//     only knows GET/HEAD /r/<asset>/<expiry>/<signature>.<ext>. That listener is
+//     the only thing that ever has to be reachable from the internet (reverse
+//     proxy or tunnel to its port). The generation API, admin API and New API stay private.
+//   - s3 (launch): S3-compatible object storage with presigned links; no relay listener.
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { rm, writeFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { join } from 'node:path';
+import { basename } from 'node:path';
 import type { RelayConfig } from './config.ts';
 import type { AssetRow, Store } from './db.ts';
+import { type BlobStore, LocalBlobStore } from './storage.ts';
+
+/** Storage key of an asset (older rows stored a full path). */
+const keyOf = (a: AssetRow): string => basename(a.path);
 
 export const ASSET_ID_RE = /^asset_[a-f0-9]{32}$/;
 
@@ -43,10 +47,14 @@ export class AssetService {
   /** Base URL handed to the supplier (public URL, or the relay listener itself). */
   baseUrl = '';
   private relay?: Server;
+  readonly blob: BlobStore;
+  /** Recent relay requests (also printed to the service log): who fetched what, with which result. */
+  readonly relayLog: string[] = [];
 
-  constructor(store: Store, cfg: RelayConfig) {
+  constructor(store: Store, cfg: RelayConfig, blob?: BlobStore) {
     this.store = store;
     this.cfg = cfg;
+    this.blob = blob ?? new LocalBlobStore(store.assetDir);
   }
 
   get maxBytes(): number { return this.cfg.maxAssetBytes; }
@@ -59,8 +67,8 @@ export class AssetService {
     if (body.length === 0) throw new HttpError(400, 'invalid_request', 'empty upload');
     if (!spec.sniff(body)) throw new HttpError(415, 'unsupported_media_type', `the file is not a valid ${type} image`);
     const id = `asset_${randomUUID().replace(/-/g, '')}`;
-    const path = join(this.store.assetDir, `${id}.${spec.ext}`);
-    await writeFile(path, body, { mode: 0o600 });
+    const path = `${id}.${spec.ext}`;
+    await this.blob.put(path, body, type);
     const now = Date.now();
     const row = {
       id, account_id: accountId, kind: 'image', content_type: type, bytes: body.length,
@@ -84,13 +92,18 @@ export class AssetService {
 
   /** Signed link the supplier can fetch until it expires. */
   signedUrl(a: AssetRow, ttlMs = this.cfg.urlTtlMs): { url: string; expiresAt: number } {
+    return this.blob.signedGetUrl(keyOf(a), ttlMs);
+  }
+
+  private relayUrl(key: string, ttlMs: number): { url: string; expiresAt: number } {
+    const id = key.split('.')[0];
+    const ext = key.split('.')[1] ?? 'bin';
     const exp = Math.floor((Date.now() + ttlMs) / 1000);
-    const ext = IMAGE_TYPES[a.content_type]?.ext ?? 'bin';
-    return { url: `${this.baseUrl}/r/${a.id}/${exp}/${this.sign(a.id, exp)}.${ext}`, expiresAt: exp * 1000 };
+    return { url: `${this.baseUrl}/r/${id}/${exp}/${this.sign(id, exp)}.${ext}`, expiresAt: exp * 1000 };
   }
 
   async delete(a: AssetRow, reason: string): Promise<void> {
-    await rm(a.path, { force: true });
+    await this.blob.delete(keyOf(a));
     this.store.updateAsset(a.id, { deleted_at: Date.now(), delete_reason: reason });
   }
 
@@ -110,29 +123,50 @@ export class AssetService {
   }
 
   // ---------- relay listener ----------
+  private noteRelay(req: IncomingMessage, status: number, assetId: string | null, why: string): void {
+    // Never log the signature or the full link. cf-connecting-ip is set by a Cloudflare tunnel.
+    const ip = String(req.headers['cf-connecting-ip'] ?? req.socket.remoteAddress ?? '-');
+    const line = `${new Date().toISOString()} ${req.method} ${status} ${assetId ?? '-'} ${why} ip=${ip} ua=${JSON.stringify(String(req.headers['user-agent'] ?? '').slice(0, 80))}`;
+    this.relayLog.push(line);
+    if (this.relayLog.length > 500) this.relayLog.shift();
+    console.log(`[relay] ${line}`);
+  }
+
+  /**
+   * Bad or expired signature -> 403, anything unknown or already deleted -> 404.
+   * Plain status text only: no directory listing, no error details.
+   */
   private handleRelay(req: IncomingMessage, res: import('node:http').ServerResponse): void {
-    const deny = (status: number): void => { res.writeHead(status, { 'content-type': 'text/plain', 'cache-control': 'no-store' }); res.end(String(status)); };
-    if (req.method !== 'GET' && req.method !== 'HEAD') return deny(405);
+    const deny = (status: number, id: string | null, why: string): void => {
+      this.noteRelay(req, status, id, why);
+      res.writeHead(status, { 'content-type': 'text/plain', 'cache-control': 'no-store' });
+      res.end(status === 403 ? 'Forbidden' : status === 405 ? 'Method Not Allowed' : 'Not Found');
+    };
+    if (req.method !== 'GET' && req.method !== 'HEAD') return deny(405, null, 'method');
     const m = /^\/r\/(asset_[a-f0-9]{32})\/(\d{9,12})\/([A-Za-z0-9_-]{43})\.[a-z]{2,5}$/.exec((req.url ?? '').split('?')[0]);
-    if (!m) return deny(404);
+    if (!m) return deny(404, null, 'no such link');
     const [, id, expStr, sig] = m;
     const exp = Number(expStr);
     const want = Buffer.from(this.sign(id, exp));
     const got = Buffer.from(sig);
-    if (want.length !== got.length || !timingSafeEqual(want, got)) return deny(403);
-    if (exp * 1000 < Date.now()) return deny(410);
+    if (want.length !== got.length || !timingSafeEqual(want, got)) return deny(403, id, 'bad signature');
+    if (exp * 1000 < Date.now()) return deny(403, id, 'expired');
     const a = this.store.getAsset(id);
-    if (!a || a.deleted_at) return deny(410);
+    if (!a || a.deleted_at) return deny(404, id, 'deleted');
     this.store.noteAssetFetch(id);
+    this.noteRelay(req, 200, id, `served ${a.bytes} bytes`);
     res.writeHead(200, {
       'content-type': a.content_type, 'content-length': String(a.bytes), 'cache-control': 'private, no-store',
       'x-content-type-options': 'nosniff',
     });
     if (req.method === 'HEAD') { res.end(); return; }
-    createReadStream(a.path).on('error', () => res.destroy()).pipe(res);
+    createReadStream((this.blob as LocalBlobStore).pathOf(keyOf(a))).on('error', () => res.destroy()).pipe(res);
   }
 
+  /** Local store only: start the relay listener and sign links against the public base URL. */
   async startRelay(): Promise<void> {
+    if (!(this.blob instanceof LocalBlobStore)) return;
+    this.blob.setSigner((key, ttl) => this.relayUrl(key, ttl));
     if (this.cfg.port < 0) { this.baseUrl = (this.cfg.publicUrl ?? '').replace(/\/+$/, ''); return; }
     this.relay = createServer((req, res) => this.handleRelay(req, res));
     await new Promise<void>((resolve) => this.relay!.listen(this.cfg.port, this.cfg.host, resolve));
@@ -146,7 +180,7 @@ export class AssetService {
   }
 
   /** Links can be handed to the supplier: public HTTPS, or plain http explicitly allowed (mock only). */
-  get linksUsable(): boolean { return this.baseUrl.startsWith('https://') || (this.cfg.allowHttp && this.baseUrl.startsWith('http://')); }
+  get linksUsable(): boolean { return this.blob.kind === 's3' || this.baseUrl.startsWith('https://') || (this.cfg.allowHttp && this.baseUrl.startsWith('http://')); }
 
   async stop(): Promise<void> {
     if (!this.relay) return;

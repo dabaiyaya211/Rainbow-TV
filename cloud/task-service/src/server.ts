@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { AssetService, HttpError, readBody } from './assets.ts';
 import { Sessions } from './auth.ts';
+import { S3BlobStore } from './storage.ts';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Catalog, type CatalogModel } from './catalog.ts';
@@ -64,7 +65,8 @@ export async function startApp(cfg: Config, opts: StartOptions = {}): Promise<Ap
   const wallet: Wallet = opts.wallet ?? (cfg.wallet.kind === 'newapi' ? new NewApiWallet(cfg.wallet.url, cfg.wallet.pat) : new LocalWallet(store));
   const live = cfg.pricingFile ? new LivePricing(cfg.pricingFile, cfg.pricing) : undefined;
   const catalog = new Catalog(suppliers, live ? () => live.get() : () => cfg.pricing, cfg.catalogTtlMs);
-  const assets = new AssetService(store, cfg.relay);
+  const { assetStore } = cfg;
+  const assets = new AssetService(store, cfg.relay, assetStore?.kind === 's3' ? new S3BlobStore(assetStore) : undefined);
   await assets.startRelay();
   const sessions = new Sessions(store, cfg.sessionTtlMs, cfg.wallet.kind === 'newapi' ? cfg.wallet.url : undefined);
   const tasks = new TaskService(store, wallet, suppliers, catalog, cfg, assets);
@@ -132,7 +134,7 @@ export async function startApp(cfg: Config, opts: StartOptions = {}): Promise<Ap
       if (m && method === 'POST') return send(res, 201, sessions.issue(m[1], 'admin'));
       if (method === 'GET' && path === '/admin/spend') return send(res, 200, tasks.spendSummary());
       if (method === 'GET' && path === '/admin/assets') {
-        return send(res, 200, { relay: { base_url: assets.baseUrl, listen_url: assets.relayListenUrl, links_usable: assets.linksUsable }, data: store.listAssets(200).map((a) => ({ ...assets.view(a), account_id: a.account_id, fetch_count: a.fetch_count, last_fetch_at: a.last_fetch_at, delete_reason: a.delete_reason })) });
+        return send(res, 200, { relay: { store: assets.blob.kind, base_url: assets.baseUrl, listen_url: assets.relayListenUrl, links_usable: assets.linksUsable, recent_requests: assets.relayLog.slice(-100) }, data: store.listAssets(200).map((a) => ({ ...assets.view(a), account_id: a.account_id, fetch_count: a.fetch_count, last_fetch_at: a.last_fetch_at, delete_reason: a.delete_reason })) });
       }
       return send(res, 404, { error: { code: 'not_found' } });
     }

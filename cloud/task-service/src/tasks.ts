@@ -531,12 +531,12 @@ export class TaskService {
       }
       case 'failed':
         this.store.updateTask(id, { upstream_status: r.upstreamStatus, poll_count: pollCount });
-        this.store.event(id, 'upstream_failed', { code: r.code, message: r.message, charged_seconds: r.chargedSeconds ?? null, charged_usd: r.chargedUsd ?? null });
+        this.store.event(id, 'upstream_failed', { code: r.code, message: r.message, charged_seconds: r.chargedSeconds ?? null, charged_usd: r.chargedUsd ?? null, upstream: r.raw ?? null });
         await this.settleUpstreamFailure(this.reload(id), r);
         return;
       case 'succeeded':
         this.store.updateTask(id, { status: 'downloading', upstream_status: r.upstreamStatus, poll_count: pollCount, actual_seconds: r.actualSeconds ?? null, progress: 100, next_poll_at: Date.now() });
-        this.store.event(id, 'upstream_succeeded', { actual_seconds: r.actualSeconds ?? null });
+        this.store.event(id, 'upstream_succeeded', { actual_seconds: r.actualSeconds ?? null, upstream: r.raw ?? null });
         await this.downloadOne(id);
         return;
     }

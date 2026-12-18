@@ -120,7 +120,7 @@ export class TokenFreeAdapter implements SupplierAdapter {
     if (DONE.has(status)) {
       // Bill by what was actually generated; prefer video.duration.
       const actual = toNum(body.video?.duration) ?? toNum(body.duration) ?? toNum(body.seconds);
-      return { kind: 'succeeded', upstreamStatus: status, actualSeconds: actual };
+      return { kind: 'succeeded', upstreamStatus: status, actualSeconds: actual, raw: trimRaw(body) };
     }
     if (FAILED.has(status)) {
       const e = errorOf(body);
@@ -128,7 +128,7 @@ export class TokenFreeAdapter implements SupplierAdapter {
       // These fields are only used if the pricing file sets failure_billing=follow_upstream.
       const chargedSeconds = toNum(body.billed_seconds) ?? toNum(body.charged_seconds) ?? toNum(body.usage?.seconds);
       const chargedUsd = toNum(body.charged_usd) ?? toNum(body.cost_usd) ?? toNum(body.usage?.cost_usd);
-      return { kind: 'failed', upstreamStatus: status, code: e.code || 'upstream_failed', message: e.message || status, chargedSeconds, chargedUsd };
+      return { kind: 'failed', upstreamStatus: status, code: e.code || 'upstream_failed', message: e.message || status, chargedSeconds, chargedUsd, raw: trimRaw(body) };
     }
     return { kind: 'transient', httpStatus: res.status, retryAfterMs, reason: `unrecognized status "${status}"` };
   }
@@ -193,6 +193,16 @@ export class TokenFreeAdapter implements SupplierAdapter {
     }
     return { ok: true, bytes, sha256: hash.digest('hex'), contentType: res.headers.get('content-type') };
   }
+}
+
+/**
+ * The supplier's final status answer, kept in the task's event log so billing can be
+ * checked against what the supplier said (duration, usage, cost fields). Signed
+ * download URLs are shortened: they are temporary and not needed for billing.
+ */
+function trimRaw(body: Record<string, any>): unknown {
+  const text = JSON.stringify(body, (_k, v) => (typeof v === 'string' && /^https?:\/\//.test(v) ? v.split('?')[0] : v));
+  return text.length <= 4000 ? JSON.parse(text) : { truncated: text.slice(0, 4000) };
 }
 
 function errorOf(body: Record<string, any>): { code: string; message: string } {

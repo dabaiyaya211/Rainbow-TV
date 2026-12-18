@@ -145,7 +145,7 @@ describe('M0-C Rainbow API v1 (simulated supplier)', () => {
       await new Promise((res) => setTimeout(res, 50));
     }
     assert.equal(a.deleted, true, 'asset deleted after the generation finished');
-    assert.equal((await fetch(link)).status, 410);
+    assert.equal((await fetch(link)).status, 404, 'deleted -> 404');
     const adminTask = (await env.admin('GET', `/admin/generations/${r.body.id}`)).body;
     assert.equal(adminTask.assets[0].fetch_count >= 1, true);
     assert.equal(adminTask.assets[0].delete_reason, 'generation finished');
@@ -180,13 +180,20 @@ describe('M0-C Rainbow API v1 (simulated supplier)', () => {
     const tampered = good.replace(/\/([A-Za-z0-9_-])([A-Za-z0-9_-]{42})\.png$/, (_m, c, rest) => `/${c === 'A' ? 'B' : 'A'}${rest}.png`);
     assert.equal((await fetch(tampered)).status, 403);
     const expired = env.app.assets.signedUrl(row, -60_000).url;
-    assert.equal((await fetch(expired)).status, 410);
+    assert.equal((await fetch(expired)).status, 403, 'expired -> 403');
+    const deniedBody = await (await fetch(tampered)).text();
+    assert.equal(deniedBody, 'Forbidden', 'no error details');
     assert.equal((await fetch(`${env.app.assets.baseUrl}/api/models`)).status, 404, 'the relay serves nothing else');
     assert.equal((await fetch(`${env.app.assets.baseUrl}/admin/reconcile`)).status, 404);
     // Client may delete an unused upload itself.
     const d = await http(env, 'DELETE', `/api/assets/${up.body.id}`, { token });
     assert.equal(d.body.deleted, true);
-    assert.equal((await fetch(good)).status, 410);
+    assert.equal((await fetch(good)).status, 404);
+    // Relay log: every request with its result, never the signature.
+    const log = (await env.admin('GET', '/admin/assets')).body.relay.recent_requests as string[];
+    assert.ok(log.some((l) => l.includes(` 200 ${up.body.id} served`)));
+    assert.ok(log.some((l) => l.includes(` 403 ${up.body.id} bad signature`)));
+    assert.ok(!log.some((l) => l.includes(good.split('/').pop()!.split('.')[0])), 'signature not logged');
   });
 
   test('hidden model: not listed, submit refused with model_unavailable (409), nothing held or sent', async () => {
@@ -257,5 +264,31 @@ describe('M0-C safety limits', () => {
       assert.ok(task.content_deleted_at, 'uncollected video deleted after retention');
       assert.equal(task.content, null);
     } finally { await env.stop(); }
+  });
+});
+
+describe('S3-compatible object storage (for launch)', () => {
+  test('AWS Signature V4 matches the published AWS examples', async () => {
+    const { sigV4 } = await import('../src/storage.ts');
+    const creds = { region: 'us-east-1', accessKeyId: 'AKIAIOSFODNN7EXAMPLE', secretAccessKey: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY', now: new Date('2013-05-24T00:00:00Z') };
+    // Presigned URL example (S3 docs, "Authenticating Requests: Using Query Parameters").
+    const pre = sigV4({ ...creds, method: 'GET', host: 'examplebucket.s3.amazonaws.com', path: '/test.txt', query: {}, headers: {}, payloadHash: 'UNSIGNED-PAYLOAD', presignExpiresSec: 86400 });
+    assert.equal(pre.signature, 'aeeed9bbccd4d02ee5c0109b86d86835f995330da4c265957d157751f604d404');
+    // Header-signed GET example ("Authenticating Requests: Using the Authorization Header", GET Object).
+    const empty = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+    const hdr = sigV4({ ...creds, method: 'GET', host: 'examplebucket.s3.amazonaws.com', path: '/test.txt', query: {}, headers: { range: 'bytes=0-9', 'x-amz-content-sha256': empty }, payloadHash: empty });
+    assert.equal(hdr.signature, 'f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41');
+  });
+
+  test('presigned links: path-style and virtual-host style, expiry capped at 7 days', async () => {
+    const { S3BlobStore } = await import('../src/storage.ts');
+    const base = { region: 'auto', bucket: 'rtv-relay', accessKeyId: 'AK', secretAccessKey: 'SK', prefix: 'relay/' };
+    const r2 = new S3BlobStore({ ...base, endpoint: 'https://acc.r2.cloudflarestorage.com', pathStyle: true }).signedGetUrl('asset_x.png', 3600_000);
+    assert.match(r2.url, /^https:\/\/acc\.r2\.cloudflarestorage\.com\/rtv-relay\/relay\/asset_x\.png\?X-Amz-Algorithm=AWS4-HMAC-SHA256&/);
+    assert.match(r2.url, /X-Amz-Expires=3600&/);
+    const oss = new S3BlobStore({ ...base, endpoint: 'https://oss-cn-hangzhou.aliyuncs.com', pathStyle: false }).signedGetUrl('asset_x.png', 30 * 24 * 3600_000);
+    assert.match(oss.url, /^https:\/\/rtv-relay\.oss-cn-hangzhou\.aliyuncs\.com\/relay\/asset_x\.png\?/);
+    assert.match(oss.url, /X-Amz-Expires=604800&/);
+    assert.throws(() => new S3BlobStore({ ...base, endpoint: 'http://insecure', pathStyle: true }));
   });
 });

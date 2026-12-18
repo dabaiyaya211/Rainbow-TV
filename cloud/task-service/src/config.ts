@@ -87,6 +87,8 @@ export interface Config {
   relay: RelayConfig;
   /** How long a finished video stays on our disk if the client never confirms it saved it. */
   videoRetentionMs: number;
+  /** Where relayed files live: local disk + relay listener (phase 0) or S3-compatible object storage (launch). */
+  assetStore?: { kind: 'local' } | ({ kind: 's3' } & import('./storage.ts').S3Config);
   /** Optional cap on our purchase cost (USD) across all tasks in this data dir. New submissions that would exceed it are refused. */
   spendCapUsd?: number;
   /** Lifetime of a customer session token from POST /api/session. */
@@ -221,6 +223,13 @@ export function loadConfig(env: Env): Config {
       maxAssetBytes: num(env.RTV_MAX_ASSET_BYTES, 10 * 1024 ** 2),
       unusedTtlMs: num(env.RTV_ASSET_UNUSED_TTL_MS, 24 * 60 * 60_000),
     },
+    assetStore: (env.RTV_ASSET_STORE ?? 'local') === 's3'
+      ? {
+        kind: 's3', endpoint: required('RTV_S3_ENDPOINT'), region: env.RTV_S3_REGION ?? 'auto', bucket: required('RTV_S3_BUCKET'),
+        accessKeyId: required('RTV_S3_ACCESS_KEY_ID'), secretAccessKey: required('RTV_S3_SECRET_ACCESS_KEY'),
+        pathStyle: env.RTV_S3_PATH_STYLE !== '0', prefix: env.RTV_S3_PREFIX ?? 'relay/',
+      }
+      : { kind: 'local' },
     videoRetentionMs: num(env.RTV_VIDEO_RETENTION_MS, 72 * 60 * 60_000),
     spendCapUsd: env.RTV_SPEND_CAP_USD ? num(env.RTV_SPEND_CAP_USD, 0) : undefined,
     sessionTtlMs: num(env.RTV_SESSION_TTL_MS, 30 * 24 * 60 * 60_000),
