@@ -616,6 +616,21 @@ async function downloadRainbowVideo(cfg: RainbowConfig, taskId: string, expected
   throw new Error('Rainbow 成片下载失败，订单已保存，可稍后点"恢复"重新下载，不会重复扣费。', { cause: lastError });
 }
 
+// The app saves a downloaded video right after this module returns it. Listeners run a
+// cleanup shortly afterwards, which deletes the backend copy once the order shows as saved.
+const downloadedListeners = new Set<(taskId: string) => void>();
+
+export function onRainbowVideoDownloaded(listener: (taskId: string) => void): () => void {
+  downloadedListeners.add(listener);
+  return () => { downloadedListeners.delete(listener); };
+}
+
+function notifyDownloaded(taskId: string) {
+  for (const listener of downloadedListeners) {
+    try { listener(taskId); } catch { /* a listener must not break delivery */ }
+  }
+}
+
 /** DELETE /api/generations/{id}/content after the video is saved on this computer. */
 export async function deleteRainbowContent(taskId: string): Promise<boolean> {
   const cfg = requireConfig();
@@ -755,6 +770,7 @@ export async function generateRainbowVideo(opts: OpenDesignVideoOptions): Promis
   await opts.onReceipt?.({ ...receipt, status: 'succeeded', ...(actualCostUsd !== undefined ? { actualCostUsd } : {}) }, spec);
   opts.onProgress?.(92, '视频已生成，正在下载成片到本机…');
   const buf = await downloadRainbowVideo(cfg, taskId, contentSha(task), opts.signal);
+  notifyDownloaded(taskId);
   return {
     buffers: [buf],
     taskId,
@@ -791,5 +807,7 @@ export async function recoverRainbowVideo(
     accountCache = null;
     await update('succeeded', num(task.charged_usd));
   }
-  return downloadRainbowVideo(cfg, order.taskId, contentSha(task));
+  const buf = await downloadRainbowVideo(cfg, order.taskId, contentSha(task));
+  notifyDownloaded(order.taskId);
+  return buf;
 }

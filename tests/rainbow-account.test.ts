@@ -263,3 +263,33 @@ test('each generation uploads its reference image again (the backend deletes ass
   const [a, b] = [...backend.state.tasks.values()].map(task => task.body.input_reference);
   assert.notEqual(a, b);
 });
+
+test('the backend copy is deleted within seconds after a normal generation is saved', async t => {
+  const { studio, backend } = await setup(t, { RAINBOW_RECOVERY_DELAY_MS: '600000', RAINBOW_RECOVERY_INTERVAL_MS: '600000', RAINBOW_CLEANUP_DELAY_MS: '200' });
+  await studio.providers.getAccountStatus(true);
+  const { project, canvas } = await videoProject(studio);
+  const { node } = await studio.executor.runNode(project.id, canvas.id, 'clip');
+  assert.equal(node.data.status, 'completed', node.data.errorMessage);
+  const taskId = (await studio.store.getProject(project.id)).videoOrders![0].taskId;
+  const deadline = Date.now() + 5_000;
+  while (Date.now() < deadline && !backend.state.contentDeleted.has(taskId)) await new Promise(r => setTimeout(r, 50));
+  assert.ok(backend.state.contentDeleted.has(taskId), 'backend copy should be deleted soon after saving');
+});
+
+test('after a restart the recovered video is cleaned up in the same pass, before the app can be closed again', async t => {
+  const { studio, backend, open, runtime, environment } = await setup(t, { RAINBOW_LOCAL_WAIT_MS: '150', RAINBOW_RECOVERY_DELAY_MS: '600000' });
+  await studio.providers.getAccountStatus(true);
+  const { project, canvas } = await videoProject(studio);
+  backend.state.hold = true;
+  await assert.rejects(studio.executor.runNode(project.id, canvas.id, 'clip'));
+  await studio.close();
+  backend.state.hold = false;
+  // Only the first pass runs: no periodic pass and no delayed cleanup can help here.
+  runtime.setEnvironment({ ...environment, RAINBOW_RECOVERY_DELAY_MS: '50', RAINBOW_RECOVERY_INTERVAL_MS: '600000', RAINBOW_CLEANUP_DELAY_MS: '600000' });
+  clearOpenDesignCaches();
+  await open();
+  const taskId = (await studio.store.getProject(project.id)).videoOrders![0].taskId;
+  const deadline = Date.now() + 10_000;
+  while (Date.now() < deadline && !backend.state.contentDeleted.has(taskId)) await new Promise(r => setTimeout(r, 50));
+  assert.ok(backend.state.contentDeleted.has(taskId));
+});

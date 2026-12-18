@@ -174,6 +174,15 @@ try {
   log(`- 与后台记录的 SHA-256 一致：${remote?.content?.sha256 ? (remote.content.sha256 === sha(bytes) ? '✅' : '❌') : '（后台副本已删除，下载时已核对）'}`);
   log(`- 扣费：${order?.actualCostUsd ?? remote?.charged_usd ?? '-'} 美元；余额 ${balanceBefore} → ${(await studio.providers.getAccountStatus(true)).billing?.balanceUsd} 美元`);
   log(`- 本机订单记录：状态 \`${order?.status}\`（saved = 已存到本机）`);
+  if (order) {
+    const t0 = Date.now();
+    let deletedAt: number | null = null;
+    while (Date.now() - t0 < 20_000 && !deletedAt) {
+      deletedAt = (await api(`/api/generations/${order.taskId}`)).body?.content_deleted_at ?? null;
+      if (!deletedAt) await new Promise(r => setTimeout(r, 500));
+    }
+    log(`- 存好后通知后台删除副本：${deletedAt ? `✅ 已删除（存盘后约 ${Math.max(1, Math.round((Date.now() - t0) / 1000))} 秒内）` : '❌ 20 秒内没有删除'}`);
+  }
   if (progress.length) {
     log(`- 客户端显示过的进度（节选）：`);
     for (const m of progress.slice(0, 6)) log(`  - ${m}`);

@@ -32,7 +32,7 @@
 | 本机参考图 | `POST /api/assets` 上传原始字节（PNG/JPEG/WebP，≤10 MB），拿到素材编号。首帧放 `input_reference`，尾帧放 `last_frame`，其它参考图放 `reference_images`。每次生成都重新上传（后台在任务结束后会删除素材）。 |
 | 只下单一次 | 每次生成带一个订单编号 `client_request_id`。提交超时或断网时，先按编号查询（`GET /api/generations?client_request_id=…`），查到就接着用原订单；查不到才用**同一个编号**重发。后台保证同一编号只建一个任务。 |
 | 排队进度 | 按 `stage` / `progress` / `poll_after_ms` 轮询，界面显示"Rainbow 排队中 / 生成中 50% / 正在取回成片 / 后台正在核对"。 |
-| 成片存回本机 | `GET …/content` 下载，核对 SHA-256，存到项目的 `assets/videos/`。存好后调用 `DELETE …/content` 让后台删掉副本。 |
+| 成片存回本机 | `GET …/content` 下载，核对 SHA-256，存到项目的 `assets/videos/`。存好后约 3 秒调用 `DELETE …/content` 让后台删掉副本（关掉重开后恢复的成片，在同一次检查里就删）；如果客户端在这几秒内被关掉，下次启动时补删。 |
 | 关掉重开 | 订单一提交成功就记到项目里（`project.json` 的 `videoOrders`）。客户端每次启动后约 3 秒、之后每分钟检查一次本账户未完成的订单：**只查询和下载，从不重新提交**。 |
 | 网络代理 | 后台在本机（`127.0.0.1`）时直接连接，不经过系统代理（有些电脑开着 VPN 代理会拦住本机地址）。 |
 
@@ -46,7 +46,7 @@
 | `server/index.ts`（官方文件，+4 行） | 启动 / 停止自动恢复 |
 | `scripts/rainbow/start-rainbow-client.ps1`（新增） | Windows 启动脚本（登录 + 隔离数据目录） |
 | `scripts/rainbow/client-e2e.ts`（新增） | 对真实 Rainbow 后台的端到端检查，自动生成验收记录 |
-| `tests/rainbow-account.test.ts`、`tests/fixtures/rainbow-backend.ts`（新增） | 自动化测试（13 项） |
+| `tests/rainbow-account.test.ts`、`tests/fixtures/rainbow-backend.ts`（新增） | 自动化测试（15 项） |
 
 合并官方新版本时，只要 `opendesign.ts` 里这些函数名还在，把带 `// Rainbow` 的行重新加回去即可（`git grep -n "Rainbow" server/providers/opendesign.ts server/index.ts`）。
 

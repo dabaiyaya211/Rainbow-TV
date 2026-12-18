@@ -37,7 +37,7 @@
 | `server/index.ts` | **官方文件** | +4 行：import、启动和停止自动恢复（带 `// Rainbow` 注释） | 原型完成（RAI-4） |
 | `scripts/rainbow/start-rainbow-client.ps1` | 新增 | Windows 启动脚本：向 Rainbow 后台登录、隔离设置和项目目录 | 原型完成（RAI-4） |
 | `scripts/rainbow/client-e2e.ts` | 新增 | 连真实 Rainbow 后台的端到端检查，生成验收记录 | 原型完成（RAI-4） |
-| `tests/rainbow-account.test.ts`、`tests/fixtures/rainbow-backend.ts` | 新增 | 自动化测试 13 项 | 原型完成（RAI-4） |
+| `tests/rainbow-account.test.ts`、`tests/fixtures/rainbow-backend.ts` | 新增 | 自动化测试 15 项 | 原型完成（RAI-4） |
 
 合并官方新版本后检查：`git grep -n "Rainbow" server/providers/opendesign.ts server/index.ts` 应能找到全部委托行；然后跑 `tests/rainbow-account.test.ts`。
 
