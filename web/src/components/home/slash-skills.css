@@ -1,0 +1,12 @@
+.otv-composer-card .otv-home-popover {
+  max-height: min(320px, 60vh);
+  overflow-y: auto;
+}
+
+.otv-slash-section-label {
+  padding: var(--od-space-8) var(--od-space-10) var(--od-space-4);
+  margin-top: var(--od-space-4);
+  border-top: 1px solid var(--otv-border-subtle);
+  font-size: var(--od-text-xs);
+  color: var(--otv-text-3);
+}
