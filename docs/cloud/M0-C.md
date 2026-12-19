@@ -21,6 +21,7 @@
 | 测试花费上限、成片删除与保留期、恢复列表 | `cloud/task-service/src/tasks.ts` |
 | 供应商钱包余额（`GET /v1/usage`）用于对账 | `cloud/task-service/src/suppliers/tokenfree.ts` |
 | 验收脚本（像客户端一样走一遍全流程并生成记录） | `cloud/task-service/scripts/m0c-acceptance.ts` |
+| 一次性"真实供应商窗口"（真实客户端测试时才开隧道、限额、结束自动切回模拟上游） | `cloud/task-service/scripts/real-window.sh` |
 | 自动化测试（43 项，含新增 13 项） | `cloud/task-service/test/` |
 
 ## 素材中转怎么做到"只暴露一个小口子"
@@ -65,7 +66,7 @@ RTV_S3_ACCESS_KEY_ID / RTV_S3_SECRET_ACCESS_KEY   # 放密钥管理，不进仓�
           --record /tmp/m0c-record.md --hide-demo $T/pricing.json
    ```
    打开 `/tmp/m0c-record.md`：三个模型都 `succeeded`，成片在 `$T/m0c-run/`，"余额变化与账本一致"，"模型下架开关演示"四步都对。已有一份结果：[M0-C-mock-record.md](M0-C-mock-record.md)。
-3. **真实生成**的结果和对账见 [M0-C-real-record.md](M0-C-real-record.md)。
+3. **真实生成**的结果和对账见 [M0-C-real-record.md](M0-C-real-record.md)：第 2 轮是 3 个模型各 1 次（验收脚本发起），第 3 次是 **Windows 客户端**发起的 1 次 muse-video-2.0。阶段 0 真实花费合计 **$4.05**（上限 $6），造片工厂钱包正好少 $4.05。
 
 ## 真实生成时发现的情况（2026-12-19）
 
