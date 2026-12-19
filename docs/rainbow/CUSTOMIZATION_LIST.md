@@ -25,6 +25,22 @@
 
 合并时唯一改动的官方文件是 `README.md`：仓库原来的一行 `# Rainbow-TV` 被官方 README 替换了，内容与官方完全一致。
 
+## 0.1 "Rainbow 账户"通道原型（M0-C 客户端部分，RAI-4）
+
+说明见 [RAINBOW_ACCOUNT_CHANNEL.md](RAINBOW_ACCOUNT_CHANNEL.md)。只有设置了环境变量 `RAINBOW_API_URL` 才启用；不设置时行为与官方完全一致。
+
+| 文件 | 类型 | 改动 | 状态 |
+|---|---|---|---|
+| `server/providers/rainbow-account.ts` | 新增 | 通道全部逻辑（登录令牌、模型目录、素材上传、提交/轮询/下载、恢复） | 原型完成（RAI-4） |
+| `server/rainbow-recovery.ts` | 新增 | 启动后自动恢复未完成订单、存好后删除后台副本 | 原型完成（RAI-4） |
+| `server/providers/opendesign.ts` | **官方文件** | +28 行：13 个入口各一行委托给 Rainbow（每行上方有 `// Rainbow` 注释）+ 1 行 import。入口：`withWorkflowAccount`、`clearOpenDesignCaches`、`getAgentLinkProfile`、`getAgentSessionIdentity`、`getOpenDesignBearer`、`getAccountStatus`、`startLogin`、`logoutOpenDesign`、`listOpenDesignModelsWithWarnings`、`listOpenDesignMediaModelsDetailed`、`recoverOpenDesignVideo`、`generateOpenDesignVideo` | 原型完成（RAI-4） |
+| `server/index.ts` | **官方文件** | +4 行：import、启动和停止自动恢复（带 `// Rainbow` 注释） | 原型完成（RAI-4） |
+| `scripts/rainbow/start-rainbow-client.ps1` | 新增 | Windows 启动脚本：向 Rainbow 后台登录、隔离设置和项目目录 | 原型完成（RAI-4） |
+| `scripts/rainbow/client-e2e.ts` | 新增 | 连真实 Rainbow 后台的端到端检查，生成验收记录 | 原型完成（RAI-4） |
+| `tests/rainbow-account.test.ts`、`tests/fixtures/rainbow-backend.ts` | 新增 | 自动化测试 15 项 | 原型完成（RAI-4） |
+
+合并官方新版本后检查：`git grep -n "Rainbow" server/providers/opendesign.ts server/index.ts` 应能找到全部委托行；然后跑 `tests/rainbow-account.test.ts`。
+
 ---
 
 ## 1. 品牌配置
@@ -61,7 +77,7 @@
 | 2.3 | `shared/link-billing.ts:19-38`（`AMR_PROFILE_ENDPOINTS`） | 登录页地址 `web + /cloud/login`、充值地址 | 随 2.1 一起改 | Rainbow 账户 |
 | 2.4 | `shared/api-environment.ts:63`（`isProductionHost`） | 用正则 `open-design.ai` 判断是否是生产地址 | 改为 Rainbow 域名 | M1 |
 | 2.5 | 写死地址的其他文件：`desktop/src/updateFeed.ts:5,8`、`cli/update-check.ts:9`、`desktop/scripts/update-channel.mjs:20`、`desktop/electron-builder.yml:6`、`skills/catalog.json:6`、`server/providers/opendesign.ts:635`（`go.open-design.ai/models/`）、`shared/prism-pricing.ts:74,122,127`（客服邮箱、图标来源）、`web/src/components/billing/go-pricing.json`（95 个图标链接）、`shared/brand.json:34` | 不走 `API_ENDPOINTS` | 逐个改；其中更新相关的见第 5 节 | M1 |
-| 2.6 | `shared/test-endpoints.ts`、环境变量 `OPENTV_API_ENV=test`、`OPENTV_TEST_ENDPOINTS` | 官方已支持构建"测试环境"版本，把地址换成 JSON 里给出的五个地址（不允许 open-design.ai） | **M0-C 可以直接利用**：不改代码，用 `OPENTV_API_ENV=test` 和 `OPENTV_TEST_ENDPOINTS` 构建指向我方测试后台的客户端 | M0-C |
+| 2.6 | `shared/test-endpoints.ts`、环境变量 `OPENTV_API_ENV=test`、`OPENTV_TEST_ENDPOINTS` | 官方已支持构建"测试环境"版本，把地址换成 JSON 里给出的五个地址（不允许 open-design.ai） | M0-C 最终**没有用**这个办法（它要求我方后台模仿 AMR 接口）；改为 `RAINBOW_API_URL`，见 0.1 节 | M0-C |
 | 2.7 | `server/signed-config/store.ts:136`、`desktop/config/runtime-config-roots.json` | 打包版每 2 分钟从 `releases.open-design.ai/opentv/desktop/config/<channel>.json` 拉取 OpenDesign 签名的远程开关（功能开关、紧急关闭开关、最低版本） | 把两个公钥设为 `null` 就会关闭（`docs/runtime-config.md` 有说明）；以后需要远程开关时，用我方密钥和地址 | M1 |
 
 ---
@@ -99,7 +115,9 @@
 - 适配器只是普通函数，没有统一接口：`server/providers/fal.ts`、`wavespeed.ts`、`atlascloud.ts`、`compatible.ts`（OpenAI 兼容、火山方舟）、`local-video.ts`。
 - 注册与分发都在 `server/providers/store.ts`：`buildDefaultProviders`（594）、`generateVideo`（2998）等，每种通道都有若干 `if (kind === …)` 分支。
 
-### 3.4 "Rainbow 账户"通道建议路线（待 Rainbow 账户模块定方案）
+### 3.4 "Rainbow 账户"通道建议路线
+
+> **M0-C 原型实际采用的做法（RAI-4）**：介于路线 A 和 B 之间——仍沿用 `opendesign-account` 类型名（界面、排队、订单恢复全部复用），但**不要求后台模仿 AMR 接口**；客户端在 `opendesign.ts` 的入口处把请求转给新文件 `rainbow-account.ts`，由它按《Rainbow 统一接口 v1》调用我方后台。见 0.1 节。正式版是否保留这个做法，由 Rainbow 账户模块定方案。
 
 - **路线 A（改动最小，推荐先评估）**：我方后台提供和 AMR 同形的接口（`/api/v1/me`、`/workspaces`、`/billing/summary`、`/api/v1/media/*/tasks`、`/api/v1/media/models`、`/api/v1/auth/intents`，以及 Link 网关的 `/v1/models`）。客户端只需三处改动：
   1. 把 `API_ENDPOINTS`/`AMR_PROFILE_ENDPOINTS` 指向我方；
@@ -121,7 +139,7 @@
 | 4.2 | `desktop/scripts/check-vela.mjs`、`desktop/package.json` 的 `prebuild` | 构建前强制检查，缺了就构建失败 | 删除检查或改为可选 | M1 |
 | 4.3 | `desktop/scripts/build.mjs:16, 217-220` | 把 vela 复制到 `.stage/connector/` | 删除复制 | M1 |
 | 4.4 | `desktop/electron-builder.yml:83`、`desktop/scripts/sign-windows.mjs:72`、`scripts/windows-signing/Verify-Installer.ps1:60`、`desktop/scripts/licenses.mjs:85-95`（UNLICENSED 白名单）、`NOTICE` 第 3 节 | 签名、校验、许可证白名单 | 同步删除 | M1 |
-| 4.5 | `server/providers/opendesign.ts`：`resolveVelaBinary`（797–810）、`buildVelaEnv`（818–833）；调用点 1004（whoami）、1039（billing summary）、1088（--version）、1417/1445（login）、1587/1596（logout）；`server/providers/vela-login.ts`、`vela-profile.ts` | **所有调用都在这一个文件里** | 由"Rainbow 账户"登录替换（见 3.4） | Rainbow 账户 |
+| 4.5 | `server/providers/opendesign.ts`：`resolveVelaBinary`（797–810）、`buildVelaEnv`（818–833）；调用点 1004（whoami）、1039（billing summary）、1088（--version）、1417/1445（login）、1587/1596（logout）；`server/providers/vela-login.ts`、`vela-profile.ts` | **所有调用都在这一个文件里** | 由"Rainbow 账户"登录替换（见 3.4）。M0-C 原型在 Rainbow 模式下已不调用 vela（登录状态、登录、退出都走 Rainbow），但 vela 仍在安装包里，删除属于 M1 | Rainbow 账户 |
 | 4.6 | 去掉后的影响 | 构建前检查失败；运行时无法新登录（`vela_binary_missing`）；余额不显示；界面 `LoginNotice.tsx`、MCP 工具 `server/mcp/account.ts` 会提示"安装 vela" | 和 4.5 一起做，不能只删不替换 | M1 + Rainbow 账户 |
 
 ---

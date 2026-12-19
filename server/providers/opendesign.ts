@@ -85,6 +85,8 @@ import {
   resetOpenDesignVideoQueue,
   type VideoQueuePermit,
 } from './opendesign-video-queue.ts';
+// Rainbow: prototype account channel (docs/rainbow/RAINBOW_ACCOUNT_CHANNEL.md).
+import * as rainbow from './rainbow-account.ts';
 
 // Source installations can resolve to npm's vela.cmd instead of the packaged
 // native executable. Preserve Vela's explicitly scoped account environment.
@@ -198,6 +200,8 @@ export async function withWorkflowAccount<T>(
   run: () => Promise<T>,
   currentSelection?: WorkflowAccount['currentSelection'],
 ): Promise<T> {
+  // Rainbow: the Rainbow account channel replaces the OpenDesign cloud when configured.
+  if (rainbow.isRainbowAccountEnabled()) return rainbow.checkRainbowWorkflowScope(expectedScope).then(run);
   if (hasWorkflowAccount()) return run();
   const { profile } = await resolveActiveCredentials();
   const tokenHash = hashToken(profile?.pendingLogin ? undefined : nonEmptyString(profile?.controlKey));
@@ -300,6 +304,7 @@ export function getOpenDesignCacheEpoch(): number {
 }
 
 export function clearOpenDesignCaches(): void {
+  rainbow.clearRainbowCaches(); // Rainbow
   appliedStatusRequest = ++statusRequest;
   cacheEpoch += 1;
   cachedStatus = null;
@@ -895,6 +900,8 @@ function isRejectedProfile(tokenHash: string | undefined, runtimeKey: unknown) {
 
 // Read the active profile again on enable so rotation invalidates old previews.
 export async function getAgentLinkProfile(options?: GetAccountStatusOptions, generation = false) {
+  // Rainbow: the Rainbow account channel replaces the OpenDesign cloud when configured.
+  if (rainbow.isRainbowAccountEnabled()) return null;
   const bound = await verifiedWorkflowProfile(generation);
   if (bound === null) return null;
   if (bound) {
@@ -948,6 +955,8 @@ export async function getAgentLinkProfile(options?: GetAccountStatusOptions, gen
 // A conversation belongs to the person and workspace. A running operation
 // additionally belongs to one login, even if the same person signs in again.
 export async function getAgentSessionIdentity(options?: GetAccountStatusOptions) {
+  // Rainbow: the Rainbow account channel replaces the OpenDesign cloud when configured.
+  if (rainbow.isRainbowAccountEnabled()) return undefined;
   const { profile } = await resolveActiveCredentials();
   const control = nonEmptyString(profile?.controlKey);
   if (!profile || !control || profile.pendingLogin) return;
@@ -1120,6 +1129,8 @@ export async function getOpenDesignBearer(options?: GetAccountStatusOptions, exp
   userId?: string;
   workspaceId?: string;
 } | null> {
+  // Rainbow: the Rainbow account channel replaces the OpenDesign cloud when configured.
+  if (rainbow.isRainbowAccountEnabled()) return rainbow.getRainbowBearer(expectedScope);
   const bound = await verifiedWorkflowProfile(generation);
   if (bound === null) return null;
   if (bound) {
@@ -1145,6 +1156,8 @@ export async function getAccountStatus(
   forceRefresh = false,
   options?: GetAccountStatusOptions,
 ): Promise<AccountStatus> {
+  // Rainbow: the Rainbow account channel replaces the OpenDesign cloud when configured.
+  if (rainbow.isRainbowAccountEnabled()) return rainbow.getRainbowAccountStatus(forceRefresh);
   const bound = workflowAccount.getStore();
   if (bound && !forceRefresh) return (await bound()).status;
   const request = ++statusRequest;
@@ -1357,6 +1370,8 @@ export function isLoginPending(): boolean {
 let startingLogin: Promise<AccountStatus> | undefined;
 
 export async function startLogin(options?: StartLoginOptions): Promise<AccountStatus> {
+  // Rainbow: the Rainbow account channel replaces the OpenDesign cloud when configured.
+  if (rainbow.isRainbowAccountEnabled()) return rainbow.signInRainbow();
   if (startingLogin) return startingLogin;
   const request = startingLogin = beginLogin(options);
   try {
@@ -1567,6 +1582,8 @@ async function beginLogin(options?: StartLoginOptions): Promise<AccountStatus> {
 }
 
 export async function logoutOpenDesign(): Promise<AccountStatus> {
+  // Rainbow: the Rainbow account channel replaces the OpenDesign cloud when configured.
+  if (rainbow.isRainbowAccountEnabled()) return rainbow.signOutRainbow();
   await cancelPendingLogin();
   lastLoginError = reauth = undefined;
   const bin = await resolveVelaBinary();
@@ -2171,6 +2188,8 @@ export async function listOpenDesignModelsWithWarnings(
   options?: GetAccountStatusOptions,
   signal?: AbortSignal,
 ): Promise<{ models: ModelDescriptor[]; warnings: ModelCatalogWarning[] }> {
+  // Rainbow: the Rainbow account channel replaces the OpenDesign cloud when configured.
+  if (rainbow.isRainbowAccountEnabled()) return rainbow.listRainbowModelsWithWarnings(forceRefresh, modality);
   const warnings: ModelCatalogWarning[] = [];
   const wantsText = !modality || modality === 'text';
 
@@ -2333,6 +2352,11 @@ async function listOpenDesignMediaModelsDetailed(
   options?: GetAccountStatusOptions,
   includeSpeechChoices = false,
 ): Promise<{ models: ModelDescriptor[]; warning?: ModelCatalogWarning; status?: number }> {
+  // Rainbow: the Rainbow account channel replaces the OpenDesign cloud when configured.
+  if (rainbow.isRainbowAccountEnabled()) {
+    const { models, warnings } = await rainbow.listRainbowModelsWithWarnings(forceRefresh);
+    return { models, ...(warnings[0] ? { warning: warnings[0] } : {}) };
+  }
   const auth = await getOpenDesignBearer(options);
   if (!auth) {
     // A missing source must not look like a verified, empty model catalog.
@@ -3165,6 +3189,8 @@ export async function recoverOpenDesignVideo(
   order: VideoOrder, scope: GetAccountStatusOptions,
   update: (status: 'succeeded' | 'failed' | 'pending', cost?: number) => Promise<void>,
 ) {
+  // Rainbow: the Rainbow account channel replaces the OpenDesign cloud when configured.
+  if (rainbow.isRainbowAccountEnabled()) return rainbow.recoverRainbowVideo(order, update);
   const auth = await getOpenDesignBearer(scope);
   if (!auth) throw new VideoRecoveryAccessError(401);
   if (!(auth.userId || auth.email) || auth.workspaceId !== order.workspaceId ||
@@ -3218,6 +3244,8 @@ function buildRetryIdempotencyKey(baseKey: string, attempt: number): string {
 }
 
 export async function generateOpenDesignVideo(opts: OpenDesignVideoOptions): Promise<{ buffers: Buffer[]; taskId: string; actualCostUsd?: number; resolution?: string; duration?: number }> {
+  // Rainbow: the Rainbow account channel replaces the OpenDesign cloud when configured.
+  if (rainbow.isRainbowAccountEnabled()) return rainbow.generateRainbowVideo(opts);
   const isExtension = canonicalizeVideoMode(opts.mode) === 'video-extend';
   if (isExtension && !opts.video) {
     throw new Error('OpenDesign video extension requires a source video.');

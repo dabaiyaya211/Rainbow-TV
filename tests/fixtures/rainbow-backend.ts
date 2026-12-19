@@ -1,0 +1,168 @@
+import { createHash } from 'node:crypto';
+import { once } from 'node:events';
+import { createServer, type IncomingMessage, type Server } from 'node:http';
+import { VALID_MP4_BUFFER } from './media.ts';
+
+// A stand-in for the Rainbow task service (RAI-3 contract). It never talks to a supplier.
+export interface FakeTask {
+  id: string;
+  clientRequestId: string;
+  body: Record<string, unknown>;
+  status: string;
+  polls: number;
+}
+
+export interface FakeRainbowOptions {
+  token?: string;
+  /** Polls a task stays queued/running before it succeeds. */
+  pollsUntilDone?: number;
+}
+
+async function readBody(req: IncomingMessage): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  for await (const c of req) chunks.push(c as Buffer);
+  return Buffer.concat(chunks);
+}
+
+export async function startFakeRainbow(opts: FakeRainbowOptions = {}) {
+  const token = opts.token ?? 'rtv-test-token';
+  const state = {
+    hidden: new Set<string>(),
+    tasks: new Map<string, FakeTask>(),
+    assets: [] as Array<{ id: string; bytes: number; type: string }>,
+    posts: 0,
+    /** Drop the connection on the next N generation POSTs after creating the task (lost response). */
+    dropNextResponses: 0,
+    /** Keep tasks running until set to false. */
+    hold: false,
+    /** Finish the next task as failed. */
+    failNext: false,
+    balanceUsd: 10,
+    requests: [] as string[],
+    authFailures: 0,
+    lookups: 0,
+    contentDeleted: new Set<string>(),
+    sessionsRevoked: 0,
+    /** Drop the connection before creating the task on the next N POSTs (request never arrived). */
+    dropBeforeCreate: 0,
+  };
+  const models = [
+    { id: 'tokenfree/muse-video-2.0', display_name: 'Muse Video 2.0', durations: { min: 1, max: 60 }, resolutions: ['720p'], qualities: ['standard'], inputs: ['reference_images', 'input_reference', 'last_frame'],
+      defaults: { seconds: 5, resolution: '720p', quality: 'standard' }, price_per_second: { usd: 0.05 } },
+    { id: 'tokenfree/seedance-2.5', display_name: 'Seedance 2.5', durations: { min: 4, max: 30 }, resolutions: ['480p', '720p'], qualities: ['standard'], inputs: ['reference_images', 'input_reference', 'last_frame'],
+      defaults: { seconds: 5, resolution: '480p', quality: 'standard' }, price_per_second: { usd: 0.98 } },
+    { id: 'tokenfree/wan3-t', display_name: 'Wan3 T', durations: { min: 5, max: 10 }, resolutions: ['720p'], qualities: ['standard'], inputs: ['reference_images', 'input_reference', 'last_frame'],
+      defaults: { seconds: 5, resolution: '720p', quality: 'standard' }, price_per_second: { usd: 0.2 } },
+  ];
+  let seq = 0;
+
+  const server: Server = createServer(async (req, res) => {
+    const url = new URL(req.url ?? '/', 'http://local');
+    state.requests.push(`${req.method} ${url.pathname}`);
+    const json = (status: number, body: unknown) => {
+      res.writeHead(status, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(body));
+    };
+    if (req.headers.authorization !== `Bearer ${token}`) {
+      state.authFailures += 1;
+      return json(401, { error: { code: 'unauthorized', message: 'bad token' } });
+    }
+    if (req.method === 'GET' && url.pathname === '/api/account') {
+      return json(200, { account_id: '2', balance: { quota: state.balanceUsd * 500000, usd: state.balanceUsd }, quota_per_usd: 500000 });
+    }
+    if (req.method === 'DELETE' && url.pathname === '/api/session') {
+      state.sessionsRevoked += 1;
+      res.writeHead(204).end();
+      return;
+    }
+    if (req.method === 'GET' && url.pathname === '/api/models') {
+      return json(200, { object: 'list', data: models.filter(m => !state.hidden.has(m.id)) });
+    }
+    if (req.method === 'POST' && url.pathname === '/api/assets') {
+      const bytes = await readBody(req);
+      const id = `asset_${++seq}`;
+      state.assets.push({ id, bytes: bytes.length, type: String(req.headers['content-type']) });
+      return json(201, { id, object: 'asset', kind: 'image', content_type: req.headers['content-type'], bytes: bytes.length, expires_at: Date.now() + 86400_000 });
+    }
+    if (req.method === 'POST' && url.pathname === '/api/generations') {
+      state.posts += 1;
+      const body = JSON.parse((await readBody(req)).toString('utf8')) as Record<string, unknown>;
+      const crid = String(body.client_request_id ?? '');
+      if (state.dropBeforeCreate > 0) {
+        state.dropBeforeCreate -= 1;
+        req.socket.destroy();
+        return;
+      }
+      if (state.hidden.has(String(body.model))) {
+        return json(409, { error: { code: 'model_unavailable', message: 'model is hidden' } });
+      }
+      const existing = [...state.tasks.values()].find(t => t.clientRequestId === crid);
+      let task = existing;
+      if (!task) {
+        task = { id: `gen_${++seq}`, clientRequestId: crid, body, status: 'queued', polls: 0 };
+        state.tasks.set(task.id, task);
+      }
+      if (state.dropNextResponses > 0) {
+        state.dropNextResponses -= 1;
+        req.socket.destroy();
+        return;
+      }
+      return json(existing ? 200 : 202, { id: task.id, status: task.status, ...(existing ? { idempotent_replay: true } : {}) });
+    }
+    if (req.method === 'GET' && url.pathname === '/api/generations') {
+      state.lookups += 1;
+      const crid = url.searchParams.get('client_request_id');
+      const rows = [...state.tasks.values()].filter(t => !crid || t.clientRequestId === crid);
+      return json(200, { object: 'list', data: rows.map(t => ({ id: t.id, client_request_id: t.clientRequestId, status: t.status, stage: t.status })) });
+    }
+    const del = /^\/api\/generations\/([\w-]+)\/content$/.exec(url.pathname);
+    if (req.method === 'DELETE' && del) {
+      state.contentDeleted.add(del[1]);
+      res.writeHead(204).end();
+      return;
+    }
+    const m = /^\/api\/generations\/([\w-]+)(\/content)?$/.exec(url.pathname);
+    if (req.method === 'GET' && m) {
+      const task = state.tasks.get(m[1]);
+      if (!task) return json(404, { error: { code: 'not_found' } });
+      if (m[2]) {
+        if (state.contentDeleted.has(task.id)) return json(410, { error: { code: 'content_deleted' } });
+        if (task.status !== 'succeeded') return json(404, { error: { code: 'not_ready' } });
+        res.writeHead(200, { 'content-type': 'video/mp4', 'content-length': String(VALID_MP4_BUFFER.length) });
+        res.end(VALID_MP4_BUFFER);
+        return;
+      }
+      task.polls += 1;
+      if (task.status === 'queued' || task.status === 'running') {
+        if (state.failNext) {
+          state.failNext = false;
+          task.status = 'failed';
+        } else if (!state.hold && task.polls >= (opts.pollsUntilDone ?? 2)) {
+          task.status = 'succeeded';
+        } else {
+          task.status = task.polls === 1 ? 'queued' : 'running';
+        }
+      }
+      return json(200, {
+        id: task.id, client_request_id: task.clientRequestId, status: task.status, stage: task.status,
+        ...(task.status === 'running' ? { progress: 50 } : {}), poll_after_ms: 5000,
+        ...(task.status === 'succeeded' ? { charged_usd: 0.25, billed_seconds: 5, poll_after_ms: null,
+          content: { url: `/api/generations/${task.id}/content`, bytes: VALID_MP4_BUFFER.length,
+            sha256: createHash('sha256').update(VALID_MP4_BUFFER).digest('hex'), content_type: 'video/mp4' } } : {}),
+        ...(task.status === 'failed' ? { charged_usd: 0, charged_quota: 0, error: { code: 'upstream_failed', message: '上游生成失败' } } : {}),
+      });
+    }
+    return json(404, { error: { code: 'not_found' } });
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const addr = server.address();
+  if (!addr || typeof addr === 'string') throw new Error('no address');
+  return {
+    url: `http://127.0.0.1:${addr.port}`,
+    token,
+    state,
+    server,
+    close: () => new Promise<void>(resolve => { server.closeAllConnections(); server.close(() => resolve()); }),
+  };
+}
