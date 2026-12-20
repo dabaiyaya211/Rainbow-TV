@@ -1491,6 +1491,7 @@ export function SettingsCenter() {
                   ? '本软件基于开源项目 OpenTV（Apache-2.0）修改。'
                   : 'This software modifies the open-source project OpenTV (Apache-2.0).'}
               </p>
+              <p className="otv-sc-page-desc">{BRAND.copyright}</p>
               {version && <span className="otv-sc-pill">v{version}</span>}
               {canCheckUpdates && <UpdateStatusLine />}
               {updateReady && (

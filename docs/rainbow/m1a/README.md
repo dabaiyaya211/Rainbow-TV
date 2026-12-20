@@ -7,6 +7,13 @@
 | 首页 | ![原首页](before-home.png) | ![新首页](after-home.png) |
 | 关于 | ![原关于](before-about.png) | ![新关于](after-about.png) |
 
+## Logo 备选
+
+| 方案 | 预览（含 Windows 任务栏模拟，非实机） | 源文件 | 1024 px |
+|---|---|---|---|
+| 1 · 光拱（暂用） | [三色圆拱，深色间隔便于小尺寸辨认](preview-1.png) | [SVG](../../../shared/brand-mark.svg) | [PNG](logo-1.png) |
+| 2 · 折带 | [彩色胶片折成字母 R，斜切面表达剪辑节奏](preview-2.png) | [SVG](ribbon.svg) | [PNG](logo-2.png) |
+
 ## 界面源码残留
 
 `git grep -nE 'OpenTV|OpenDesign' -- web/src desktop/src`，按文件与理由合并行号。仅检查源码，不涵盖远端返回的文案。

@@ -7,7 +7,7 @@
   "description": "RainbowTV cross-platform Electron desktop shell for macOS, Windows, and Linux.",
   "type": "module",
   "main": "dist/main.mjs",
-  "author": "Rainbow Ai",
+  "author": "RainbowTV",
   "license": "Apache-2.0",
   "engines": {
     "node": ">=22.19.0",

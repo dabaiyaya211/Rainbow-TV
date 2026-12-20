@@ -1,3 +1,4 @@
+import { BRAND } from '../shared/brand.ts';
 import { createTestViteModuleLoader } from './helpers/vite-loader.ts';
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
@@ -305,7 +306,7 @@ test('standalone store uses the account, catalog, pricing and settings boundarie
   useAppStore.setState({ locale: 'en-US' });
   for (const [code, destination, expected, label] of [
     ['tier_limit_exceeded', 'https://go.open-design.ai/plans', 'https://go.open-design.ai/plans', /plan limit reached/],
-    ['insufficient_balance', 'https://example.org/', 'https://go.open-design.ai/', /Insufficient OpenDesign credits/],
+    ['insufficient_balance', 'https://example.org/', 'https://go.open-design.ai/', new RegExp(`Insufficient ${BRAND.accountName} credits`)],
   ] as const) {
     state().pushToast('request failed', 'error', { code, rechargeUrl: destination });
     const notice = renderToStaticMarkup(React.createElement(BillingNotice, { billing: state().toasts.at(-1).billing, zh: false }));

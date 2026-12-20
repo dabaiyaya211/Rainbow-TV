@@ -28,15 +28,11 @@ function findChrome() {
 }
 
 const FAVICON_SVG = await readFile(path.join(REPO_ROOT, 'shared/brand-mark.svg'), 'utf8');
-const MASK_ICON_SVG = FAVICON_SVG.replace(/stroke="#[a-f0-9]+"/gi, 'stroke="black"');
+const MASK_ICON_SVG = FAVICON_SVG
+  .replace(/^ *<rect data-tile="true"[^>]*\/>\r?\n/m, '')
+  .replace(/(stroke|fill)="#[a-f0-9]+"/gi, '$1="black"');
 const OG_MARK_SVG = FAVICON_SVG.replace('<svg ', '<svg width="40" height="40" ');
 const name = BRAND.displayName.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
-const APP_ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <rect width="100" height="100" rx="22" fill="#191931"/>
-  <g transform="translate(10 -3) scale(.8)">${FAVICON_SVG}</g>
-  <text x="50" y="77" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="700" fill="white">${name}</text>
-</svg>`;
-
 /** Pack PNG buffers into a standard multi-size Windows/browser .ico container. */
 function packPngIco(frames) {
   const header = Buffer.alloc(6);
@@ -373,9 +369,9 @@ async function main() {
 
     await renderSvgToPng(FAVICON_SVG, 16, p16);
     await renderSvgToPng(FAVICON_SVG, 32, p32);
-    await renderSvgToPng(APP_ICON_SVG, 180, p180);
-    await renderSvgToPng(APP_ICON_SVG, 192, p192);
-    await renderSvgToPng(APP_ICON_SVG, 512, p512);
+    await renderSvgToPng(FAVICON_SVG, 180, p180);
+    await renderSvgToPng(FAVICON_SVG, 192, p192);
+    await renderSvgToPng(FAVICON_SVG, 512, p512);
 
     // Pack favicon.ico (16x16 + 32x32)
     const icoBuffer = packPngIco([
@@ -386,7 +382,7 @@ async function main() {
 
     const chunks = [];
     for (const [size, tag] of [[16, 'icp4'], [32, 'icp5'], [64, 'icp6'], [128, 'ic07'], [256, 'ic08'], [512, 'ic09'], [1024, 'ic10']]) {
-      const png = await renderSvgToPng(size < 64 ? FAVICON_SVG : APP_ICON_SVG, size, size === 1024 ? p1024 : undefined);
+      const png = await renderSvgToPng(FAVICON_SVG, size, size === 1024 ? p1024 : undefined);
       const header = Buffer.alloc(8);
       header.write(tag);
       header.writeUInt32BE(png.length + 8, 4);

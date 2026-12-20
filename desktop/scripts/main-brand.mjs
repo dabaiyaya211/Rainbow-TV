@@ -24,7 +24,7 @@ export const mainBrand = {
             deepLinkSchemes: internal.deepLinkSchemes, candidateDeepLinkSchemes: internal.candidateDeepLinkSchemes,
             primaryArchiveExt: internal.primaryArchiveExt, updateProtocol: internal.updateProtocol,
             candidateUpdateProtocol: internal.candidateUpdateProtocol, updateFeedOrigin: internal.updateFeedOrigin,
-            updateFeedPrefix: internal.updateFeedPrefix,
+            updateFeedPrefix: internal.updateFeedPrefix, mcpServerName: internal.mcpServerName,
           },
           legacy: { displayNames, macBundleNames, archiveExtensions: legacy.archiveExtensions },
         },

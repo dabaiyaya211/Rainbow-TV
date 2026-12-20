@@ -1267,7 +1267,7 @@ export async function runLocalH3Doctor(
   }
 
   const scriptPath = path.join(repoRoot, 'scripts', 'local-h3', 'doctor-h3.mjs');
-  const { stdout } = await execFileAsync(process.execPath, [scriptPath, '--json'], {
+  const { stdout } = await execFileAsync(process.execPath, [scriptPath, '--json', '--install-dir', path.join(os.homedir(), BRAND.internal.homeDirName, 'local-h3')], {
     cwd: repoRoot,
     env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', OPENTV_DOCTOR_DISPLAY_NAME: BRAND.displayName },
     windowsHide: true,

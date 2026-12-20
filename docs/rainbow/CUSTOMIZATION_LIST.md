@@ -62,6 +62,11 @@
 | 1.11 | 社区入口：`web/src/components/common/CommunityChat.tsx:16`（Discord 链接）、首页右上角"飞书交流群"、GitHub 星标（`server/github-stars.ts:10`、`web/src/utils/githubRepository.ts:7` 访问 `api.github.com/repos/nexu-io/opentv`） | 指向官方社区和官方仓库 | 换成我方渠道或隐藏 | M1 | 进行中（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)） |
 | 1.12 | `README*.md`、`docs/assets/readme/badges/*opendesign*` | 官方介绍和 OpenDesign 徽标 | 仓库 README 可以改为 Rainbow 介绍；徽标不随包发行（不在安装包内） | M1 | 进行中（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)） |
 
+**M1-A 维护步骤（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)）**
+
+- 换 Logo：只替换 `shared/brand-mark.svg`（默认[光拱](m1a/preview-1.png)，备选[折带](m1a/preview-2.png)的源文件为 `m1a/ribbon.svg`）。保留正方形 viewBox，背景矩形标 `data-tile="true"` 供单色遮罩移除。运行 `npm run build:brand`，再重建前端和桌面包。关于页和 `OpenTvMark` 直接读取同一文件，勿手改派生图标。
+- 改公司名：只改 `shared/brand.json` 的 `brand.maintainer`（名称）和 `brand.copyright`（完整版权行），运行 `node --experimental-strip-types scripts/brand/sync-brand.ts` 并重建。同步脚本更新桌面 author、NOTICE 首行；NSIS 读取 author 和配置版权，关于页直接读取版权。未取得证书前不设置 `publisherName`。不要改应用 ID 或数据目录。
+
 > **M1-A 验收中**：M0-A 曾在 Windows 实测与官方版本共用数据和登录。当前默认目录改为 `%APPDATA%\RainbowTV`、`~/.rainbowtv`，原目录不迁移。Windows 共存仍待实测；见[界面对比与残留清单](m1a/README.md)。
 
 ---

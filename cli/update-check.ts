@@ -6,7 +6,7 @@ import { OPENTV_INSTALLER_APP_VERSION } from '../server/mcp/hosts.ts';
 import { resolveOpenTvHome } from '../server/mcp/runtime-state.ts';
 import { discoverDesktopAppPath } from './open.ts';
 
-export const OFFICIAL_DESKTOP_FEED_BASE = 'https://releases.open-design.ai/opentv/desktop/stable';
+export const OFFICIAL_DESKTOP_FEED_BASE = `${BRAND.internal.updateFeedOrigin}/${BRAND.internal.updateFeedPrefix}/stable`;
 export const OFFICIAL_RELEASES_URL = `https://github.com/${BRAND.repositorySlug}/releases/latest`;
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 2_500;

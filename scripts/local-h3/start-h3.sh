@@ -14,7 +14,8 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MIRROR="default"
 ENGINE="auto"
-INSTALL_DIR="${HOME}/.opentv/local-h3"
+BRAND_HOME="${HOME}/$(node -p 'require(process.argv[1]).internal.homeDirName' "$SCRIPT_DIR/../../shared/brand.json")"
+INSTALL_DIR="${BRAND_HOME}/local-h3"
 PORT="8188"
 WAIT_SECONDS=45
 
@@ -37,7 +38,7 @@ while [[ $# -gt 0 ]]; do
       shift 2
       ;;
     -h|--help)
-      echo "Usage: bash scripts/local-h3/start-h3.sh [--mirror default|cn] [--engine auto|freevideo|comfyui|h3c|h3-ncnn] [--dir ~/.opentv/local-h3] [--port 8188]"
+      echo "Usage: bash scripts/local-h3/start-h3.sh [--mirror default|cn] [--engine auto|freevideo|comfyui|h3c|h3-ncnn] [--dir ${BRAND_HOME}/local-h3] [--port 8188]"
       exit 0
       ;;
     *)
@@ -70,7 +71,7 @@ if [[ "$MIRROR" == "cn" ]]; then
   log "Domestic mirror enabled: HF_ENDPOINT=${HF_ENDPOINT}"
 fi
 
-LOG_DIR="${HOME}/.opentv/logs"
+LOG_DIR="${BRAND_HOME}/logs"
 mkdir -p "$LOG_DIR"
 ENGINE_LOG="${LOG_DIR}/local-h3-engine.log"
 

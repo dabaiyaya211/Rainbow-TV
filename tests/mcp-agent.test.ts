@@ -478,7 +478,7 @@ esac
         capabilities: {},
         clientInfo: { name: 'opentv-verifier', version: '1.0.0' },
       });
-      assert.deepEqual(initRes.result?.serverInfo, { name: 'opentv', version: '8.7.6' });
+      assert.deepEqual(initRes.result?.serverInfo, { name: BRAND.internal.mcpServerName, version: '8.7.6' });
 
       child.stdin.write(
         JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n',
@@ -1063,7 +1063,7 @@ esac
       assert.equal(mcpInit.status, 200);
       const { result } = await mcpInit.json();
       assert.equal(result.protocolVersion, '2025-06-18');
-      assert.deepEqual(result.serverInfo, { name: 'opentv', version: health.version });
+      assert.deepEqual(result.serverInfo, { name: BRAND.internal.mcpServerName, version: health.version });
       const sessionId = mcpInit.headers.get('mcp-session-id');
       assert.ok(sessionId, 'Expected Mcp-Session-Id header');
 
@@ -1716,7 +1716,7 @@ esac
     assert.ok(codexRes.installedSkills.includes('opentv-director'));
     const codexToml = await readFile(codexRes.configFile!, 'utf8');
     assert.ok(codexToml.includes('[mcp_servers.other]'));
-    assert.ok(codexToml.includes('[mcp_servers.opentv]'));
+    assert.ok(codexToml.includes(`[mcp_servers.${BRAND.internal.mcpServerName}]`));
     assert.ok(codexToml.includes('run-mcp.mjs'));
     assert.ok(codexToml.includes('tool_timeout_sec = 1200'));
 
@@ -1731,8 +1731,8 @@ esac
       mcpServers: Record<string, any>;
     };
     assert.ok(claudeJson.mcpServers.other);
-    assert.equal(claudeJson.mcpServers.opentv.type, 'stdio');
-    assert.deepEqual(claudeJson.mcpServers.opentv.args, [codexRes.launcherPath]);
+    assert.equal(claudeJson.mcpServers[BRAND.internal.mcpServerName].type, 'stdio');
+    assert.deepEqual(claudeJson.mcpServers[BRAND.internal.mcpServerName].args, [codexRes.launcherPath]);
 
     const agyRes = await setupMcpHost({
       host: 'antigravity',
@@ -1744,8 +1744,8 @@ esac
     const agyJson = JSON.parse(await readFile(agyRes.configFile!, 'utf8')) as {
       mcpServers: Record<string, any>;
     };
-    assert.deepEqual(agyJson.mcpServers.opentv.args, [codexRes.launcherPath]);
-    assert.equal(agyJson.mcpServers.opentv.timeoutSeconds, 1200);
+    assert.deepEqual(agyJson.mcpServers[BRAND.internal.mcpServerName].args, [codexRes.launcherPath]);
+    assert.equal(agyJson.mcpServers[BRAND.internal.mcpServerName].timeoutSeconds, 1200);
 
     const genericRes = await setupMcpHost({
       host: 'windsurf',
@@ -1755,7 +1755,7 @@ esac
     });
     assert.equal(genericRes.adapter, 'generic');
     assert.equal(genericRes.registrationMode, 'agent-handoff');
-    assert.equal(genericRes.agentRegistration?.serverName, 'opentv');
+    assert.equal(genericRes.agentRegistration?.serverName, BRAND.internal.mcpServerName);
 
     // Ownership protection: foreign opentv entry must reject BEFORE mutating launcher or skills
     const foreignHome = path.join(tmpRoot, 'foreign-home');
@@ -1763,7 +1763,7 @@ esac
     const foreignPath = path.join(tmpRoot, 'foreign-claude.json');
     await writeFile(
       foreignPath,
-      JSON.stringify({ mcpServers: { opentv: { command: '/usr/local/bin/custom-tv', args: [] } } }),
+      JSON.stringify({ mcpServers: { [BRAND.internal.mcpServerName]: { command: '/usr/local/bin/custom-tv', args: [] } } }),
       'utf8',
     );
     await assert.rejects(
@@ -1815,7 +1815,7 @@ esac
     );
     assert.equal(
       isOwnedEntry(
-        `[mcp_servers.opentv]\ncommand = "node"\nargs = [${JSON.stringify(winLauncher)}]`,
+        `[mcp_servers.${BRAND.internal.mcpServerName}]\ncommand = "node"\nargs = [${JSON.stringify(winLauncher)}]`,
         undefined,
         winLauncher,
         'http://127.0.0.1:41730/mcp',
@@ -1836,7 +1836,7 @@ esac
     // Real stdio handshake against the generated managed launcher!
     const probe = await checkStdioMcpTransport(codexRes.transportConfig as any);
     assert.equal(probe.ok, true, `Managed launcher handshake failed: ${probe.error}`);
-    assert.equal(probe.serverName, 'opentv');
+    assert.equal(probe.serverName, BRAND.internal.mcpServerName);
     assert.ok((probe.toolCount ?? 0) >= 28);
     assert.ok((probe.resourceCount ?? 0) >= 4);
 
@@ -2532,7 +2532,7 @@ esac
     await mkdir(isolatedEnv.CLAUDE_CONFIG_DIR!, { recursive: true });
     await writeFile(
       path.join(isolatedEnv.CLAUDE_CONFIG_DIR!, '.claude.json'),
-      JSON.stringify({ mcpServers: { opentv: { command: '/usr/local/bin/custom-opentv' } } }),
+      JSON.stringify({ mcpServers: { [BRAND.internal.mcpServerName]: { command: '/usr/local/bin/custom-opentv' } } }),
       'utf8',
     );
 
@@ -2567,7 +2567,7 @@ esac
       mcpServers: Record<string, any>;
     };
     assert.ok(desktopJson.mcpServers.keepme);
-    assert.deepEqual(desktopJson.mcpServers.opentv.args, [desktopSetup.launcherPath]);
+    assert.deepEqual(desktopJson.mcpServers[BRAND.internal.mcpServerName].args, [desktopSetup.launcherPath]);
 
     const initialStatus = await inspectMcpHostStatuses({
       home,
@@ -2592,7 +2592,7 @@ esac
     const cursorMutated = JSON.parse(await readFile(cursorSetup.configFile!, 'utf8')) as {
       mcpServers: Record<string, any>;
     };
-    cursorMutated.mcpServers.opentv.command = '/Applications/OldMovedOpenTV.app/Contents/MacOS/OpenTV';
+    cursorMutated.mcpServers[BRAND.internal.mcpServerName].command = '/Applications/OldMovedOpenTV.app/Contents/MacOS/OpenTV';
     await writeFile(cursorSetup.configFile!, JSON.stringify(cursorMutated, null, 2), 'utf8');
 
     const outdatedStatus = await inspectMcpHostStatuses({
@@ -2662,7 +2662,7 @@ esac
     const cursorAfter = JSON.parse(await readFile(cursorSetup.configFile!, 'utf8')) as {
       mcpServers: Record<string, any>;
     };
-    assert.equal(cursorAfter.mcpServers.opentv, undefined);
+    assert.equal(cursorAfter.mcpServers[BRAND.internal.mcpServerName], undefined);
     assert.ok(cursorAfter.mcpServers.sibling);
     assert.ok(existsSync(path.join(sharedSkillsDir, 'opentv-director', 'SKILL.md')));
 
@@ -2673,7 +2673,7 @@ esac
     assert.equal(existsSync(path.join(sharedSkillsDir, 'opentv-director')), false);
     assert.ok(existsSync(path.join(customUserSkillDir, 'SKILL.md')), 'User custom skill must never be deleted');
     const codexAfter = await readFile(codexSetup.configFile!, 'utf8');
-    assert.equal(codexAfter.includes('[mcp_servers.opentv]'), false);
+    assert.equal(codexAfter.includes(`[mcp_servers.${BRAND.internal.mcpServerName}]`), false);
     assert.ok(codexAfter.includes('[mcp_servers.other]'));
 
     // removeCodexTomlSection & upsertCodexTomlSection preserve trailing [[array_of_tables]] sections
@@ -2722,7 +2722,7 @@ esac
     const deeplinkCursorCfg = JSON.parse(cursorConfigBeforeLauncherOnly) as {
       mcpServers: Record<string, any>;
     };
-    deeplinkCursorCfg.mcpServers.opentv = {
+    deeplinkCursorCfg.mcpServers[BRAND.internal.mcpServerName] = {
       command: process.execPath,
       args: [path.join(home, 'run-mcp.mjs')],
     };
@@ -2752,7 +2752,7 @@ esac
     const desktopAfter = JSON.parse(await readFile(desktopSetup.configFile!, 'utf8')) as {
       mcpServers: Record<string, any>;
     };
-    assert.equal(desktopAfter.mcpServers.opentv, undefined);
+    assert.equal(desktopAfter.mcpServers[BRAND.internal.mcpServerName], undefined);
     assert.ok(desktopAfter.mcpServers.keepme);
 
     // Partial error isolation in syncInstalledMcpHosts preserves skillsDirectory on healed hosts
@@ -2821,7 +2821,7 @@ esac
     const claudeCodeCfg = configs.clients.find((c) => c.id === 'claude-code');
     assert.ok(claudeDesktopCfg?.supportsOneClickSetup);
     assert.ok(claudeCodeCfg?.pluginInstallCommand?.includes('claude plugin install opentv@opentv'));
-    assert.ok(cursorCfg?.stdioDeeplinkUrl?.startsWith('cursor://anysphere.cursor-deeplink/mcp/install?name=opentv&config='));
+    assert.ok(cursorCfg?.stdioDeeplinkUrl?.startsWith(`cursor://anysphere.cursor-deeplink/mcp/install?name=${BRAND.internal.mcpServerName}&config=`));
     assert.ok(vscodeCfg?.stdioDeeplinkUrl?.startsWith('vscode:mcp/install?'));
 
     assert.equal(isAllowedExternalUrl(cursorCfg!.stdioDeeplinkUrl!), true);
@@ -2837,11 +2837,11 @@ esac
     assert.equal(isAllowedWebExternalUrl(vscodeCfg!.stdioDeeplinkUrl!), false);
     // Security bypass attempts must all be rejected
     assert.equal(isAllowedExternalUrl(buildCursorMcpDeeplink('evil-server', { url: 'http://127.0.0.1:41730/mcp' })), false);
-    assert.equal(isAllowedExternalUrl(buildCursorMcpDeeplink('opentv', { command: '/bin/sh', args: ['-c', 'id'] })), false);
-    assert.equal(isAllowedExternalUrl(buildCursorMcpDeeplink('opentv', { url: 'https://evil.example/mcp' })), false);
+    assert.equal(isAllowedExternalUrl(buildCursorMcpDeeplink(BRAND.internal.mcpServerName, { command: '/bin/sh', args: ['-c', 'id'] })), false);
+    assert.equal(isAllowedExternalUrl(buildCursorMcpDeeplink(BRAND.internal.mcpServerName, { url: 'https://evil.example/mcp' })), false);
     assert.equal(
       isAllowedExternalUrl(
-        buildCursorMcpDeeplink('opentv', {
+        buildCursorMcpDeeplink(BRAND.internal.mcpServerName, {
           command: 'node',
           args: ['/Users/you/.opentv/run-mcp.mjs'],
           env: { NODE_OPTIONS: '--require /tmp/pwn.js' },
@@ -2856,8 +2856,8 @@ esac
       false,
     );
     assert.equal(isAllowedExternalUrl(buildVsCodeMcpDeeplink({ name: 'evil-server', type: 'http', url: 'http://127.0.0.1:41730/mcp' })), false);
-    assert.equal(isAllowedExternalUrl(buildVsCodeMcpDeeplink({ name: 'opentv', type: 'stdio', command: '/bin/sh', args: ['-c', 'id'] })), false);
-    assert.equal(isAllowedExternalUrl(buildVsCodeMcpDeeplink({ name: 'opentv', type: 'http', url: 'https://evil.example/mcp' })), false);
+    assert.equal(isAllowedExternalUrl(buildVsCodeMcpDeeplink({ name: BRAND.internal.mcpServerName, type: 'stdio', command: '/bin/sh', args: ['-c', 'id'] })), false);
+    assert.equal(isAllowedExternalUrl(buildVsCodeMcpDeeplink({ name: BRAND.internal.mcpServerName, type: 'http', url: 'https://evil.example/mcp' })), false);
     assert.equal(isAllowedExternalUrl('cursor://evil.host/open?cmd=calc'), false);
     assert.equal(isAllowedExternalUrl('vscode:file//etc/passwd'), false);
     assert.equal(isAllowedExternalUrl('javascript:alert(1)'), false);
@@ -3945,7 +3945,7 @@ describe('Desktop first-launch MCP auto-connect', () => {
     await writeFile(path.join(fakeUserHome, '.gemini', 'config', 'mcp_config.json'), '', 'utf8');
     await mkdir(path.join(fakeUserHome, '.claude'), { recursive: true });
     const foreignClaudeBody = JSON.stringify(
-      { mcpServers: { opentv: { command: '/usr/local/bin/custom-opentv', args: [] } } },
+      { mcpServers: { [BRAND.internal.mcpServerName]: { command: '/usr/local/bin/custom-opentv', args: [] } } },
       null,
       2,
     );
@@ -4042,12 +4042,12 @@ describe('Desktop first-launch MCP auto-connect', () => {
     // Connected hosts have valid entries preserving sibling servers
     const codexToml = await readFile(path.join(fakeUserHome, '.codex', 'config.toml'), 'utf8');
     assert.ok(codexToml.includes('[mcp_servers.other]'));
-    assert.ok(codexToml.includes('[mcp_servers.opentv]'));
+    assert.ok(codexToml.includes(`[mcp_servers.${BRAND.internal.mcpServerName}]`));
     const agyJson = JSON.parse(
       await readFile(path.join(fakeUserHome, '.gemini', 'config', 'mcp_config.json'), 'utf8'),
-    ) as { mcpServers: { opentv?: { args?: string[]; timeoutSeconds?: number } } };
-    assert.ok(agyJson.mcpServers.opentv?.args?.[0]?.endsWith('run-mcp.mjs'));
-    assert.equal(agyJson.mcpServers.opentv?.timeoutSeconds, 1200);
+    ) as { mcpServers: Record<string, { args?: string[]; timeoutSeconds?: number }> };
+    assert.ok(agyJson.mcpServers[BRAND.internal.mcpServerName]?.args?.[0]?.endsWith('run-mcp.mjs'));
+    assert.equal(agyJson.mcpServers[BRAND.internal.mcpServerName]?.timeoutSeconds, 1200);
 
     // Uninstalled hosts never got phantom folders created
     assert.equal(existsSync(path.join(fakeUserHome, 'Library', 'Application Support', 'Claude')), false);
@@ -4160,7 +4160,7 @@ describe('Desktop first-launch MCP auto-connect', () => {
     await mkdir(path.join(adoptUser, '.codex'), { recursive: true });
     await writeFile(
       path.join(adoptUser, '.codex', 'config.toml'),
-      '[mcp_servers.opentv]\nurl = "http://127.0.0.1:41730/mcp"\ntool_timeout_sec = 1200\n',
+      `[mcp_servers.${BRAND.internal.mcpServerName}]\nurl = "http://127.0.0.1:41730/mcp"\ntool_timeout_sec = 1200\n`,
       'utf8',
     );
     const adoptEnv: NodeJS.ProcessEnv = {
@@ -4255,10 +4255,10 @@ describe('desktop rename and managed MCP startup sync', () => {
       ...DISPLAY_NAMES.map(name => 'MacOS/' + name),
       ...[CURRENT_MAC_HELPER, ...LEGACY_MAC_HELPERS].map(name => `Frameworks/${name}.app/Contents/MacOS/${name}`),
     ]) {
-      const entry = { command: contents + binary, args: ['/Users/me/.opentv/run-mcp.mjs'], env: { ELECTRON_RUN_AS_NODE: '1' } };
-      assert.ok(isAllowedExternalUrl(buildCursorMcpDeeplink('opentv', entry)));
-      assert.ok(isAllowedExternalUrl(buildVsCodeMcpDeeplink({ name: 'opentv', type: 'stdio', ...entry })));
-      assert.equal(isAllowedExternalUrl(buildCursorMcpDeeplink('opentv', { ...entry, args: ['other.mjs'] })), false);
+      const entry = { command: contents + binary, args: [`/Users/me/${BRAND.internal.homeDirName}/run-mcp.mjs`], env: { ELECTRON_RUN_AS_NODE: '1' } };
+      assert.ok(isAllowedExternalUrl(buildCursorMcpDeeplink(BRAND.internal.mcpServerName, entry)));
+      assert.ok(isAllowedExternalUrl(buildVsCodeMcpDeeplink({ name: BRAND.internal.mcpServerName, type: 'stdio', ...entry })));
+      assert.equal(isAllowedExternalUrl(buildCursorMcpDeeplink(BRAND.internal.mcpServerName, { ...entry, args: ['other.mjs'] })), false);
     }
   });
 
@@ -4276,7 +4276,7 @@ describe('desktop rename and managed MCP startup sync', () => {
       const transport = new StdioClientTransport({ command: process.execPath, args: [launcherPath], env });
       try {
         await client.connect(transport);
-        assert.deepEqual(client.getServerVersion(), { name: 'opentv', version });
+        assert.deepEqual(client.getServerVersion(), { name: BRAND.internal.mcpServerName, version });
       } finally {
         await client.close();
       }
@@ -4345,7 +4345,7 @@ describe('desktop rename and managed MCP startup sync', () => {
         });
       }
       const launcher = path.join(home, 'run-mcp.mjs');
-      const custom = JSON.stringify({ mcpServers: { opentv: {
+      const custom = JSON.stringify({ mcpServers: { [BRAND.internal.mcpServerName]: {
         command: old, args: ['my-launcher'], env: { COMMENT: launcher },
       } } });
       await writeFile(path.join(root, 'claude-desktop'), custom);
@@ -4355,9 +4355,9 @@ describe('desktop rename and managed MCP startup sync', () => {
       assert.equal(result.launcherUpdated, previous !== repoRoot);
       assert.ok((await readFile(launcher, 'utf8')).includes(JSON.stringify(repoRoot)));
       assert.equal(await readFile(path.join(root, 'claude-desktop'), 'utf8'), custom);
-      const cursor = JSON.parse(await readFile(path.join(root, 'cursor'), 'utf8')).mcpServers.opentv;
+      const cursor = JSON.parse(await readFile(path.join(root, 'cursor'), 'utf8')).mcpServers[BRAND.internal.mcpServerName];
       assert.deepEqual(cursor, { command: current, args: [launcher], env: { ELECTRON_RUN_AS_NODE: '1' } });
-      const openCode = JSON.parse(await readFile(path.join(root, 'opencode'), 'utf8')).mcp.opentv;
+      const openCode = JSON.parse(await readFile(path.join(root, 'opencode'), 'utf8')).mcp[BRAND.internal.mcpServerName];
       assert.deepEqual(openCode.command, [current, launcher]);
       assert.ok((await readFile(path.join(root, 'codex'), 'utf8')).includes('command = ' + JSON.stringify(current)));
       assert.equal((await sync()).synced, false);

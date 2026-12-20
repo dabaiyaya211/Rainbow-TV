@@ -63,7 +63,8 @@ test('main keeps native and shared brand constants without shipping packaging me
     platform: 'node', format: 'esm', bundle: true, write: false,
   });
   const bundle = outputFiles[0].text;
-  for (const unused of [BRAND.maintainer, BRAND.copyright, BRAND.internal.winCandidateInstallDirName]) {
+  assert.doesNotMatch(bundle, /["']?maintainer["']?\s*:/);
+  for (const unused of [BRAND.copyright, BRAND.internal.winCandidateInstallDirName]) {
     assert.ok(!bundle.includes(unused), `main bundle includes ${unused}`);
   }
   const result = await import('data:text/javascript,' + encodeURIComponent(bundle));

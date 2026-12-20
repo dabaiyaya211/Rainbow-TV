@@ -1,3 +1,4 @@
+import { BRAND } from '../shared/brand.ts';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -13,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const profile = await mkdtemp(path.join(os.tmpdir(), 'opentv 语音 models-'));
-const home = path.join(profile, '.opentv', 'openskydive');
+const home = path.join(profile, BRAND.internal.homeDirName, 'openskydive');
 after(() => rm(profile, { recursive: true, force: true }));
 
 // Module constants are resolved on import, so isolate the data directory first.
@@ -57,7 +58,7 @@ test('OpenSkydive ships no internal endpoint, key file or personal directory', a
       assert.doesNotMatch(source, banned, `${file} contains ${banned}`);
     }
   }
-  assert.equal(resolveOpenSkydiveHome({}, '/home/user'), path.join('/home/user', '.opentv', 'openskydive'));
+  assert.equal(resolveOpenSkydiveHome({}, '/home/user'), path.join('/home/user', BRAND.internal.homeDirName, 'openskydive'));
   assert.equal(resolveOpenSkydiveHome({ OPENTV_OPENSKYDIVE_HOME: ' /data/skydive ' }, '/home/user'),
     path.resolve('/data/skydive'));
 });
@@ -761,7 +762,7 @@ test('shutdown cancels a reserved VLM start before a process can launch', {
 test('the managed OpenSkydive root cannot redirect model deletion or downloads', async t => {
   const { downloadModel, removeModelFiles } = await import('../server/local-model-weights.ts');
   const user = path.join(profile, 'junction');
-  const managed = path.join(user, '.opentv/openskydive');
+  const managed = path.join(user, BRAND.internal.homeDirName, 'openskydive');
   const external = path.join(profile, 'external');
   t.mock.method(os, 'homedir', () => user);
   t.mock.property(process, 'env', { ...testEnv, OPENTV_OPENSKYDIVE_HOME: '' });

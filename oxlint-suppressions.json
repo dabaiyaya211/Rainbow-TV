@@ -532,11 +532,8 @@
     }
   },
   "scripts/local-h3/doctor-h3.mjs": {
-    "no-unused-vars": {
-      "count": 1
-    },
     "od/no-process-env": {
-      "count": 4
+      "count": 2
     },
     "od/no-raw-fetch": {
       "count": 1

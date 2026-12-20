@@ -1,12 +1,14 @@
+import { BRAND } from '../../shared/brand.ts';
 import { parse } from 'yaml';
 import { channelObjects } from './channel.ts';
-import type { Manifest } from './manifest.ts';
+import { releaseArtifactPrefix, type Manifest } from './manifest.ts';
 
 // Frozen contract from 0.1.1. Keep testing the actual assembled YAML against
 // the installed updater even after the next client relaxes its filename rules.
 export function checkInstalledClients(manifest: Manifest, files: string, brandPrefix?: string) {
   const { version } = manifest;
-  const prefix = version + '/OpenDesign-TV-' + version + '-';
+  const product = /^0\.1\.0(?:-|$)/.test(version) ? releaseArtifactPrefix(manifest.files) : BRAND.internal.updateFeedCompatArtifactPrefix;
+  const prefix = `${version}/${product}-${version}-`;
   for (const feed of channelObjects(manifest, files, undefined, brandPrefix).feeds) {
     const info = parse(feed.body, { maxAliasCount: 0 });
     const required = feed.name === 'latest.yml' ? ['win-x64-setup.exe'] : ['mac-arm64.zip', 'mac-x64.zip'];

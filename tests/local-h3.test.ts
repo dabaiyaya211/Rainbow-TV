@@ -469,7 +469,7 @@ describe('Local MiniMax H3 Deployment & Provider Suite', () => {
     startLocalH3(providers, opts);
     const status = await waitForExit();
     assert.equal((await fs.stat(log + '.1')).size, 8 * 1024 ** 2);
-    assert.deepEqual(await fs.readdir(path.join(home, '.opentv', 'h3-activity')), []);
+    assert.deepEqual(await fs.readdir(path.join(home, BRAND.internal.homeDirName, 'h3-activity')), []);
     assert.equal(status.exitCode, 0, status.lines.join('\n'));
     assert.equal(status.managed, false);
     const saved = JSON.parse(await readFile(cfg, 'utf8'));
@@ -484,7 +484,7 @@ describe('Local MiniMax H3 Deployment & Provider Suite', () => {
       projectsDir: path.join(home, 'projects'), configPath: path.join(home, 'config.json'),
       templatesPath: path.join(home, 'templates.json'), enableWatcher: false, tracking: { spmA: null },
     });
-    const dir = path.join(home, '.opentv', 'local-h3');
+    const dir = path.join(home, BRAND.internal.homeDirName, 'local-h3');
     await mkdir(dir, { recursive: true });
     await writeFile(path.join(dir, 'FreeVideo.exe'), bytes);
     t.mock.property(freeVideo, 'size', bytes.length);
@@ -592,7 +592,7 @@ describe('Local MiniMax H3 Deployment & Provider Suite', () => {
 
   it('registers in the test profile and waits for the provider file lock', async () => {
     const home = await makeTempDir('opentv-h3-test-profile-');
-    const cfg = path.join(home, '.opentv', 'test', 'config.json');
+    const cfg = path.join(home, BRAND.internal.homeDirName, 'test', 'config.json');
     await mkdir(cfg + '.lock', { recursive: true });
     const registration = execFileAsync(process.execPath, ['scripts/local-h3/register-h3.mjs'], {
       cwd: REPO_ROOT, env: { ...process.env, HOME: home, USERPROFILE: home, OPENTV_CONFIG_PATH: '', OPENTV_API_ENV: 'test' },
@@ -604,7 +604,7 @@ describe('Local MiniMax H3 Deployment & Provider Suite', () => {
     const { providers } = JSON.parse(await readFile(cfg, 'utf8'));
     assert.equal(providers[0].apiKey, 'preserved');
     assert.equal(providers[1]?.id, 'local-minimax-h3');
-    await assert.rejects(readFile(path.join(home, '.opentv', 'config.json')), { code: 'ENOENT' });
+    await assert.rejects(readFile(path.join(home, BRAND.internal.homeDirName, 'config.json')), { code: 'ENOENT' });
   });
 
   it('OPEND-7356 stops before git, make or registration on low disk or an unusable SDK', {
@@ -639,7 +639,7 @@ describe('Local MiniMax H3 Deployment & Provider Suite', () => {
       });
     await assert.rejects(run(69.2), { code: 20, stdout: /磁盘空间不足.*69\.2.*135 GB.*--offline-dir/s });
     await assert.rejects(run(150), { code: 21, stdout: /SDK.*Command Line Tools/s });
-    const weights = path.join(home, '.opentv', 'local-h3', 'models', 'MiniMax-H3');
+    const weights = path.join(home, BRAND.internal.homeDirName, 'local-h3', 'models', 'MiniMax-H3');
     await mkdir(weights, { recursive: true });
     await writeFile(path.join(weights, '.fl2va-complete'), 'ok');
     await writeFile(path.join(weights, 'unrelated.bin'), 'unrelated');
@@ -1156,7 +1156,7 @@ describe('Local MiniMax H3 Deployment & Provider Suite', () => {
   }, async t => {
     const tmp = await makeTempDir('opentv-h3c-mock-');
     t.mock.method(os, 'homedir', () => tmp);
-    const install = path.join(tmp, '.opentv', 'local-h3');
+    const install = path.join(tmp, BRAND.internal.homeDirName, 'local-h3');
     const mockModelDir = path.join(install, 'models', 'MiniMax-H3');
     const mockBin = path.join(install, 'h3.c', 'h3');
     await mkdir(mockModelDir, { recursive: true });

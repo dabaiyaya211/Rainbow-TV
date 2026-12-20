@@ -1,3 +1,4 @@
+import { BRAND } from '../shared/brand.ts';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -95,7 +96,7 @@ test('the generated draft is bilingual, keeps internal changes out of sight and 
   const manifest = inspectRelease(JSON.parse(readFileSync(new URL('./fixtures/release-v0.1.1.json', import.meta.url), 'utf8')));
   const [first] = buildCard(manifest, true, draft).card.body.elements;
   assert.ok('content' in first);
-  assert.equal(first.content, '**本次更新**\n[查看完整说明](https://github.com/nexu-io/opentv/releases/tag/v0.1.1)');
+  assert.equal(first.content, `**本次更新**\n[查看完整说明](https://github.com/${BRAND.repositorySlug}/releases/tag/v0.1.1)`);
 });
 
 test('changes are collected from the compare API between the previous release and the candidate', () => {
@@ -127,7 +128,7 @@ test('generated titles cannot become Feishu highlights even when published unedi
   const manifest = inspectRelease(JSON.parse(readFileSync(new URL('./fixtures/release-v0.1.1.json', import.meta.url), 'utf8')));
   const [first] = buildCard(manifest, true, draft).card.body.elements;
   assert.ok('content' in first);
-  assert.equal(first.content, '**本次更新**\n[查看完整说明](https://github.com/nexu-io/opentv/releases/tag/v0.1.1)');
+  assert.equal(first.content, `**本次更新**\n[查看完整说明](https://github.com/${BRAND.repositorySlug}/releases/tag/v0.1.1)`);
 });
 
 test('stable publication requires edited release notes', () => {
@@ -186,7 +187,7 @@ test('draft releases fall back to generated notes and only attach a non-empty fi
 test('test publication lists same-channel changes and rejects a substituted tag or commit before downloading', t => {
   const dir = mkdtempSync(join(tmpdir(), 'opentv-notes-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const repo = 'nexu-io/opentv';
+  const repo = BRAND.repositorySlug;
   const sha = 'a'.repeat(40);
   const run = {
     id: 123, path: '.github/workflows/desktop-candidate.yml', event: 'workflow_dispatch', head_branch: 'v0.1.4-test.1',
