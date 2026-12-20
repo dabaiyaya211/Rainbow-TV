@@ -10,6 +10,7 @@ import { apiEnvironment, appUpdates, diagnostics, getHost } from '../../host';
 import { desktopAppVersion } from './desktopVersion';
 import { CommunityChat } from '../common/CommunityChat';
 import { ConfirmBillingWorkspace } from '../common/ConfirmBillingWorkspace';
+import { SHOW_ONLINE_BILLING, SHOW_THIRD_PARTY_KEY_ENTRIES } from '../../../../shared/rainbow-config.ts';
 import { WorkspaceBillingActions } from '../common/WorkspaceBillingActions';
 import { useScopedTimeout } from '../common/useScopedTimeout';
 import { useEffect, useMemo, useState } from 'react';
@@ -544,7 +545,7 @@ export function SettingsCenter() {
                 </div>
               )}
 
-              {standalone && (!accountStatus?.signedIn || pricing) && (
+              {SHOW_ONLINE_BILLING && standalone && (!accountStatus?.signedIn || pricing) && (
               <div className="otv-sc-row">
                 <div className="otv-sc-row-info">
                   <div className="otv-sc-row-label">
@@ -581,6 +582,7 @@ export function SettingsCenter() {
               </div>
               )}
 
+              {SHOW_THIRD_PARTY_KEY_ENTRIES && (
               <div className="otv-sc-row">
                 <div className="otv-sc-row-info">
                   <div className="otv-sc-row-label">{isZh ? '模型供应商' : 'Model providers'}</div>
@@ -599,6 +601,7 @@ export function SettingsCenter() {
                   <span>{isZh ? '前往配置' : 'Open providers'}</span>
                 </Button>
               </div>
+              )}
             </div>
           </div>
         </div>
@@ -818,6 +821,7 @@ export function SettingsCenter() {
                       : 'Pre-selected on newly created nodes. You can still override per node at any time.'}
                   </p>
                 </div>
+                {SHOW_THIRD_PARTY_KEY_ENTRIES && (
                 <Button
                   type="button"
                   variant="secondary"
@@ -826,6 +830,7 @@ export function SettingsCenter() {
                 >
                   <span>{isZh ? '浏览全部模型' : 'Browse providers'}</span>
                 </Button>
+                )}
               </div>
 
               {modalityRows.map((row) => {

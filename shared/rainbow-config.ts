@@ -10,12 +10,20 @@
  */
 export const RAINBOW_DEFAULT_API_URL = 'http://127.0.0.1:3310';
 
+// The desktop build script defines this as true. A packaged app cannot be switched back by an
+// environment variable.
+declare const __RAINBOW_RELEASE__: boolean | undefined;
+const lockedOn = typeof __RAINBOW_RELEASE__ !== 'undefined' && __RAINBOW_RELEASE__ === true;
+
 /**
- * Release builds only talk to the Rainbow backend. Set the environment variable RAINBOW_MODE=off
- * to get the unmodified official behavior back (used to compare against upstream).
+ * Release builds only talk to the Rainbow backend. In a development checkout the environment
+ * variable RAINBOW_MODE=off gives the unmodified official behavior back (the upstream test suite
+ * runs this way, so merging a new official version can be checked against it).
  */
 export function rainbowModeEnabled(env: Record<string, string | undefined> = typeof process !== 'undefined' ? process.env : {}): boolean {
-  return env.RAINBOW_MODE?.trim().toLowerCase() !== 'off';
+  // Some tests replace the whole process.env, so the test preload also leaves a global marker.
+  const devSetting = env.RAINBOW_MODE ?? (globalThis as { __RAINBOW_DEV_MODE__?: string }).__RAINBOW_DEV_MODE__;
+  return lockedOn || devSetting?.trim().toLowerCase() !== 'off';
 }
 
 /**
@@ -33,4 +41,4 @@ export const SHOW_ONLINE_BILLING = false;
  * The official GitHub star pill, Discord and Feishu community entries point at OpenDesign's
  * channels (and the star pill calls api.github.com). Off until Rainbow has its own channels.
  */
-export const SHOW_OFFICIAL_COMMUNITY_ENTRIES = false;
+export const showOfficialCommunityEntries = (): boolean => !rainbowModeEnabled();

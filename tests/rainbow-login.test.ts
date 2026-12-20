@@ -28,7 +28,7 @@ async function setup(t: TestContext, env: Record<string, string | undefined> = {
   const projectsDir = path.join(home, 'projects');
   runtime.setEnvironment({
     HOME: home, PATH: '', OPENTV_PROJECTS_DIR: projectsDir,
-    RAINBOW_API_URL: backend.url, RAINBOW_POLL_MS: '20', RAINBOW_RETRY_MS: '10',
+    RAINBOW_MODE: 'on', RAINBOW_API_URL: backend.url, RAINBOW_POLL_MS: '20', RAINBOW_RETRY_MS: '10',
     ...env,
   } as Record<string, string>);
   clearOpenDesignCaches();
@@ -45,8 +45,16 @@ async function setup(t: TestContext, env: Record<string, string | undefined> = {
 }
 
 test('release default: Rainbow mode is on without any environment variable and RAINBOW_API_URL overrides the address', t => {
-  const saved = { ...process.env };
-  t.after(() => { process.env = saved; });
+  const saved = { url: process.env.RAINBOW_API_URL, mode: process.env.RAINBOW_MODE };
+  t.after(() => {
+    for (const [key, value] of [['RAINBOW_API_URL', saved.url], ['RAINBOW_MODE', saved.mode]] as const) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  });
+  const globals = globalThis as { __RAINBOW_DEV_MODE__?: string };
+  const savedGlobal = globals.__RAINBOW_DEV_MODE__;
+  t.after(() => { globals.__RAINBOW_DEV_MODE__ = savedGlobal; });
+  globals.__RAINBOW_DEV_MODE__ = undefined;
   delete process.env.RAINBOW_API_URL;
   delete process.env.RAINBOW_MODE;
   assert.equal(isRainbowAccountEnabled(), true);

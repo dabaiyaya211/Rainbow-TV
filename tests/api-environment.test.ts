@@ -31,7 +31,7 @@ test('candidate restarts isolate Vela, workspace, catalogs and charge requests i
     '--experimental-strip-types', 'tests/fixtures/api-environment.ts', build, expected, next,
   ], {
     env: {
-      HOME: home, PATH: process.env.PATH, TMPDIR: os.tmpdir(),
+      HOME: home, PATH: process.env.PATH, TMPDIR: os.tmpdir(), RAINBOW_MODE: 'off',
       OPENTV_API_ENV: build === 'source' ? expected : 'test',
       OPENTV_TEST_ENDPOINTS: JSON.stringify({
         api: 'https://api.qa.example.invalid', link: 'https://link.qa.example.invalid',
@@ -62,7 +62,7 @@ test('test builds require complete non-production origins and production builds 
   // Vite and the desktop bundler evaluate this module before calling testEndpointDefine.
   execFileSync(process.execPath, ['--experimental-strip-types', '--input-type=module', '-e',
     "await import('./shared/test-endpoints.ts')"], {
-    env: { OPENTV_API_ENV: 'prod', OPENTV_TEST_ENDPOINTS: 'invalid' },
+    env: { OPENTV_API_ENV: 'prod', OPENTV_TEST_ENDPOINTS: 'invalid', RAINBOW_MODE: 'off' },
   });
   const injected = testEndpointDefine({ ...config, OPENTV_API_ENV: 'test' });
   assert.deepEqual(JSON.parse(injected.__OPENTV_TEST_ENDPOINTS__), qa);

@@ -28,7 +28,7 @@ import {
   readRepositoryStars,
   STARS_REFRESH_MS,
 } from '../../utils/githubRepository';
-import { SHOW_OFFICIAL_COMMUNITY_ENTRIES } from '../../../../shared/rainbow-config.ts';
+import { showOfficialCommunityEntries } from '../../../../shared/rainbow-config.ts';
 import { canOpenPricingPage } from '../billing/Billing';
 import { CommunityChat } from '../common/CommunityChat';
 import { OpenTvMark } from '../common/OpenTvMark';
@@ -43,7 +43,7 @@ function GitHubStarLink() {
   const [stars, setStars] = useState(peekRepositoryStars);
 
   useEffect(() => {
-    if (mounted || !SHOW_OFFICIAL_COMMUNITY_ENTRIES) return;
+    if (mounted || !showOfficialCommunityEntries()) return;
     let cancelled = false;
     const refresh = () => {
       if (document.visibilityState === 'hidden') return;
@@ -59,7 +59,7 @@ function GitHubStarLink() {
   }, [mounted]);
 
   const action = locale === 'zh-CN' ? `在 GitHub 上为 ${BRAND.displayName} 点 Star` : `Star ${BRAND.displayName} on GitHub`;
-  if (!SHOW_OFFICIAL_COMMUNITY_ENTRIES) return null; // Rainbow: no official GitHub star pill
+  if (!showOfficialCommunityEntries()) return null; // Rainbow: no official GitHub star pill
   const label = stars === undefined ? action : `${action} · ${stars.toLocaleString(locale)}`;
   return (
     <a

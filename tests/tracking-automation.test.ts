@@ -17,7 +17,7 @@ it('keeps automation out of production even with explicit tracker overrides', as
   for (const env of [{ CI: 'true' }, { NODE_TEST_CONTEXT: 'child-v8' }, { OPENTV_DEV_MODE: '1' },
     { OPENTV_DESKTOP_PACKAGED: '0' }, { TEST_WORKER_INDEX: '0' }]) {
     const tracker = new OpenTvTracker({
-      env: { ...env, OPENTV_TRACERT_ENV: 'production' }, execArgv: [], configDir,
+      env: { ...env, RAINBOW_MODE: 'off', OPENTV_TRACERT_ENV: 'production' }, execArgv: [], configDir,
       spmA: 9, forceAllowInTests: true, endpoint: 'http://127.0.0.1:9',
     });
     assert.equal(tracker.isActive(), false, Object.keys(env)[0]);
@@ -40,7 +40,7 @@ it('locks the Test API environment even with production tracking overrides', asy
     assert.deepEqual(tracker.getBrowserRuntimeConfig(), {
       enabled: false, locked: true, reason: 'environment', tracert: null,
     });
-  `], { cwd: REPO_ROOT, env: { OPENTV_API_ENV: 'test', OPENTV_TELEMETRY: '1' } });
+  `], { cwd: REPO_ROOT, env: { OPENTV_API_ENV: 'test', OPENTV_TELEMETRY: '1', RAINBOW_MODE: 'off' } });
 });
 
 it('derives build provenance from the bundled update channel, never the client surface or version', async () => {
@@ -68,7 +68,7 @@ it('derives build provenance from the bundled update channel, never the client s
       assert.equal(cfg.enabled, true);
       assert.equal(cfg.tracert.buildChannel, undefined);
     }
-  `], { cwd: REPO_ROOT, env: {} });
+  `], { cwd: REPO_ROOT, env: { RAINBOW_MODE: 'off' } });
 });
 
 it('never submits local package or source launch or session events to prod when test flags are absent', async t => {
@@ -110,7 +110,7 @@ it('never submits local package or source launch or session events to prod when 
     assert.equal(stable.isActive(), true);
     assert.equal(stable.getBrowserRuntimeConfig().tracert.environment, 'prod');
     await stable.shutdown();
-  `, home], { cwd: REPO_ROOT, env: { HOME: home, OPENTV_CONFIG_PATH: path.join(home, 'config.json') } });
+  `, home], { cwd: REPO_ROOT, env: { HOME: home, RAINBOW_MODE: 'off', OPENTV_CONFIG_PATH: path.join(home, 'config.json') } });
 });
 
 it('keeps test overrides and development processes silent even without runner variables', async () => {
@@ -196,7 +196,7 @@ for (const [channel, role, nodeEnv] of [
       assert.equal(tracker.isActive(), false);
       await tracker.shutdown();
     `, home, channel, role], { cwd: REPO_ROOT, env: {
-      HOME: home, NODE_ENV: nodeEnv, OPENTV_CONFIG_PATH: path.join(home, 'config.json'),
+      HOME: home, RAINBOW_MODE: 'off', NODE_ENV: nodeEnv, OPENTV_CONFIG_PATH: path.join(home, 'config.json'),
       OPENTV_TRACERT_ENDPOINT: 'http://127.0.0.1:9/events',
     } });
   });

@@ -1,24 +1,28 @@
 import { testEndpoints } from './test-endpoints.ts';
+import tracking from './tracking-config.json' with { type: 'json' };
+import { OPENTV_PRISM_PUBLIC_ORIGIN, OPENTV_R2_PUBLIC_ORIGIN } from './prism-templates.ts';
+import { rainbowModeEnabled } from './rainbow-config.ts';
 
 export type ApiEnvironment = 'prod' | 'test';
 
-// Rainbow (M1-B, RAI-13): the release build never talks to OpenDesign. The official addresses
-// (amr-api / amr-link / open-design.ai / go. / r. / releases. / tracert-analytics.com) are replaced
-// as follows; `null` makes the matching feature switch itself off. Original values are listed in
-// docs/rainbow/CUSTOMIZATION_LIST.md §2 for the next upstream merge.
+// Rainbow (M1-B, RAI-13): a release build never talks to OpenDesign. With Rainbow mode on (always,
+// in a packaged app) the official addresses are replaced as follows; `null` makes the matching
+// feature switch itself off:
 //   api, link, web, go -> a name that never resolves (code that still wants a string gets one)
 //   prism (template library), releases (skills, updates, remote config), tracert (statistics) -> null
+// With RAINBOW_MODE=off (development checkout only) the official values come back for upstream tests.
+const rainbow = rainbowModeEnabled();
 const NO_ENDPOINT = 'https://disabled.invalid';
 
 export const API_ENDPOINTS = {
   prod: {
-    api: NO_ENDPOINT,
-    link: NO_ENDPOINT,
-    web: NO_ENDPOINT,
-    go: NO_ENDPOINT,
-    prism: null,
-    releases: null,
-    tracert: null,
+    api: rainbow ? NO_ENDPOINT : 'https://amr-api.open-design.ai',
+    link: rainbow ? NO_ENDPOINT : 'https://amr-link.open-design.ai',
+    web: rainbow ? NO_ENDPOINT : 'https://open-design.ai',
+    go: rainbow ? NO_ENDPOINT : 'https://go.open-design.ai',
+    prism: rainbow ? null : OPENTV_PRISM_PUBLIC_ORIGIN,
+    releases: rainbow ? null : OPENTV_R2_PUBLIC_ORIGIN,
+    tracert: rainbow ? null : tracking.endpoint,
   },
   test: {
     api: testEndpoints.api,
@@ -67,12 +71,10 @@ export function isOpenDesignWebUrl(url: URL): boolean {
 }
 
 export function isProductionHost(hostname: string): boolean {
-  return RAINBOW_WEB_HOSTS?.test(hostname) ?? false;
+  // Rainbow: no web address is trusted yet. Put the Rainbow domain here once there is one.
+  if (rainbow) return false;
+  return /(^|\.)open-design\.ai\.?$/i.test(hostname);
 }
-
-// Rainbow: no web address is trusted yet (the official /(^|\.)open-design\.ai\.?$/i is gone).
-// Put the Rainbow domain here, e.g. /(^|\.)rainbow\.example\.?$/i, once there is one.
-const RAINBOW_WEB_HOSTS: RegExp | null = null;
 
 export function withApiEnvironment(html: string): string {
   return API_ENV === 'test' ? html.replace('<html ', '<html data-api-env="test" ') : html;

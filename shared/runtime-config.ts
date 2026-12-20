@@ -1,3 +1,5 @@
+import { rainbowModeEnabled, SHOW_ONLINE_BILLING } from './rainbow-config.ts';
+
 // Only these values cross the sidecar boundary. Never accept endpoints or commands.
 export interface RuntimeConfig {
   featureFlags: {
@@ -19,9 +21,9 @@ export interface RuntimeConfig {
 
 export const defaultRuntimeConfig: RuntimeConfig = {
   featureFlags: {
-    pricingPageEnabled: true,
+    pricingPageEnabled: !rainbowModeEnabled() || SHOW_ONLINE_BILLING, // Rainbow: price page and online top-up come with M4
     communityContentReady: false,
-    hostedSkillsCatalogEnabled: true,
+    hostedSkillsCatalogEnabled: !rainbowModeEnabled(), // Rainbow: skills come from the built-in skills/ folder
   },
   notices: [],
 };

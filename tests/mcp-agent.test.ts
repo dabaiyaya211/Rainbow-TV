@@ -297,7 +297,7 @@ case "$1" in
 esac
 `, { mode: 0o700 });
       const env = {
-        OPENTV_HOME: home, HOME: home, AMR_HOME: home, XDG_DATA_HOME: home,
+        RAINBOW_MODE: 'off', OPENTV_HOME: home, HOME: home, AMR_HOME: home, XDG_DATA_HOME: home,
         OPENTV_CONFIG_PATH: configPath, OPENTV_VELA_BIN: vela, OPENTV_TELEMETRY: '0',
         OPENTV_PROJECTS_DIR: path.join(home, 'projects'), OPENTV_SERVER_URL: 'http://127.0.0.1:1',
         ATLASCLOUD_API_KEY: '', FAL_API_KEY: '', WAVESPEED_API_KEY: '', OPENROUTER_API_KEY: '',

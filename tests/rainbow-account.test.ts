@@ -26,6 +26,7 @@ async function setup(t: TestContext, env: Record<string, string> = {}) {
     OPENTV_VELA_BIN: path.join(home, 'missing-vela'),
     AMR_HOME: path.join(home, 'amr'),
     OPENTV_PROJECTS_DIR: projectsDir,
+    RAINBOW_MODE: 'on',
     RAINBOW_API_URL: backend.url,
     RAINBOW_ACCOUNT_TOKEN: backend.token,
     RAINBOW_POLL_MS: '20',
