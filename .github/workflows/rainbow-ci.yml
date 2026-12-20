@@ -46,11 +46,15 @@ jobs:
       - name: Type check
         run: npm run typecheck
 
+      # The browser tests check the unmodified upstream UI, so this CI-only build keeps Rainbow
+      # mode off (same idea as RAINBOW_MODE=off for the other tests). Release builds never set it.
       - name: Build the web UI (browser tests load web/dist)
         run: npm run build
+        env:
+          VITE_RAINBOW_MODE: 'off'
 
       # Live-provider tests need a real upstream key and network; they are never run in CI
       # (no real paid generation, no secrets). Everything else runs.
       - name: Automated tests
-        run: npm test -- --test-skip-pattern="Live Provider Gate" --test-skip-pattern="SC-03, SC-04" --test-skip-pattern="SC-07 live"
+        run: npm test -- --test-skip-pattern="live AtlasCloud" --test-skip-pattern="real AtlasCloud" --test-skip-pattern="SC-03, SC-04" --test-skip-pattern="SC-07 live"
 

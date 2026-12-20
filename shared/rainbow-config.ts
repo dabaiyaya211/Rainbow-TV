@@ -22,7 +22,10 @@ const lockedOn = typeof __RAINBOW_RELEASE__ !== 'undefined' && __RAINBOW_RELEASE
  */
 export function rainbowModeEnabled(env: Record<string, string | undefined> = typeof process !== 'undefined' ? process.env : {}): boolean {
   // Some tests replace the whole process.env, so the test preload also leaves a global marker.
-  const devSetting = env.RAINBOW_MODE ?? (globalThis as { __RAINBOW_DEV_MODE__?: string }).__RAINBOW_DEV_MODE__;
+  // VITE_RAINBOW_MODE=off at web build time is only for the CI browser tests of the upstream UI;
+  // a release build never sets it (and the packaged server/desktop is locked on above).
+  const buildSetting = (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_RAINBOW_MODE;
+  const devSetting = env.RAINBOW_MODE ?? (globalThis as { __RAINBOW_DEV_MODE__?: string }).__RAINBOW_DEV_MODE__ ?? buildSetting;
   return lockedOn || devSetting?.trim().toLowerCase() !== 'off';
 }
 
@@ -30,12 +33,12 @@ export function rainbowModeEnabled(env: Record<string, string | undefined> = typ
  * Customers bring no keys of their own: the Rainbow account is the only paid channel (plan §2).
  * The BYOK provider settings stay in the code and come back when this is `true`.
  */
-export const SHOW_THIRD_PARTY_KEY_ENTRIES = false;
+export const SHOW_THIRD_PARTY_KEY_ENTRIES: boolean = !rainbowModeEnabled();
 
 /**
  * Online recharge and price pages come with M4. Until then the balance only shows a hint.
  */
-export const SHOW_ONLINE_BILLING = false;
+export const SHOW_ONLINE_BILLING: boolean = !rainbowModeEnabled();
 
 /**
  * The official GitHub star pill, Discord and Feishu community entries point at OpenDesign's
