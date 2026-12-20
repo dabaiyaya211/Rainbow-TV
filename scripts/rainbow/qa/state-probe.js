@@ -1,0 +1,1 @@
+(async()=>{const out={};for(const u of ['/api/account/status','/api/providers','/api/templates','/api/health']){try{const r=await fetch(u);const t=await r.text();out[u]=r.status+' '+t.slice(0,300)}catch(e){out[u]='ERR '+e.message}}return out})()
