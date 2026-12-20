@@ -1,4 +1,5 @@
 import { amrHeaders } from './amr-request.ts';
+import { isBlockedUpstreamUrl } from '../../shared/rainbow-config.ts';
 import { contentPolicyCategory } from '../../shared/content-policy.ts';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -171,6 +172,8 @@ export function createLinkCatalog() {
 // Only account-provider call sites may use this transport. Fetch otherwise forwards
 // custom headers to the next origin, including signed media storage URLs.
 export async function amrFetch(target: string, init: RequestInit) {
+  // Rainbow (M1-B2): the OpenDesign cloud is never contacted.
+  if (isBlockedUpstreamUrl(target)) throw new Error('Blocked: OpenDesign services are disabled in Rainbow mode.');
   const identity = amrHeaders(target);
   let request = init;
   if (identity.traceparent) {
@@ -196,6 +199,7 @@ export async function amrFetch(target: string, init: RequestInit) {
       if (request.body) throw new Error('Unexpected gateway submission redirect');
       request = { signal: init.signal };
     }
+    if (isBlockedUpstreamUrl(next)) throw new Error('Blocked: OpenDesign services are disabled in Rainbow mode.');
     target = next.href;
   }
 }

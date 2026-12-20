@@ -847,6 +847,9 @@ const desktopAccount = desktopSecrets ? new DesktopAccount<VelaProfile>(
 ) : undefined;
 
 async function resolveActiveCredentials(strict = false): Promise<{ amrHome?: string; profile: VelaProfile | null }> {
+  // Rainbow (M1-B2): never read or import legacy OpenDesign credentials (~/.amr, the shared
+  // OpenDesign credential directory, the desktop-account store). The only login is the Rainbow login.
+  if (rainbow.isRainbowAccountEnabled()) return { profile: null };
   if (!desktopAccount) return resolveLegacyCredentials(strict);
   const profile = await desktopAccount.read(async privateFile => {
     if (privateFile || desktopEnvironment?.testChannel) {

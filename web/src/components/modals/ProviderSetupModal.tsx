@@ -11,7 +11,7 @@ import type {
   NodeType,
 } from '@shared/types';
 import type { WorkflowScope } from '@shared/workflow-scope';
-import { SHOW_THIRD_PARTY_KEY_ENTRIES } from '../../../../shared/rainbow-config.ts';
+import { accountChannelLabel, SHOW_THIRD_PARTY_KEY_ENTRIES } from '../../../../shared/rainbow-config.ts';
 import { navigateApp } from '../../router/navigation';
 import { buildWorkspacePath } from '../../router/paths';
 import { resolveAgentSend, setupModelId, setupSession, type SetupDraft, type SetupLocation } from '../../store/agentSend';
@@ -402,7 +402,7 @@ export function ProviderSetupModal({ pendingAction }: ProviderSetupModalProps) {
                   {isSignedIn ? t.app.signedIn : t.app.localKeys}
                 </span>
                 <strong className="otv-setup-ready-name">
-                  {isSignedIn && (accountStatus?.displayName || accountStatus?.email || 'OpenDesign Cloud')}
+                  {isSignedIn && (accountStatus?.displayName || accountStatus?.email || accountChannelLabel(false))}
                 </strong>
               </div>
               <div className="otv-setup-ready-actions">

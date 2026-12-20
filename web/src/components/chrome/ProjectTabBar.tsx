@@ -28,7 +28,7 @@ import {
   readRepositoryStars,
   STARS_REFRESH_MS,
 } from '../../utils/githubRepository';
-import { showOfficialCommunityEntries } from '../../../../shared/rainbow-config.ts';
+import { showOfficialCommunityEntries, showUpstreamPromoEntries } from '../../../../shared/rainbow-config.ts';
 import { canOpenPricingPage } from '../billing/Billing';
 import { CommunityChat } from '../common/CommunityChat';
 import { OpenTvMark } from '../common/OpenTvMark';
@@ -106,7 +106,7 @@ export function ProjectTabBar() {
 
   const notices = useAppStore(s => s.runtimeConfig.notices);
   const showAnnouncement = useAppStore(s =>
-    !s.announcementDismissed && s.runtimeConfig.featureFlags.pricingPageEnabled && !notices.length);
+    showUpstreamPromoEntries() && !s.announcementDismissed && s.runtimeConfig.featureFlags.pricingPageEnabled && !notices.length);
   const hasBanner = showAnnouncement || notices.length > 0;
   const dismissAnnouncement = useAppStore((s) => s.dismissAnnouncement);
   const homeTab = pathToHomeTab(location.pathname);

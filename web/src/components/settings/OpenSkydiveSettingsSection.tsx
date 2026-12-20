@@ -1,4 +1,5 @@
 import { LegacyVoiceServices } from './LegacyVoiceServices';
+import { accountChannelLabel } from '../../../../shared/rainbow-config.ts';
 import { BRAND } from '@shared/brand';
 import { visibleInterval } from '@/utils/visibleInterval';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -474,7 +475,7 @@ export function OpenSkydiveSettingsSection() {
           <div className="otv-sc-row">
             <div className="otv-sc-row-info">
               <div className="otv-sk-set-inline">
-                <span className="otv-sc-row-label">{isZh ? 'OpenDesign 云端账号' : 'OpenDesign Cloud'}</span>
+                <span className="otv-sc-row-label">{accountChannelLabel(isZh)}</span>
                 <span className={`otv-sc-pill ${accountStatus?.signedIn ? 'otv-sc-pill--success' : ''}`}>
                   {accountStatus?.signedIn ? (isZh ? '已登录 · 可直接调用' : 'Signed in') : (isZh ? '未登录' : 'Not signed in')}
                 </span>

@@ -849,8 +849,14 @@ export class ProviderService {
   private async loadInternalProviders(allowPartial = false): Promise<ProviderConfig[]> {
     const providers = await this.loadAllProviders(allowPartial);
     if (!rainbowModeEnabled()) return providers;
-    return providers.map(p => p.kind === 'opendesign-account' || p.kind === 'local-video' || p.kind === 'local-agent'
-      ? p : { ...p, enabled: false });
+    return providers.map(p => {
+      // M1-B2: the account entry is the Rainbow account channel here. Whatever a stored (possibly
+      // legacy) config says, it is shown as Rainbow, and is always on; it never carries OpenDesign wording.
+      if (p.kind === 'opendesign-account') {
+        return { ...p, enabled: true, name: 'Rainbow', notes: 'Rainbow account · sign in with your Rainbow username and password.' };
+      }
+      return p.kind === 'local-video' || p.kind === 'local-agent' ? p : { ...p, enabled: false };
+    });
   }
 
   private async loadAllProviders(allowPartial = false): Promise<ProviderConfig[]> {
