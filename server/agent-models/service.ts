@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { access } from 'node:fs/promises';
 import os from 'node:os';
 import { AGENT_MODELS_ENABLED_BY_DEFAULT } from '../../shared/feature-flags.ts';
+import { rainbowModeEnabled } from '../../shared/rainbow-config.ts';
 import { ADAPTERS } from './adapters/index.ts';
 import { decode, permissionNotes, readBytes } from './engine/io.ts';
 import { locked, Transaction, type Agents } from './engine/transaction.ts';
@@ -18,8 +19,9 @@ export function createAgentService({
   link = createLink(),
   now = Date.now,
 } = {}) {
-  const enabled = process.env.OPENTV_AGENT_MODELS === undefined
-    ? AGENT_MODELS_ENABLED_BY_DEFAULT : process.env.OPENTV_AGENT_MODELS === '1';
+  // Rainbow: never rewrite the customer's own codex/claude settings to point at an upstream gateway.
+  const enabled = !rainbowModeEnabled() && (process.env.OPENTV_AGENT_MODELS === undefined
+    ? AGENT_MODELS_ENABLED_BY_DEFAULT : process.env.OPENTV_AGENT_MODELS === '1');
   const ctx: AgentContext = {
     home,
     platform: process.platform as AgentContext['platform'],

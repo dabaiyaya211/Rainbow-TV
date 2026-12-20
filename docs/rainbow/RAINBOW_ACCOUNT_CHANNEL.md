@@ -1,15 +1,25 @@
 # "Rainbow 账户"通道（原型，M0-C / RAI-4）
 
-> 状态：**原型**。只做视频生成。对接后台《Rainbow 统一接口 v1》（`docs/cloud/rainbow-api-v1.md`，RAI-3）。
+> 状态：**阶段 1（M1-B，RAI-13）起为发行版默认**。只做视频生成。对接后台《Rainbow 统一接口 v1》（`docs/cloud/rainbow-api-v1.md`，RAI-3）。
 > 编写：客户端工程师，2026-12-19。
 
 ## 一句话说明
 
-设置了 `RAINBOW_API_URL` 之后，客户端里原来的"官方云端账户"就改为**只跟 Rainbow 后台说话**：登录、余额、模型列表、上传参考图、提交生成、排队进度、下载成片、关掉重开后接着完成，全部走 Rainbow 后台。上游供应商（造片工厂）的密钥只在后台，客户端只保存客户自己的 Rainbow 登录令牌。
+发行版客户端里原来的"官方云端账户"已改为**只跟 Rainbow 后台说话**（不用设置任何环境变量）：登录、余额、模型列表、上传参考图、提交生成、排队进度、下载成片、关掉重开后接着完成，全部走 Rainbow 后台。上游供应商（造片工厂）的密钥只在后台，客户端只保存客户自己的 Rainbow 登录令牌。
 
-没有设置 `RAINBOW_API_URL` 时，客户端行为和官方 OpenTV 完全一样（自动化回归测试已确认）。
+**后台地址**集中在一个配置项：`shared/rainbow-config.ts` 的 `RAINBOW_DEFAULT_API_URL`（现在是测试后台 `http://127.0.0.1:3310`，云服务器准备好后只改这一行）。开发时环境变量 `RAINBOW_API_URL` 仍可覆盖它。
 
-## 怎么用（Windows）
+开发检出里设置 `RAINBOW_MODE=off` 可恢复官方原有行为（官方自动化测试就这样跑，用来检查合并官方新版本有没有弄坏东西）。**打包版不认这个开关**（构建时写死为 Rainbow 模式）。
+
+## 客户怎么登录
+
+客户端打开后，没登录就只显示**登录页**（输入 Rainbow 账号和密码）。登录成功后才进入首页；任何一个后台接口返回 401（令牌失效）就回到登录页；设置里的"退出登录"调用 `DELETE /api/session`。没有登录时无法提交生成。
+
+- 登录调用 `POST /api/session`；密码只发给后台一次，客户端不保存、不记录。
+- 只保存后台返回的令牌：桌面版经 Electron `safeStorage` 加密，放在 `…\rainbow-account\config.json`（`server/providers/rainbow-session.ts`，复用官方的 `desktop-account.ts`）。开发服务器没有 `safeStorage`，令牌只放内存，关掉就没了。无法加密保存时登录失败，并让这个新令牌作废。
+- 错误提示：账号或密码错误（`invalid_credentials`）、账号开了二次验证请联系客服（`login_verification_required`）、服务暂不可用（`login_unavailable`，包括连不上后台）。手机验证码登录是以后的 M3。
+
+## 开发用：启动脚本（Windows，仍保留）
 
 1. 按 [BUILD_WINDOWS.md](BUILD_WINDOWS.md) 打出免安装版：`scripts\rainbow\build-windows.ps1 -DirOnly`。
 2. 先关掉电脑上已经打开的 OpenTV（同一时间只能开一个）。
@@ -46,7 +56,10 @@
 | `server/index.ts`（官方文件，+4 行） | 启动 / 停止自动恢复 |
 | `scripts/rainbow/start-rainbow-client.ps1`（新增） | Windows 启动脚本（登录 + 隔离数据目录） |
 | `scripts/rainbow/client-e2e.ts`（新增） | 对真实 Rainbow 后台的端到端检查，自动生成验收记录 |
-| `tests/rainbow-account.test.ts`、`tests/fixtures/rainbow-backend.ts`（新增） | 自动化测试（15 项） |
+| `server/providers/rainbow-session.ts`（新增） | 登录令牌的加密保存 / 读取 / 清除 |
+| `shared/rainbow-config.ts`（新增） | 发行版开关：后台地址、Rainbow 模式、是否显示第三方密钥入口 / 在线支付 / 官方社区入口 |
+| `web/src/components/chrome/RainbowLoginPage.tsx`（新增）、`web/src/i18n/rainbow-login.ts`（新增） | 登录页和中英文文案 |
+| `tests/rainbow-account.test.ts`、`tests/rainbow-login.test.ts`、`tests/fixtures/rainbow-backend.ts`（新增） | 自动化测试 |
 
 合并官方新版本时，只要 `opendesign.ts` 里这些函数名还在，把带 `// Rainbow` 的行重新加回去即可（`git grep -n "Rainbow" server/providers/opendesign.ts server/index.ts`）。
 
@@ -62,7 +75,8 @@
 
 ## 已知限制（原型）
 
-- **登录界面**：还没有在客户端里做"输入账号密码"的界面，登录由启动脚本完成。客户端里的"登录"按钮会重新校验已有令牌；"退出"会让令牌作废。正式登录界面放到 Rainbow 账户模块（M1 之后）。
+- **手机验证码登录**：还没有（M3）。
+- **会话过期的发现时间**：客户端每 30 秒（和窗口重新获得焦点时）检查一次登录状态；生成过程中遇到 401 会立刻忘掉令牌，下一次检查回到登录页。
 - **只支持视频**。图片、配音、文字模型在 Rainbow 模式下不显示。参考视频输入暂不支持。
 - **品牌文字**：一些提示仍写着 "OpenDesign"（例如模型下架后旧节点的英文报错），属于 M1 品牌化范围。
 - **崩溃窗口**：如果客户端恰好在"后台已建任务、但本机还没记下订单"的一瞬间崩溃，那个任务不会自动出现在画布上（后台仍会生成、扣费，可在后台查到）。概率很低；要彻底解决需要先把订单编号写到本机再提交，涉及官方工作流代码，留到正式版。

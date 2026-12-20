@@ -1,4 +1,5 @@
 import { BRAND } from '../shared/brand.ts';
+import { rainbowModeEnabled } from '../shared/rainbow-config.ts';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -168,7 +169,8 @@ export async function checkClientUpdate(options: {
 
   const home = resolveOpenTvHome(env);
   const cachePath = path.join(home, 'update-check.json');
-  const isTestWithoutOverride = Boolean((env.CI || env.NODE_TEST_CONTEXT) && !explicitFeedBase && !options.fetchImpl);
+  // Rainbow: the official update feed is never contacted. Skipped unless a feed is given explicitly.
+  const isTestWithoutOverride = Boolean(((env.CI || env.NODE_TEST_CONTEXT) || rainbowModeEnabled(env)) && !explicitFeedBase && !options.fetchImpl);
 
   const buildResult = (
     latestVersion: string | null,

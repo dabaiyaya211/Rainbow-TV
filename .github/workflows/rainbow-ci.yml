@@ -1,0 +1,62 @@
+name: Rainbow CI
+
+# The official OpenTV workflows (the other files in this folder) are disabled in the repository's
+# Actions settings and kept unchanged so upstream versions can still be merged. This is the only
+# workflow Rainbow-TV runs. No secrets are used and nothing is published.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rainbow-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Types and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # Never reach the real backend or any upstream service from CI.
+      RAINBOW_API_URL: http://127.0.0.1:9
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install ffmpeg (several media tests call it)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Type check
+        run: npm run typecheck
+
+      # The browser tests check the unmodified upstream UI, so this CI-only build keeps Rainbow
+      # mode off (same idea as RAINBOW_MODE=off for the other tests). Release builds never set it.
+      - name: Build the web UI (browser tests load web/dist)
+        run: npm run build
+        env:
+          VITE_RAINBOW_MODE: 'off'
+
+      # provider-live and reference-scenarios call real upstream providers with a real key and
+      # network (they fail on a clean main too), so CI never runs them: no real paid generation,
+      # no secrets. All other test files run, with the same options as `npm test`.
+      - name: Automated tests
+        run: |
+          files=$(ls tests/*.test.ts tests/agent-models/*.test.ts tests/agents/*.test.ts | grep -v -e '/provider-live.test.ts' -e '/reference-scenarios.test.ts')
+          node --experimental-strip-types --import ./tests/rainbow-test-mode.mjs --test $files

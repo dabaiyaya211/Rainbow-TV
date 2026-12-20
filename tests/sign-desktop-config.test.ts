@@ -6,7 +6,17 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { parse } from 'yaml';
-import roots from '../desktop/config/runtime-config-roots.json' with { type: 'json' };
+import shippedRoots from '../desktop/config/runtime-config-roots.json' with { type: 'json' };
+
+// Rainbow ships no pinned roots (remote config is off). These are the official pins, kept as sample keys.
+const roots = {
+  stable: 'MCowBQYDK2VwAyEARTU4N1BudX3wMNbOQjAN7Z8uHm75toA6+UVd1kC2XT0=',
+  test: 'MCowBQYDK2VwAyEAi+CJsu0hAvKtg8uKk3f/lzR+ZT8eojDYfl7poW/h7gU=',
+};
+
+test('Rainbow release: no remote-config root is pinned, so the client never fetches signed config (RAI-13)', () => {
+  assert.deepEqual(shippedRoots, { stable: null, test: null });
+});
 import { nextSequence, publishConfig } from '../scripts/release/runtime-config.ts';
 import { RuntimeConfigStore } from '../server/signed-config/store.ts';
 import { parseEd25519PublicKey, verifyRevocations, verifySignedConfigEnvelope, type Channel } from '../server/signed-config/verifier.ts';

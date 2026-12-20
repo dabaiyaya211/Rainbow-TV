@@ -861,6 +861,15 @@ export const api = {
     return readAccount(data);
   },
 
+  /** Rainbow: sign in with account name and password. Rejects with ApiError; `body.error.code` is the reason. */
+  async signInRainbow(username: string, password: string): Promise<AccountStatus> {
+    const data = await request<unknown>('/account/rainbow/session', {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    });
+    return readAccount(data);
+  },
+
   async cancelAccountLogin(loginId: string): Promise<void> {
     await request('/account/login/cancel', { method: 'POST', body: JSON.stringify({ loginId }) });
   },

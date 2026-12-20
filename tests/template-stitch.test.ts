@@ -70,7 +70,7 @@ test('OPEND-7525: first-party origins match the active environment for audio and
       allowed('image','libtv-res.liblib.art','i.webp')].join(','));
   `;
   const run = (mode: string) => execFileSync(process.execPath, ['--experimental-strip-types', '--input-type=module', '-e', script],
-    { env: { OPENTV_API_ENV: mode } }).toString().trim();
+    { env: { OPENTV_API_ENV: mode, RAINBOW_MODE: 'off' } }).toString().trim();
   assert.equal(run('test'), 'false,false,false,false,true');
   assert.equal(run('prod'), 'true,true,false,false,true');
 });

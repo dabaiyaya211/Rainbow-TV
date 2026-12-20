@@ -515,8 +515,6 @@ jobs:
         env:
           OPENTV_TEST_ENDPOINTS: ${{ inputs.api_env == 'test' && secrets.OPENTV_TEST_ENDPOINTS || '' }}
           OPENTV_DESKTOP_SOURCEMAPS: ${{ !inputs.preview_sha && '1' || '' }}
-          OPENTV_SENTRY_DSN: ${{ !inputs.preview_sha && vars.OPENTV_SENTRY_DSN || '' }}
-          OPENTV_SENTRY_NATIVE_REPORTS: ${{ !inputs.preview_sha && vars.OPENTV_SENTRY_NATIVE_REPORTS || '' }}
         run: npm --prefix desktop run build
       - name: Check desktop startup and size budgets
         run: node --experimental-strip-types desktop/scripts/check-budgets.mjs

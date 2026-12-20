@@ -512,9 +512,9 @@ test('desktop ships only the cover and analysis video resolved for each built-in
   }
   const config = parse(await readFile(path.join(REPO_ROOT, 'desktop/electron-builder.yml'), 'utf8'));
   const resources = config.extraResources.filter((entry: { from: string }) => entry.from === '../examples');
-  assert.equal(resources.length, 1);
-  assert.equal(resources[0].to, 'app-server/examples');
-  assert.deepEqual(resources[0].filter.sort(), files.sort());
+  // Rainbow (RAI-13): the sample films have unclear licenses, so the installer ships none of them.
+  assert.equal(resources.length, 0);
+  assert.ok(files.length > 0);
 });
 
 test('missing sample files return 404 on streaming and creation', async t => {

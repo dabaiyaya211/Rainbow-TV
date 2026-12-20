@@ -48,55 +48,15 @@ test('workflows use ephemeral checkout credentials and skip dependency lifecycle
   }
 });
 
-test('Sentry symbols use the verified Linux CLI on main for both release channels', t => {
+test('release workflow has no Sentry upload and publishes only from main (Rainbow: error reporting is off)', () => {
   const { steps } = parse(read(workflows + 'desktop-release.yml')).jobs.release;
-  const upload = steps.find((step: { name?: string }) => step.name === 'Upload desktop sourcemaps to Sentry');
+  assert.equal(steps.some((step: { name?: string; run?: string }) => /sentry-cli|sourcemaps to Sentry/i.test(`${step.name} ${step.run}`)), false);
   const { candidate, release } = parse(read(workflows + 'desktop-release.yml')).jobs;
   assert.equal(release.needs, 'candidate');
   const target = candidate.steps.find((step: { id?: string }) => step.id === 'target');
   assert.ok(target.run.includes('git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main'));
   assert.ok(read('scripts/release/prepare-draft.ts').includes('if (sha !== env.GITHUB_SHA) throw'));
   assert.ok(read('scripts/release/prepare-draft.ts').includes("workflowRef !== 'refs/tags/' + run.head_branch"));
-  function enabled(prerelease: boolean, dry_run = false, outcome = 'success', ref_type = 'tag', dsn = 'configured') {
-    return runInNewContext(upload.if, { inputs: { dry_run }, github: { ref_type }, env: { PRERELEASE: String(prerelease) },
-      vars: { OPENTV_SENTRY_DSN: dsn }, steps: { prepare: { outcome } } });
-  }
-  assert.equal(enabled(false), true);
-  assert.equal(enabled(true), true);
-  assert.equal(enabled(true, true), false);
-  assert.equal(enabled(true, false, 'failure'), false);
-  assert.equal(enabled(true, false, 'skipped'), false);
-  assert.equal(enabled(true, false, 'success', 'branch'), false);
-  assert.equal(enabled(false, false, 'success', 'tag', ''), false);
-  assert.match(upload.run, /https:\/\/github\.com\/getsentry\/sentry-cli\/releases\/download\/2\.58\.6\/sentry-cli-Linux-x86_64/);
-  assert.match(upload.run, /36b689311b399d9332950d84f4299aee682d2d290a770a77372b30a74f7e7add/);
-  assert.match(upload.run, /curl .*--connect-timeout 15 --max-time 120\b/);
-  const unconfigured = spawnSync('bash', ['-e', '-c', 'curl() { exit 1; }\n' + upload.run], {
-    encoding: 'utf8', env: {},
-  });
-  assert.equal(unconfigured.status, 0);
-  assert.match(unconfigured.stdout, /::warning::Desktop symbol upload is not configured/);
-  const dir = mkdtempSync(join(tmpdir(), 'desktop symbols-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const symbols = join(dir, 'candidates', 'desktop-symbols-Windows-x64');
-  mkdirSync(symbols, { recursive: true });
-  writeFileSync(join(symbols, 'main.mjs.map'), '{}');
-  const stub = `curl() { printf '#!/bin/bash\\necho executed "$@"\\n' > "$RUNNER_TEMP/sentry-cli"; }`;
-  for (const verified of [false, true]) {
-    const script = [stub, verified ? 'sha256sum() { cat >/dev/null; }' : '', upload.run].join('\n');
-    const result = spawnSync('bash', ['-eo', 'pipefail', '-c', script], {
-      encoding: 'utf8', env: { RUNNER_TEMP: dir, RELEASE_TAG: 'v0.1.4-test.2',
-        SENTRY_RELEASE_PREFIX: 'opendesign-tv-desktop', SENTRY_AUTH_TOKEN: 'fixture', SENTRY_ORG: 'fixture', SENTRY_PROJECT: 'fixture' },
-    });
-    if (verified) {
-      assert.equal(result.status, 0, result.stderr);
-      assert.match(result.stdout, /executed sourcemaps upload --release opendesign-tv-desktop@0\.1\.4-test\.2/);
-      assert.ok(result.stdout.includes(symbols));
-    } else {
-      assert.notEqual(result.status, 0);
-      assert.doesNotMatch(result.stdout, /executed/);
-    }
-  }
 });
 
 test('template staging and publication use the same Node 24 runtime', () => {

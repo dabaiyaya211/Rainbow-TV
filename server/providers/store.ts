@@ -72,6 +72,7 @@ import type {
   ProviderTestResult,
   UserSettingsConfig,
 } from '../../shared/types.ts';
+import { rainbowModeEnabled } from '../../shared/rainbow-config.ts';
 import {
   DEFAULT_ATLASCLOUD_BASE_URL,
   downloadMediaOutput,
@@ -842,7 +843,17 @@ export class ProviderService {
     return run;
   }
 
+  // Rainbow: a release build talks only to the Rainbow account. Every bring-your-own-key provider
+  // (AtlasCloud, fal, WaveSpeed, OpenAI-compatible…) is switched off, so none of them is contacted,
+  // not even to list public model catalogs. The settings entries for them are hidden as well.
   private async loadInternalProviders(allowPartial = false): Promise<ProviderConfig[]> {
+    const providers = await this.loadAllProviders(allowPartial);
+    if (!rainbowModeEnabled()) return providers;
+    return providers.map(p => p.kind === 'opendesign-account' || p.kind === 'local-video' || p.kind === 'local-agent'
+      ? p : { ...p, enabled: false });
+  }
+
+  private async loadAllProviders(allowPartial = false): Promise<ProviderConfig[]> {
     loadLocalEnvOnce();
     let cfg = await this.readConfigFile();
     if (this.secrets && Array.isArray(cfg.providers) && cfg.providers.some(p => p?.apiKey)) {

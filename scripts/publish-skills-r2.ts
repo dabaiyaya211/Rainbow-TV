@@ -63,7 +63,7 @@ export async function publishSkillCatalogToR2(
   const channel: SkillPublishChannel = options.channel ?? 'main';
   const promote = options.promote ?? true;
   const dryRun = Boolean(options.dryRun);
-  const publicOrigin = (options.publicOrigin ?? DEFAULT_HOSTED_SKILLS_ORIGIN).replace(/\/+$/, '');
+  const publicOrigin = (options.publicOrigin ?? DEFAULT_HOSTED_SKILLS_ORIGIN ?? '').replace(/\/+$/, '');
   const prefix = (options.prefix ?? DEFAULT_HOSTED_SKILLS_PREFIX).replace(/^\/+|\/+$/g, '');
   const commit = options.commit.trim().toLowerCase();
   const execute = deps.execute ?? defaultExecute;
@@ -312,7 +312,7 @@ async function main(): Promise<void> {
     commit,
     endpoint: process.env.OPENTV_R2_ENDPOINT || '',
     bucket: process.env.OPENTV_R2_BUCKET || '',
-    publicOrigin: process.env.OPENTV_SKILLS_PUBLIC_ORIGIN || DEFAULT_HOSTED_SKILLS_ORIGIN,
+    publicOrigin: process.env.OPENTV_SKILLS_PUBLIC_ORIGIN || DEFAULT_HOSTED_SKILLS_ORIGIN || undefined,
     prefix: process.env.OPENTV_SKILLS_PREFIX || DEFAULT_HOSTED_SKILLS_PREFIX,
     channel,
     promote: !noPromote,

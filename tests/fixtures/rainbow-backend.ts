@@ -43,6 +43,11 @@ export async function startFakeRainbow(opts: FakeRainbowOptions = {}) {
     lookups: 0,
     contentDeleted: new Set<string>(),
     sessionsRevoked: 0,
+    /** Tokens the backend accepts. POST /api/session adds one; delete from it to simulate a 401. */
+    validTokens: new Set<string>([token]),
+    /** Login answer to force: 'verification' (403), 'unavailable' (503), 'junk' (201 without a token). */
+    loginMode: undefined as undefined | 'verification' | 'unavailable' | 'junk',
+    logins: [] as Array<{ username: string; password: string }>,
     /** Drop the connection before creating the task on the next N POSTs (request never arrived). */
     dropBeforeCreate: 0,
   };
@@ -63,7 +68,20 @@ export async function startFakeRainbow(opts: FakeRainbowOptions = {}) {
       res.writeHead(status, { 'content-type': 'application/json' });
       res.end(JSON.stringify(body));
     };
-    if (req.headers.authorization !== `Bearer ${token}`) {
+    if (req.method === 'POST' && url.pathname === '/api/session') {
+      const body = JSON.parse((await readBody(req)).toString('utf8') || '{}') as { username?: string; password?: string };
+      state.logins.push({ username: String(body.username), password: String(body.password) });
+      if (state.loginMode === 'unavailable') return json(503, { error: { code: 'login_unavailable', message: 'down' } });
+      if (state.loginMode === 'verification') return json(403, { error: { code: 'login_verification_required', message: '2fa' } });
+      if (state.loginMode === 'junk') return json(201, { ok: true });
+      if (body.username !== 'amy' || body.password !== 'correct-password') {
+        return json(401, { error: { code: 'invalid_credentials', message: 'bad' } });
+      }
+      const issued = `rtv_login_${state.logins.length}`;
+      state.validTokens.add(issued);
+      return json(201, { token: issued, account_id: '2', expires_at: Date.now() + 86_400_000 });
+    }
+    if (!state.validTokens.has((req.headers.authorization ?? '').replace(/^Bearer /, ''))) {
       state.authFailures += 1;
       return json(401, { error: { code: 'unauthorized', message: 'bad token' } });
     }

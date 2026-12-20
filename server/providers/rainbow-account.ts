@@ -16,6 +16,8 @@ import { loopbackFetch } from '../loopback-fetch.ts';
 import { MissingProviderCredentialsError, VideoPendingError, VideoRecoveryAccessError } from './errors.ts';
 import type { OpenDesignVideoOptions } from './opendesign-video-options.ts';
 import type { AccountStatus, ModelDescriptor, ModelModality, VideoOrder } from '../../shared/types.ts';
+import { RAINBOW_DEFAULT_API_URL, rainbowModeEnabled } from '../../shared/rainbow-config.ts';
+import { clearRainbowToken, loadRainbowToken, saveRainbowToken } from './rainbow-session.ts';
 
 const ACCOUNT_TTL_MS = 30_000;
 const MODELS_TTL_MS = 60_000;
@@ -71,9 +73,12 @@ function isLoopback(host: string) {
   return host === '127.0.0.1' || host === 'localhost' || host === '[::1]';
 }
 
-/** Read the channel settings. Plain HTTP is accepted only for a backend on this computer. */
-export function readRainbowConfig(env: NodeJS.ProcessEnv = process.env): RainbowConfig | null {
-  const raw = env.RAINBOW_API_URL?.trim();
+/**
+ * Read the channel settings. Plain HTTP is accepted only for a backend on this computer.
+ * `defaultUrl` is the build-time address used when RAINBOW_API_URL is not set.
+ */
+export function readRainbowConfig(env: NodeJS.ProcessEnv = process.env, defaultUrl: string | null = null): RainbowConfig | null {
+  const raw = env.RAINBOW_API_URL?.trim() || defaultUrl;
   if (!raw) return null;
   let url: URL;
   try { url = new URL(raw); } catch { throw new Error('RAINBOW_API_URL is not a valid URL.'); }
@@ -83,14 +88,17 @@ export function readRainbowConfig(env: NodeJS.ProcessEnv = process.env): Rainbow
   return { apiUrl: url.origin + url.pathname.replace(/\/+$/, ''), token: env.RAINBOW_ACCOUNT_TOKEN?.trim() ?? '' };
 }
 
+/** Release builds are Rainbow-only; RAINBOW_MODE=off restores the official behavior. */
 export function isRainbowAccountEnabled(): boolean {
-  return Boolean(process.env.RAINBOW_API_URL?.trim());
+  return rainbowModeEnabled() && Boolean(process.env.RAINBOW_API_URL?.trim() || RAINBOW_DEFAULT_API_URL);
 }
 
-function requireConfig(): RainbowConfig {
-  const cfg = readRainbowConfig();
+/** Settings plus the customer's saved session token (a token from the environment is for development only). */
+async function requireConfig(): Promise<RainbowConfig> {
+  const cfg = readRainbowConfig(process.env, RAINBOW_DEFAULT_API_URL);
   if (!cfg) throw new Error('Rainbow account channel is not configured.');
-  return cfg;
+  const stored = await loadRainbowToken(cfg.apiUrl);
+  return { ...cfg, token: stored || cfg.token };
 }
 
 /**
@@ -110,7 +118,15 @@ function signalWithTimeout(ms: number, signal?: AbortSignal) {
   return signal ? AbortSignal.any([signal, timeout]) : timeout;
 }
 
-async function errorFrom(res: Response): Promise<RainbowApiError> {
+/** The backend says 401 on a call that carried our token: the session is gone, so forget it and show the login page. */
+async function expireSession() {
+  await clearRainbowToken();
+  clearRainbowCaches();
+  accountScope = null;
+}
+
+async function errorFrom(res: Response, opts: { sessionCall?: boolean } = {}): Promise<RainbowApiError> {
+  if (res.status === 401 && !opts.sessionCall) await expireSession();
   const text = await res.text().catch(() => '');
   let code: string | undefined;
   let message = text.slice(0, 300);
@@ -172,16 +188,16 @@ export function clearRainbowCaches() {
 }
 
 export async function getRainbowAccountStatus(forceRefresh = false): Promise<AccountStatus> {
-  const cfg = requireConfig();
+  const cfg = await requireConfig();
   const key = configKey(cfg);
   const checkedAt = new Date().toISOString();
   if (!forceRefresh && accountCache?.key === key && Date.now() - accountCache.at < ACCOUNT_TTL_MS) return accountCache.status;
   const notSignedIn = (error?: string): AccountStatus => ({
-    mode: 'byok', signedIn: false, connectorInstalled: true, checkedAt, ...(error ? { error } : {}),
+    mode: 'byok', signedIn: false, connectorInstalled: true, rainbow: true, checkedAt, ...(error ? { error } : {}),
   });
   if (signedOutKey === key) return notSignedIn();
   if (!cfg.token) {
-    const status = notSignedIn('还没有登录 Rainbow 账户（请用 Rainbow 启动脚本登录）。');
+    const status = notSignedIn();
     accountCache = { at: Date.now(), key, status };
     return status;
   }
@@ -207,6 +223,7 @@ export async function getRainbowAccountStatus(forceRefresh = false): Promise<Acc
   const status: AccountStatus = {
     mode: 'opendesign',
     signedIn: true,
+    rainbow: true,
     userId: accountId,
     displayName: str(body.display_name) ?? str(body.username) ?? `Rainbow 账户 ${accountId}`,
     ...(str(body.email) ? { email: str(body.email) } : {}),
@@ -220,21 +237,97 @@ export async function getRainbowAccountStatus(forceRefresh = false): Promise<Acc
   return status;
 }
 
+/** Codes the login page understands (API v1 §1, plus two that only exist on this computer). */
+export type RainbowLoginErrorCode =
+  | 'invalid_request' | 'invalid_credentials' | 'login_verification_required' | 'login_unavailable' | 'credential_persist_error';
+
+export class RainbowLoginError extends Error {
+  readonly code: RainbowLoginErrorCode;
+  readonly status: number;
+  constructor(code: RainbowLoginErrorCode, status: number, message: string) {
+    super(message);
+    this.name = 'RainbowLoginError';
+    this.code = code;
+    this.status = status;
+  }
+}
+
+const LOGIN_MESSAGES: Record<RainbowLoginErrorCode, string> = {
+  invalid_request: '请输入账号和密码。',
+  invalid_credentials: '账号或密码错误，或账号已停用。',
+  login_verification_required: '该账号开启了二次验证，客户端暂不支持，请联系客服。',
+  login_unavailable: '服务暂时不可用，请稍后再试。',
+  credential_persist_error: '无法保存登录信息，请检查系统钥匙串或文件写入权限。',
+};
+
+/** Revoke a token we received but could not keep. Best effort. */
+async function revokeToken(cfg: RainbowConfig, token: string) {
+  await call({ ...cfg, token }, 'DELETE', '/api/session').then(r => r.body?.cancel()).catch(() => undefined);
+}
+
+/**
+ * Sign in with a Rainbow account name and password: POST /api/session (API v1 §1).
+ * The password is sent once to the backend and never stored or logged; only the returned
+ * session token is kept (encrypted in the desktop app).
+ */
+export async function signInRainbowWithPassword(username: string, password: string): Promise<AccountStatus> {
+  const name = typeof username === 'string' ? username.trim() : '';
+  if (!name || typeof password !== 'string' || !password) {
+    throw new RainbowLoginError('invalid_request', 400, LOGIN_MESSAGES.invalid_request);
+  }
+  const cfg = await requireConfig();
+  let res: Response;
+  try {
+    res = await rainbowFetch(cfg.apiUrl + '/api/session', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ username: name, password }),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+  } catch {
+    throw new RainbowLoginError('login_unavailable', 503, LOGIN_MESSAGES.login_unavailable);
+  }
+  if (!res.ok) {
+    const err = await errorFrom(res, { sessionCall: true });
+    const code: RainbowLoginErrorCode = err.code === 'invalid_credentials' || (res.status === 401 && !err.code) ? 'invalid_credentials'
+      : err.code === 'login_verification_required' ? 'login_verification_required'
+      : err.code === 'invalid_request' && res.status === 400 ? 'invalid_request'
+      : 'login_unavailable';
+    throw new RainbowLoginError(code, code === 'login_unavailable' ? 503 : res.status, LOGIN_MESSAGES[code]);
+  }
+  let token: string | undefined;
+  try { token = str(obj(await res.json()).token); } catch { /* handled below */ }
+  if (!token) throw new RainbowLoginError('login_unavailable', 503, LOGIN_MESSAGES.login_unavailable);
+  try {
+    await saveRainbowToken(cfg.apiUrl, token);
+  } catch {
+    await revokeToken(cfg, token);
+    throw new RainbowLoginError('credential_persist_error', 500, LOGIN_MESSAGES.credential_persist_error);
+  }
+  signedOutKey = null;
+  clearRainbowCaches();
+  accountScope = null;
+  return getRainbowAccountStatus(true);
+}
+
+/** Re-read the current state (used after the start script or an admin handed out a token). */
 export async function signInRainbow(): Promise<AccountStatus> {
   signedOutKey = null;
   clearRainbowCaches();
   return getRainbowAccountStatus(true);
 }
 
-/** Revoke the session on the backend (DELETE /api/session), then show signed-out locally. */
+/** Revoke the session on the backend (DELETE /api/session), forget the token, show signed-out. */
 export async function signOutRainbow(): Promise<AccountStatus> {
-  const cfg = requireConfig();
+  const cfg = await requireConfig();
   const key = configKey(cfg);
   if (cfg.token && signedOutKey !== key) {
     await call(cfg, 'DELETE', '/api/session').then(r => r.body?.cancel()).catch(() => undefined);
   }
   signedOutKey = key;
+  await clearRainbowToken();
   clearRainbowCaches();
+  accountScope = null;
   return getRainbowAccountStatus(true);
 }
 
@@ -245,7 +338,7 @@ export function rainbowAccountHash(cfg: RainbowConfig, accountId: string) {
 /** Hash of the signed-in Rainbow account, as stored on its video orders. */
 export async function currentRainbowAccountHash(): Promise<string | undefined> {
   const status = await getRainbowAccountStatus(false);
-  return status.signedIn && status.userId ? rainbowAccountHash(requireConfig(), status.userId) : undefined;
+  return status.signedIn && status.userId ? rainbowAccountHash(await requireConfig(), status.userId) : undefined;
 }
 
 /** Same shape as getOpenDesignBearer. Only ever points at the Rainbow backend. */
@@ -253,7 +346,7 @@ export async function getRainbowBearer(expectedScope?: string) {
   const status = await getRainbowAccountStatus(false);
   if (!status.signedIn || !status.userId) return null;
   if (expectedScope && status.accountScope !== expectedScope) return null;
-  const cfg = requireConfig();
+  const cfg = await requireConfig();
   return { token: cfg.token, apiUrl: cfg.apiUrl, userId: status.userId };
 }
 
@@ -371,7 +464,7 @@ export function toRainbowDescriptor(m: RainbowCatalogModel): ModelDescriptor {
 }
 
 export async function listRainbowCatalog(forceRefresh = false, signal?: AbortSignal): Promise<RainbowCatalogModel[]> {
-  const cfg = requireConfig();
+  const cfg = await requireConfig();
   const key = configKey(cfg);
   if (!forceRefresh && modelsCache?.key === key && Date.now() - modelsCache.at < MODELS_TTL_MS) return modelsCache.models;
   const models = parseRainbowCatalog(await getJson(cfg, '/api/models', signal));
@@ -633,7 +726,7 @@ function notifyDownloaded(taskId: string) {
 
 /** DELETE /api/generations/{id}/content after the video is saved on this computer. */
 export async function deleteRainbowContent(taskId: string): Promise<boolean> {
-  const cfg = requireConfig();
+  const cfg = await requireConfig();
   const res = await call(cfg, 'DELETE', `/api/generations/${encodeURIComponent(taskId)}/content`).catch(() => undefined);
   await res?.body?.cancel().catch(() => undefined);
   return Boolean(res && (res.ok || res.status === 404 || res.status === 410));
@@ -645,7 +738,7 @@ function contentSha(task: Record<string, unknown>) {
 
 export async function generateRainbowVideo(opts: OpenDesignVideoOptions): Promise<{ buffers: Buffer[]; taskId: string; actualCostUsd?: number; resolution?: string; duration?: number }> {
   if (opts.video) throw new Error('Rainbow 原型通道暂不支持视频输入，请移除参考视频。');
-  const cfg = requireConfig();
+  const cfg = await requireConfig();
   const status = await getRainbowAccountStatus(false);
   if (!status.signedIn || !status.userId) throw new MissingProviderCredentialsError('Rainbow account is not signed in');
   const accountId = status.userId;
@@ -785,7 +878,7 @@ export async function recoverRainbowVideo(
   order: VideoOrder,
   update: (status: 'succeeded' | 'failed' | 'pending', cost?: number) => Promise<void>,
 ): Promise<Buffer | undefined> {
-  const cfg = requireConfig();
+  const cfg = await requireConfig();
   const status = await getRainbowAccountStatus(false);
   if (!status.signedIn || !status.userId) throw new VideoRecoveryAccessError(401);
   if (rainbowAccountHash(cfg, status.userId) !== order.accountHash) throw new VideoRecoveryAccessError(403);

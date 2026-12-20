@@ -1,4 +1,5 @@
 import { BRAND } from '../../../shared/brand.ts';
+import { showOfficialCommunityEntries } from '../../../shared/rainbow-config.ts';
 
 declare const __OPENTV_REPO_SLUG__: string;
 const OPENTV_REPOSITORY_SLUG = typeof __OPENTV_REPO_SLUG__ === 'string' && __OPENTV_REPO_SLUG__
@@ -82,6 +83,7 @@ function storedStars(): StarsCache | undefined {
 
 /** The last count seen in this browser (or verified snapshot), read synchronously so the badge renders without flicker. */
 export function peekRepositoryStars() {
+  if (!showOfficialCommunityEntries()) return undefined; // Rainbow: never contact GitHub
   return storedStars()?.count ?? OPENTV_STARS_SNAPSHOT.count;
 }
 
@@ -91,6 +93,7 @@ export function createRepositoryStarsReader() {
   let retryAt = 0;
 
   return function readStars(): Promise<number | undefined> {
+    if (!showOfficialCommunityEntries()) return Promise.resolve(undefined); // Rainbow: never contact GitHub
     if (!cached) cached = storedStars();
     const fallback = () => cached?.count ?? OPENTV_STARS_SNAPSHOT.count;
     if (Date.now() < retryAt) return Promise.resolve(fallback());

@@ -162,29 +162,6 @@ jobs:
           console.log('sentry_release_prefix=' + BRAND.internal.sentryReleasePrefix);
           NODE
 
-      - name: Upload desktop sourcemaps to Sentry
-        if: github.ref_type == 'tag' && steps.prepare.outcome == 'success' && !inputs.dry_run && vars.OPENTV_SENTRY_DSN != ''
-        env:
-          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
-          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
-          SENTRY_RELEASE_PREFIX: ${{ steps.brand.outputs.sentry_release_prefix }}
-        run: |
-          if [[ -z "$SENTRY_AUTH_TOKEN" || -z "$SENTRY_ORG" || -z "$SENTRY_PROJECT" ]]; then
-            echo "::warning::Desktop symbol upload is not configured"
-            exit 0
-          fi
-          cd "$RUNNER_TEMP"
-          curl --fail --location --retry 3 --connect-timeout 15 --max-time 120 --proto '=https' --output sentry-cli \
-            https://github.com/getsentry/sentry-cli/releases/download/2.58.6/sentry-cli-Linux-x86_64
-          echo '36b689311b399d9332950d84f4299aee682d2d290a770a77372b30a74f7e7add  sentry-cli' | sha256sum --check --strict
-          chmod 700 sentry-cli
-          for dir in "$RUNNER_TEMP"/candidates/desktop-symbols-*; do
-            test -f "$dir/main.mjs.map"
-            ./sentry-cli sourcemaps upload --release "${SENTRY_RELEASE_PREFIX}@${RELEASE_TAG#v}" \
-              --ext js --ext mjs --ext cjs --ext map "$dir"
-          done
-
       - name: Publish on the verified existing tag
         if: "!inputs.dry_run"
         env:

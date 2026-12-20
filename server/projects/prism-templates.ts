@@ -88,6 +88,8 @@ function resolvePrismMode(
     return 'off';
   }
   if (API_ENV === 'test' || raw === 'dev') return 'dev';
+  // Rainbow: no official template library address means the online library is off (never mirrored).
+  if (!endpoints.prism) return 'off';
   return 'prod';
 }
 
@@ -310,7 +312,7 @@ export class PrismTemplateCatalog {
         this.channelBaseUrl = prismChannelBaseUrl(url.origin, this.resourceId);
         this.extraAllowedOrigins.push(url.origin);
       }
-    } else if (this.mode === 'prod') {
+    } else if (this.mode === 'prod' && endpoints.prism) {
       this.channelBaseUrl = prismChannelBaseUrl(endpoints.prism, this.resourceId);
     }
   }
@@ -528,7 +530,7 @@ export class PrismTemplateCatalog {
     }
 
     const trusted = API_ENV === 'test'
-      ? new Set<string>([endpoints.prism])
+      ? new Set<string>(endpoints.prism ? [endpoints.prism] : [])
       : allowedTemplateMediaOrigins(this.extraAllowedOrigins);
     const targetUrl = bundleUrl || (endpoints.releases && r2TemplateBundleUrl(bundleSha256));
     if (!isTrustedHttpsUrl(targetUrl, trusted)) {
