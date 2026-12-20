@@ -1,4 +1,5 @@
 import { GenerationTrace } from '../generation-tracking.ts';
+import { existsSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
@@ -371,7 +372,9 @@ export class RemakeService {
   }
 
   listSamples(): RemakeSample[] {
-    return samples.map(({ dir, ...s }) => ({
+    // Rainbow: the sample films have unclear licenses and are not shipped. Offer only samples whose files exist.
+    const present = (dir: string) => ['thumb-1.webp', 'final.mp4'].every(file => existsSync(path.join(REPO_ROOT, 'examples', dir, file)));
+    return samples.filter(s => present(s.dir)).map(({ dir, ...s }) => ({
       ...s, durationSec: 10.2, coverUrl: `/api/remake/sample-media/${s.id}/cover`,
       videoUrl: `/api/remake/sample-media/${s.id}/video`,
     }));

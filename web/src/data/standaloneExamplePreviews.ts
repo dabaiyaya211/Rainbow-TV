@@ -3,11 +3,11 @@
 export const streamPreviews = true;
 
 export const neonRain = {
-  poster: new URL('../../../examples/short-drama-neon-rain/thumb-2.webp', import.meta.url).href,
+  poster: '/stills/neon-rain.webp' // Rainbow: neutral placeholder; the sample films are not shipped,
   video: '/api/remake/sample-media/sample-neon-rain/video',
 };
 
 export const cyberChangan = {
-  poster: new URL('../../../examples/comic-drama-cyber-changan/thumb-2.webp', import.meta.url).href,
+  poster: '/stills/cyber-changan.webp',
   video: '/api/remake/sample-media/sample-cyber-changan/video',
 };
