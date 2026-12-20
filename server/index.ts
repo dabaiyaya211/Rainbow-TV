@@ -183,6 +183,7 @@ import { injectUiPreferencesIntoHtml, parseUiPreferenceSource } from '../shared/
 import { lazyRemake, mountLazyRemake } from './remake/lazy.ts';
 import { lazyInteractive, mountLazyInteractive } from './interactive/lazy.ts';
 import { startRainbowRecovery } from './rainbow-recovery.ts'; // Rainbow
+import { isRainbowAccountEnabled, RainbowLoginError, signInRainbowWithPassword } from './providers/rainbow-account.ts'; // Rainbow
 import { HttpJobs, archiveDisposition, operationFailure, type JobLimits } from './workflows/http-jobs.ts';
 import { editorDimensions, editorRenderSettings } from './workflows/editor-render.ts';
 import { NodeValidationError, WorkflowExecutor } from './workflows/executor.ts';
@@ -2526,6 +2527,27 @@ export async function createServer(
       },
     });
     return c.json({ account });
+  });
+
+  // Rainbow: sign in with an account name and password (docs/cloud/rainbow-api-v1.md §1).
+  api.post('/account/rainbow/session', async (c) => {
+    c.header('Cache-Control', 'no-store');
+    if (!isRainbowAccountEnabled()) return c.json({ error: { code: 'rainbow_disabled', message: 'Rainbow account is not enabled.' } }, 404);
+    const body = (await c.req.json().catch(() => ({}))) as { username?: unknown; password?: unknown };
+    try {
+      agentRuntime.invalidateAccountTurns();
+      const account = await signInRainbowWithPassword(
+        typeof body.username === 'string' ? body.username : '',
+        typeof body.password === 'string' ? body.password : '',
+      );
+      await agentRuntime.refreshAgentAccount();
+      return c.json({ account });
+    } catch (error) {
+      if (error instanceof RainbowLoginError) {
+        return c.json({ error: { code: error.code, message: error.message } }, error.status as 400 | 401 | 403 | 500 | 503);
+      }
+      return c.json({ error: { code: 'login_unavailable', message: '服务暂时不可用，请稍后再试。' } }, 503);
+    }
   });
 
   api.post('/account/login/cancel', async (c) => {
