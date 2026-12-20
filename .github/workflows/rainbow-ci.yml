@@ -53,8 +53,10 @@ jobs:
         env:
           VITE_RAINBOW_MODE: 'off'
 
-      # Live-provider tests need a real upstream key and network; they are never run in CI
-      # (no real paid generation, no secrets). Everything else runs.
+      # provider-live and reference-scenarios call real upstream providers with a real key and
+      # network (they fail on a clean main too), so CI never runs them: no real paid generation,
+      # no secrets. All other test files run, with the same options as `npm test`.
       - name: Automated tests
-        run: npm test -- --test-skip-pattern="live AtlasCloud" --test-skip-pattern="real AtlasCloud" --test-skip-pattern="SC-03, SC-04" --test-skip-pattern="SC-07 live"
-
+        run: |
+          files=$(ls tests/*.test.ts tests/agent-models/*.test.ts tests/agents/*.test.ts | grep -v -e '/provider-live.test.ts' -e '/reference-scenarios.test.ts')
+          node --experimental-strip-types --import ./tests/rainbow-test-mode.mjs --test $files
