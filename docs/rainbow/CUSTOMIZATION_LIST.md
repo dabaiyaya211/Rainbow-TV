@@ -67,7 +67,7 @@
 - 换 Logo：只替换 `shared/brand-mark.svg`（默认[光拱](m1a/preview-1.png)，备选[折带](m1a/preview-2.png)的源文件为 `m1a/ribbon.svg`）。保留正方形 viewBox，背景矩形标 `data-tile="true"` 供单色遮罩移除。运行 `npm run build:brand`，再重建前端和桌面包。关于页和 `OpenTvMark` 直接读取同一文件，勿手改派生图标。
 - 改公司名：只改 `shared/brand.json` 的 `brand.maintainer`（名称）和 `brand.copyright`（完整版权行），运行 `node --experimental-strip-types scripts/brand/sync-brand.ts` 并重建。同步脚本更新桌面 author、NOTICE 首行；NSIS 读取 author 和配置版权，关于页直接读取版权。未取得证书前不设置 `publisherName`。不要改应用 ID 或数据目录。
 
-> **M1-A 验收中**：M0-A 曾在 Windows 实测与官方版本共用数据和登录。当前默认目录改为 `%APPDATA%\RainbowTV`、`~/.rainbowtv`，原目录不迁移。Windows 共存仍待实测；见[界面对比与残留清单](m1a/README.md)。
+> **M1-A 验收中**：Windows 首轮已确认 `%APPDATA%\RainbowTV`、`~/.rainbowtv` 独立生成。原版 5 个文件夹时间戳存在差异，且未主动登录即显示旧账户，不能判定共存通过。见[实测记录与残留清单](m1a/README.md)。
 
 ---
 

@@ -1,6 +1,16 @@
 # M1-A 品牌检查
 
-以下为 Linux Chromium 界面截图，不是 Windows 桌面验收。旧版使用 `74c7daee` 的前端；两版均接本地测试服务，未登录。Windows 任务栏、安装身份及与官方版共存仍须按 [Windows 指南](../BUILD_WINDOWS.md) 实测。
+## Windows 免安装版首轮实测（RAI-16）
+
+按 [Windows 指南](../BUILD_WINDOWS.md) 对 `4e3832e4` 执行 `-DirOnly`。首次下载 FFmpeg 时 TLS 中断，补设小写代理变量后构建成功。未签名的 `RainbowTV.exe` 文件版本为 `0.1.3.0`。脱敏截图见内部任务 RAI-12，未将本机账户截图或目录清单提交到仓库。
+
+- 首页和关于页截图确认了光拱图标、RainbowTV 名称、版权、版本和 Apache-2.0 来源声明。测试员确认窗口标题和任务栏图标，窗口截图未包含任务栏。免安装版不创建桌面快捷方式。
+- 首次启动创建了 `%APPDATA%\RainbowTV` 和 `%USERPROFILE%\.rainbowtv`。原版 `%APPDATA%\OpenTV` 保持 3134 项，`%USERPROFILE%\.opentv` 保持 26 项，没有增删或大小变化。前者 5 个文件夹的修改时间有差异，严格比较未通过，原因未证实。
+- **账户隔离未通过**：未主动登录即出现旧账户及已配置的 OpenDesign 供应商。M1-B 须阻断旧凭据导入并复测。独立的数据目录不能证明登录状态独立。
+
+## Linux Chromium 界面对比
+
+旧版使用 `74c7daee` 的前端；两版均接本地测试服务，未登录。
 
 | 页面 | 原版 | RainbowTV |
 |---|---|---|
