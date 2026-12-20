@@ -250,7 +250,7 @@ git diff v0.1.4 <新版本标签> -- shared/brand.json shared/api-environment.ts
 
 ## 10. 阶段 1（M1-B2，RAI-17）：首次启动阻断旧账户/旧凭据，隐藏上游促销入口
 
-> 编写：客户端工程师，2026-12-21。PR：见任务 RAI-17（PR 链接开出后补在这里）。自动测试：`tests/rainbow-legacy-block.test.ts`（用**合成的**旧凭据 + 本地模拟后台，不读写任何真实凭据）。
+> 编写：客户端工程师，2026-12-21。PR：https://github.com/dabaiyaya211/Rainbow-TV/pull/15。自动测试：`tests/rainbow-legacy-block.test.ts`（用**合成的**旧凭据 + 本地模拟后台，不读写任何真实凭据）。
 > 新增开关（都在 `shared/rainbow-config.ts`）：`showUpstreamPromoEntries()`、`accountChannelLabel()`、`rainbowizeAccountWording()`、`isBlockedUpstreamUrl()`。`RAINBOW_MODE=off` 时全部恢复官方行为。
 
 | 位置 | 改了什么 | 状态 |
