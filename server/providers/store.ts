@@ -610,7 +610,7 @@ function buildDefaultProviders(): ProviderConfig[] {
       kind: 'opendesign-account',
       name: 'OpenDesign',
       enabled: true,
-      notes: 'Official account · Uses @powerformer/vela-cli OAuth session when signed in.',
+      notes: 'Official account · Uses the account session when signed in.',
       updatedAt: now,
     },
     {
