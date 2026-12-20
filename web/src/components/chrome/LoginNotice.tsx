@@ -1,4 +1,5 @@
 import { Button } from 'open-design-ui/button';
+import { BRAND } from '@shared/brand';
 import RiArrowRightUpLine from 'open-design-ui/icons/arrow-right-up-line';
 import { safeAuthorizationUrl, type LoginError } from '../../../../shared/account-login.ts';
 import { useAppStore } from '../../store/useAppStore';
@@ -11,10 +12,10 @@ const messages: Record<LoginError | 'starting' | 'pending', [string, string]> = 
   network_error: ['无法连接登录服务，请检查网络或代理设置。', 'Cannot reach the sign-in service. Check your network or proxy.'],
   browser_open_error: ['无法打开浏览器，请重试并手动打开授权链接。', 'Browser unavailable. Retry and open the link manually.'],
   credential_persist_error: ['无法保存登录信息，请检查系统钥匙串或文件写入权限。', 'Could not save credentials. Check keychain or file permissions.'],
-  vela_binary_missing: ['登录组件缺失或无法运行，请重新安装 @powerformer/vela-cli。', 'Sign-in connector missing or unavailable. Reinstall @powerformer/vela-cli.'],
-  invalid_authorization_url: ['授权链接无效，请更新登录组件后重试。', 'Invalid sign-in link. Update the connector and try again.'],
+  vela_binary_missing: ['登录组件不可用，请重新安装本应用。', 'The sign-in component is unavailable. Please reinstall the app.'],
+  invalid_authorization_url: ['授权链接无效，请重试。', 'Invalid sign-in link. Please try again.'],
   invalid_state: ['授权已失效，请重新登录。', 'Authorization is no longer valid. Please sign in again.'],
-  runtime: ['登录未完成，请检查登录组件后重试。', 'Sign-in incomplete. Check the connector and try again.'],
+  runtime: ['登录未完成，请重试。', 'Sign-in incomplete. Please try again.'],
 };
 
 export function LoginNotice() {
@@ -30,7 +31,7 @@ export function LoginNotice() {
   const invalid = pending && account?.authUrl && !url;
   return (
     <section className="otv-login-notice" data-testid="login-notice" data-state={notice} aria-live="polite">
-      <strong>OpenDesign</strong>
+      <strong>{BRAND.displayName}</strong>
       <div role="status">
         {invalid
           ? (zh ? '授权链接无效，请重新开始登录。' : 'Invalid authorization link. Restart sign-in.')

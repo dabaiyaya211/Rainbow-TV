@@ -720,12 +720,12 @@ test('SBOM follows peer edges, scopes native packages to the target platform and
   for (const [from, to] of [['@openfeature/web-sdk', '@openfeature/core'], ['@lexical/yjs', 'yjs']]) {
     assert.ok(graph.get(find(mac, from)['bom-ref'])?.includes(find(mac, to)['bom-ref']), `${from} -> ${to}`);
   }
-  const vela = (b: ReturnType<typeof bom>, target: string) => find(b, '@powerformer/vela-cli-' + target).scope;
-  assert.equal(vela(mac, 'darwin-arm64'), 'required');
-  for (const other of ['darwin-x64', 'linux-x64', 'linux-arm64', 'win32-x64']) assert.equal(vela(mac, other), 'excluded', other);
+  // Rainbow: the private connector and price SDK are no longer part of the package.
+  for (const b of [mac, bom('win32-x64')]) {
+    const names = (b.components as Component[]).map(c => c.name);
+    assert.equal(names.some(n => n.startsWith('@powerformer/vela-cli') || n === '@powerformer/prism-client'), false);
+  }
   const windows = bom('win32-x64');
-  assert.equal(vela(windows, 'win32-x64'), 'required');
-  assert.equal(vela(windows, 'darwin-arm64'), 'excluded');
   for (const name of ['busboy', 'streamsearch']) assert.deepEqual(find(mac, name).licenses, [{ expression: 'MIT' }], name);
 });
 

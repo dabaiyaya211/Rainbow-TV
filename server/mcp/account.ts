@@ -49,8 +49,8 @@ export async function accountResult(deps: McpDeps, login: boolean) {
   ]).catch(error => {
     if (error instanceof KeychainUnavailableError) throw error;
     throw new Error(zh
-      ? `本地 OpenDesign 账号服务不可用，请检查 vela 和 ${BRAND.displayName} 配置后重试。`
-      : `Local OpenDesign account service unavailable. Check vela and your ${BRAND.displayName} configuration, then retry.`);
+      ? `本地账号服务不可用，请检查 ${BRAND.displayName} 配置后重试。`
+      : `Local account service unavailable. Check your ${BRAND.displayName} configuration, then retry.`);
   });
 
   if (account.credentialError) throw new KeychainUnavailableError();
@@ -61,19 +61,19 @@ export async function accountResult(deps: McpDeps, login: boolean) {
   }
   if (account.connectorInstalled === false) {
     throw new Error(zh
-      ? '未找到本地 vela。请安装 @powerformer/vela-cli 后重试。'
-      : 'Local vela was not found. Install @powerformer/vela-cli and retry.');
+      ? '本地登录组件不可用，请重新安装本应用后重试。'
+      : 'The local sign-in component is unavailable. Reinstall the app and retry.');
   }
   if (account.error === 'timeout') {
     throw new Error(zh
-      ? '等待 vela 授权链接超时，请重试 opentv_account_login。'
-      : 'Timed out waiting for the vela authorization link. Retry opentv_account_login.');
+      ? '等待授权链接超时，请重试 opentv_account_login。'
+      : 'Timed out waiting for the authorization link. Retry opentv_account_login.');
   }
   const authUrl = authorizationUrl(account.authUrl);
   if (!summary.pending || !authUrl) {
     throw new Error(zh
-      ? '本地 vela 未返回可用的授权链接。请检查 @powerformer/vela-cli 和网络，再调用 opentv_account_login。'
-      : 'Local vela did not provide a usable authorization link. Check @powerformer/vela-cli and your connection, then retry opentv_account_login.');
+      ? '未取得可用的授权链接。请检查网络后再调用 opentv_account_login。'
+      : 'No usable authorization link was returned. Check your connection, then retry opentv_account_login.');
   }
   return {
     ...summary,

@@ -42,69 +42,13 @@ const sampleModels = [
   { slug: 'gpt-6-3-astra', name: 'GPT-6.3 Astra', type: 'llm', provider: 'OpenAI', icon: '/agents/openai.svg', input: 8, output: 40 },
 ];
 
-test('Prism corouterModels catalog backs off with empty or stale rows and recovers after a minute', async (t) => {
+test('Rainbow: the online price catalog is gone, so it falls back to the bundled list and never touches the network', async (t) => {
   resetGoPricingCache();
-  let now = Date.now();
-  t.mock.method(Date, 'now', () => now);
-
-  let mode: 'offline' | 'valid' | 'invalid' | 'recovered' = 'offline';
-  let requestCount = 0;
-  const requestedUrls: string[] = [];
-
-  t.mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-    requestedUrls.push(url);
-    requestCount++;
-    if (mode === 'offline') throw new Error('offline');
-    if (url.endsWith('/en.json')) {
-      if (mode === 'invalid') {
-        return Response.json(prismLocaleEnvelope([{ slug: 'only-one', name: 'Only', type: 'video', provider: 'X', priceSummary: '$1/sec' }]));
-      }
-      return Response.json(
-        prismLocaleEnvelope(sampleModels, mode === 'recovered' ? '1.2.0-recovered' : '1.1.0-test'),
-      );
-    }
-    return new Response(null, { status: 404 });
-  });
-
-  // Initial offline failure returns empty rows and backs off for 60s.
+  let requests = 0;
+  t.mock.method(globalThis, 'fetch', async () => { requests++; throw new Error('no network expected'); });
+  const snapshot = await goPricingWithMeta({ environment: 'prod' });
+  assert.equal(snapshot.source, 'fallback');
+  assert.deepEqual(snapshot.rows, []);
+  assert.equal(requests, 0);
   assert.deepEqual(await goPricing(), []);
-  const callsAfterFirstFail = requestCount;
-  now += 59_999;
-  assert.deepEqual(await goPricing(), []);
-  assert.equal(requestCount, callsAfterFirstFail);
-
-  // Recovery fetches once for concurrent callers and normalizes Prism rows cleanly.
-  now += 1;
-  mode = 'valid';
-  const [rows, concurrent] = await Promise.all([goPricing(), goPricing()]);
-  assert.equal(rows.length, 5);
-  assert.equal(rows, concurrent);
-  assert.equal(rows.find((r) => r.slug === 'seedance-2-5')?.price, '$6.4–$11.7/1M vid');
-  assert.equal(rows.find((r) => r.slug === 'gpt-6-3-astra')?.input, '$8');
-  assert.equal(rows.find((r) => r.slug === 'gpt-6-3-astra')?.output, '$40');
-  assert.equal(rows.find((r) => r.slug === 'tripo-3-0')?.icon, 'https://go.open-design.ai/model-icons/tripo.svg');
-
-  const metaSnapshot = await goPricingWithMeta();
-  assert.equal(metaSnapshot.source, 'prism');
-  assert.equal(metaSnapshot.imageMicrosBySlug['nano-banana-3'], 33600);
-
-  // After 1h TTL, malformed payload retains stale rows and backs off for 60s.
-  now += 3_600_000;
-  mode = 'invalid';
-  assert.equal(await goPricing(), rows);
-  const callsAfterInvalid = requestCount;
-  now += 59_999;
-  assert.equal(await goPricing(), rows);
-  assert.equal(requestCount, callsAfterInvalid);
-
-  // After backoff expires, next refresh recovers with fresh rows.
-  now += 1;
-  mode = 'recovered';
-  const refreshed = await goPricing();
-  assert.notEqual(refreshed, rows);
-  assert.equal(refreshed.length, 5);
-
-  // Production reads must strictly target r.open-design.ai and never fall back to dev.
-  assert.ok(requestedUrls.every((u) => new URL(u).origin === 'https://r.open-design.ai'));
 });

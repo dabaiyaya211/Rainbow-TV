@@ -1,30 +1,16 @@
-import { Prism } from '@powerformer/prism-client';
-import { parseResourceLocaleV1, resourceDeliveryOrigin, resourcePublicLocalePath } from '@powerformer/prism-client/contract';
-import { testEndpoints } from '../shared/test-endpoints.ts';
-import { PRISM_DEFAULT_CHANNEL as channel } from '../shared/prism-pricing.ts';
+// Rainbow (M1-B, RAI-13): the official price / model-catalog CMS client used the private,
+// UNLICENSED package @powerformer/prism-client. That package is no longer shipped.
+// Price pages and online top-up come back with M4 and will read Rainbow's own backend.
+// Until then every read fails, and callers fall back to their bundled defaults (they already
+// handle a failed read that way).
+export interface PricingResourceClient {
+  resource<T>(id: string, options: { locale: string; parse: (raw: unknown) => T }): Promise<{ data: T; meta: { version: string | null; schemaVersion?: number | null } }>;
+}
 
-export function pricingClient(environment: 'dev' | 'prod') {
-  const timeoutMs = 8_000;
-  // The SDK fixes its dev hostname. Keep its full fallback chain on the native
-  // origin, but never send a custom QA deployment's requests to that default.
-  if (environment === 'prod' || testEndpoints.prism === resourceDeliveryOrigin('dev')) {
-    return new Prism({
-      environment, visibility: 'public', channel, localeFetchOrder: ['direct', 'manifest', 'bundle'],
-      timeoutMs, maxAttempts: 1,
-    });
-  }
+export function pricingClient(_environment: 'dev' | 'prod'): PricingResourceClient {
   return {
-    async resource<T>(id: string, { locale, parse }: { locale: string; parse: (raw: unknown) => T }) {
-      const url = new URL(resourcePublicLocalePath(id, channel, locale), testEndpoints.prism);
-      const response = await fetch(url, {
-        credentials: 'omit', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(timeoutMs),
-      });
-      if (!response.ok) throw new Error('QA pricing resource unavailable');
-      const doc = parseResourceLocaleV1(await response.json());
-      if (doc.resourceId !== id || doc.environment !== environment || doc.channel !== channel || doc.locale !== locale) {
-        throw new Error('QA pricing resource identity mismatch');
-      }
-      return { data: parse(doc.content), meta: doc };
+    async resource() {
+      throw new Error('Online pricing is not available in this build.');
     },
   };
 }
