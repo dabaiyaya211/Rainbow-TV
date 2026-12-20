@@ -46,5 +46,11 @@ jobs:
       - name: Type check
         run: npm run typecheck
 
+      - name: Build the web UI (browser tests load web/dist)
+        run: npm run build
+
+      # Live-provider tests need a real upstream key and network; they are never run in CI
+      # (no real paid generation, no secrets). Everything else runs.
       - name: Automated tests
-        run: npm test
+        run: npm test -- --test-skip-pattern="Live Provider Gate" --test-skip-pattern="SC-03, SC-04" --test-skip-pattern="SC-07 live"
+
