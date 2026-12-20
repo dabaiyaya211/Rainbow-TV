@@ -1,3 +1,4 @@
+import { BRAND } from '../../../shared/brand.ts';
 import { jaStageActors, koStageActors } from './stage3d.ts';
 import { en as enBase } from './en.ts';
 import { zh as zhBase } from './zh.ts';
@@ -14,7 +15,7 @@ const jaNavigation = {
   cloudBalanceLabel: 'クラウド残高', apiBalanceLabel: 'API 残高',
   home: 'ホーム', projects: 'プロジェクト', assets: '素材', plugins: 'プラグイン',
   community: 'コミュニティ', academy: 'アカデミー', featured: 'おすすめ', challenge: 'クリエイターチャレンジ',
-  language: '言語', feedback: 'フィードバック', settings: '設定', signIn: 'OpenDesign でログイン',
+  language: '言語', feedback: 'フィードバック', settings: '設定', signIn: `${BRAND.accountName} でログイン`,
   signOut: 'ログアウト', byokMode: 'ローカル API キー', help: 'ヘルプ', shortcuts: 'ショートカット',
   darkMode: 'ダークモード', lightMode: 'ライトモード', newProject: '新規プロジェクト', projectSwitcher: 'プロジェクトを切り替える',
 } satisfies Partial<Record<keyof typeof en.app, string>>;
@@ -22,7 +23,7 @@ const koNavigation = {
   cloudBalanceLabel: '클라우드 잔액', apiBalanceLabel: 'API 잔액',
   home: '홈', projects: '프로젝트', assets: '에셋', plugins: '플러그인',
   community: '커뮤니티', academy: '아카데미', featured: '추천', challenge: '크리에이터 챌린지',
-  language: '언어', feedback: '피드백', settings: '설정', signIn: 'OpenDesign으로 로그인',
+  language: '언어', feedback: '피드백', settings: '설정', signIn: `${BRAND.accountName}으로 로그인`,
   signOut: '로그아웃', byokMode: '로컬 API 키', help: '도움말', shortcuts: '단축키',
   darkMode: '다크 모드', lightMode: '라이트 모드', newProject: '새 프로젝트', projectSwitcher: '프로젝트 전환',
 } satisfies Partial<Record<keyof typeof en.app, string>>;

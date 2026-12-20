@@ -121,20 +121,20 @@ describe('OpenDesign TV CLI (opentv)', () => {
     }
   });
 
-  it('prefers the current install and discovers historical macOS and Linux locations', async () => {
+  it('finds the current install without launching upstream apps', async () => {
     const current = BRAND.internal.macBundleBaseName + '.app';
     const find = (platform: NodeJS.Platform, paths: string[]) =>
       discoverDesktopAppPath({ platform, env: {}, exists: candidate => paths.includes(candidate) });
     for (const bundle of BRAND.legacy.macBundleNames) {
       const previous = path.join('/Applications', bundle);
       const user = path.join(os.homedir(), 'Applications', current);
-      assert.equal(await find('darwin', [previous]), previous);
+      assert.equal(await find('darwin', [previous]), null);
       if (bundle !== current) assert.equal(await find('darwin', [previous, user]), user);
     }
     for (const name of BRAND.legacy.displayNames) {
       const previous = path.join('/opt', name, 'opentv');
-      const preferred = path.join('/opt', BRAND.displayName, 'opentv');
-      assert.equal(await find('linux', [previous]), previous);
+      const preferred = path.join('/opt', BRAND.displayName, BRAND.internal.linuxExecutableName);
+      assert.equal(await find('linux', [previous]), null);
       assert.equal(await find('linux', [previous, preferred]), preferred);
     }
   });
@@ -761,7 +761,7 @@ describe('OpenDesign TV CLI (opentv)', () => {
     assert.equal((dirImport.payload?.error as { code?: string })?.code, 'INVALID_FILE');
   });
 
-  it('installs managed ~/.opentv/bin/opentv shim and installs opentv-cli skill without altering host MCP configs', async (t) => {
+  it('installs managed ~/.rainbowtv/bin/rainbowtv shim and installs opentv-cli skill without altering host MCP configs', async (t) => {
     const tmpRoot = await mkdtemp(path.join(os.tmpdir(), 'opentv-cli-shim-'));
     const fakeHome = path.join(tmpRoot, 'home');
     const opentvHome = path.join(fakeHome, '.opentv');
@@ -785,7 +785,7 @@ describe('OpenDesign TV CLI (opentv)', () => {
     // Pre-create a dangling symlink in localBin to verify safe replacement (no EEXIST crash)
     if (process.platform !== 'win32') {
       await mkdir(localBin, { recursive: true });
-      await symlink(path.join(tmpRoot, 'does-not-exist'), path.join(localBin, 'opentv'));
+      await symlink(path.join(tmpRoot, 'does-not-exist'), path.join(localBin, BRAND.internal.cliCommand));
     }
 
     const shim = await installManagedCliShim({
@@ -848,7 +848,7 @@ describe('OpenDesign TV CLI (opentv)', () => {
     );
 
     if (process.platform !== 'win32') {
-      assert.equal(shim.linkedPath, path.join(localBin, 'opentv'));
+      assert.equal(shim.linkedPath, path.join(localBin, BRAND.internal.cliCommand));
       assert.equal(existsSync(shim.linkedPath!), true);
       const mode = (await stat(shim.shimPath)).mode & 0o111;
       assert.ok(mode !== 0, 'POSIX shim should be executable');
@@ -915,7 +915,7 @@ describe('OpenDesign TV CLI (opentv)', () => {
     });
     const winCmdSource = await readFile(winShim.cmdShimPath!, 'utf8');
     assert.ok(winCmdSource.includes('OPENTV_APP_VERSION=0.1.5'));
-    const winPosixSource = await readFile(path.join(homeWin, 'bin', 'opentv'), 'utf8');
+    const winPosixSource = await readFile(path.join(homeWin, 'bin', BRAND.internal.cliCommand), 'utf8');
     assert.ok(winPosixSource.includes("OPENTV_APP_VERSION='0.1.5'"));
     const winState = JSON.parse(
       await readFile(path.join(homeWin, 'cli-state.json'), 'utf8'),

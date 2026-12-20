@@ -30,6 +30,7 @@ export default defineConfig({
         const json = (value: unknown) => JSON.stringify(value).replaceAll('<', '\\u003c');
         const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
         return html
+          .replaceAll('__BRAND_MAINTAINER__', () => escape(BRAND.maintainer))
           .replaceAll('__OPENTV_DISPLAY_NAME__', () => escape(BRAND.displayName))
           .replaceAll('__OPENTV_KEYWORDS__', () => escape(BRAND_KEYWORDS))
           .replaceAll('__OPENTV_HOST__', BRAND_HOST)

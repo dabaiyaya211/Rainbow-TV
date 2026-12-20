@@ -4784,7 +4784,7 @@ function createAppStore(
       ? formatUserError(sanitizedMessage, get().locale, { context: 'toast' })
       : sanitizedMessage;
     if (shouldFormat && displayMessage !== message) {
-      console.warn('[OpenTV error]', message);
+      console.warn(`[${BRAND.displayName} error]`, message);
     }
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const previous = get().toasts.find(t => !billing && !t.billing && t.kind === kind && t.message === displayMessage);

@@ -80,7 +80,7 @@ if (existsSync(logs)) app.setPath('logs', logs);
 // Electron 43 takes the macOS Keychain service and Linux password store name
 // from app.name during PostCreateMainMessageLoop, before ready.
 if (platform !== 'win32') app.setName(profileName);
-if (platform === 'win32' && app.isPackaged) app.setAppUserModelId(isolated ? 'io.opentv.desktop.candidate' : 'io.opentv.desktop');
+if (platform === 'win32' && app.isPackaged) app.setAppUserModelId(isolated ? BRAND.internal.candidateAppId : BRAND.internal.appId);
 
 function resolveAppRoot(): string {
   const resourcesPath = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath;
@@ -105,13 +105,13 @@ if (!singleLock || toastLaunch) {
 
 const appRoot = resolveAppRoot();
 const env = process.env;
-const projectsDir = env.OPENTV_PROJECTS_DIR?.trim() || path.join(os.homedir(), 'OpenTVProjects');
+const projectsDir = env.OPENTV_PROJECTS_DIR?.trim() || path.join(os.homedir(), BRAND.internal.defaultProjectsDirName);
 const updateCache = app.isPackaged && updateCacheRoot(os.homedir(), platform, updateChannel, env);
 const storage = initializeStorage({
   updates: updateCache ? { root: updateCache, canClean: () => updates?.canCleanCache() ?? false, reserve: () => updates!.reserveCache() } : undefined,
   home: os.homedir(), temp: os.tmpdir(), profile, logs,
   projects: path.resolve(appRoot, projectsDir),
-  cache: path.resolve(appRoot, env.OPENTV_TEMPLATE_CACHE_DIR?.trim() || path.join(os.homedir(), '.opentv', 'cache'),
+  cache: path.resolve(appRoot, env.OPENTV_TEMPLATE_CACHE_DIR?.trim() || path.join(os.homedir(), BRAND.internal.homeDirName, 'cache'),
     API_ENV === 'test' ? 'test' : '.'),
   runtime: resolveRuntimeStatePath(),
 });

@@ -1,3 +1,4 @@
+import { BRAND } from '../../shared/brand.ts';
 import os from 'node:os';
 import path from 'node:path';
 import { desktopEnvironment } from '../../shared/api-environment.ts';
@@ -5,7 +6,7 @@ import { resolveIsolatedDesktopHome } from '../config-path.ts';
 
 export function resolveOpenTvHome(env: NodeJS.ProcessEnv = process.env): string {
   const custom = env.OPENTV_HOME?.trim();
-  return path.resolve(custom || path.join(os.homedir(), '.opentv'));
+  return path.resolve(custom || path.join(os.homedir(), BRAND.internal.homeDirName));
 }
 
 export function resolveRuntimeStatePath(env: NodeJS.ProcessEnv = process.env): string {

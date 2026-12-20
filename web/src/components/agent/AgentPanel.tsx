@@ -992,8 +992,8 @@ export const AgentPanel: React.FC<{ dock: 'sidebar' | 'floating' }> = ({ dock })
               : 'Loading models…'
             : signIn
               ? ctx.isZh
-                ? '请先登录 OpenDesign 账号。'
-                : 'Sign in to OpenDesign first.'
+                ? `请先登录 ${BRAND.accountName} 账户。`
+                : `Sign in to ${BRAND.accountName} first.`
               : ctx.needsSelection
                 ? ctx.isZh
                   ? '请先选择可用模型。'

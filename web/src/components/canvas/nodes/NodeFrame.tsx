@@ -1,3 +1,4 @@
+import { BRAND } from '../../../../../shared/brand.ts';
 import { mediaLimitMessage, sanitizeUserErrorMessage } from '@shared/media-limit';
 import { displayNodeLabel } from '@/utils/nodeVisuals';
 import { animateSpinner } from '@/utils/animateSpinner';
@@ -158,7 +159,7 @@ export const NodeFrame: React.FC<NodeFrameProps> = ({
     s.getActiveProject()?.videoOrders?.some(order => order.canvasId === s.activeCanvasId &&
       order.nodeId === id && (order.status === 'pending' || order.status === 'succeeded')));
   const errorSummary = data.errorCode === 'auth_expired'
-    ? isZh ? 'OpenDesign 登录已过期，提示词已保留' : 'OpenDesign session expired (prompt preserved)'
+    ? isZh ? `${BRAND.accountName} 登录已过期，提示词已保留` : `${BRAND.accountName} session expired (prompt preserved)`
     : errorMessage || (isZh ? '生成失败，请重试' : 'Generation failed. Try again.');
   const isStale = data.status === 'completed' && data.stale === true;
   const nodeSnapshot = useMemo(

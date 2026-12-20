@@ -1,3 +1,4 @@
+import { BRAND } from '../../../shared/brand.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { execFile } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
@@ -7,7 +8,7 @@ import { promisify } from 'node:util';
 import { renameWithRetry } from '../../rename-with-retry.ts';
 import { SwitchError } from '../error.ts';
 
-export const stateDir = (home: string) => path.join(home, '.opentv', 'agent-models');
+export const stateDir = (home: string) => path.join(home, BRAND.internal.homeDirName, 'agent-models');
 export const hash = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');
 
 // Shared by transaction writes and MCP host setup in the same async task.

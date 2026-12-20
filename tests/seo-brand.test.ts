@@ -1,4 +1,4 @@
-import { BRAND, BRAND_HOST, BRAND_KEYWORDS, DISPLAY_NAMES, LEGACY_STORAGE_PREFIXES, resolveGitHubRepository } from '../shared/brand.ts';
+import { BRAND, BRAND_HOST, BRAND_KEYWORDS, DISPLAY_NAMES, LEGACY_STORAGE_PREFIXES } from '../shared/brand.ts';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { glob, mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -200,21 +200,13 @@ test('Studio runtime SEO TDK, ?lang=en switch, theme-color, and Settings title i
   {
     const { url } = await handle.listen(0, '127.0.0.1');
     const page = await browser.newPage();
-    const repository = resolveGitHubRepository(process.env);
-    // Keep the settings and metadata checks independent of GitHub availability.
+    const githubRequests: string[] = [];
     await page.setRequestInterception(true);
-    page.on('request', (request) => {
-      if (request.url() === `https://api.github.com/repos/${repository}`) {
-        void request.respond({
-          contentType: 'application/json',
-          headers: { 'Access-Control-Allow-Origin': '*' },
-          body: JSON.stringify({ stargazers_count: 42 }),
-        });
-      } else if (request.url().startsWith('https://api.github.com/')) {
+    page.on('request', request => {
+      if (request.url().includes('api.github.com/') || request.url().includes('/github-stars')) {
+        githubRequests.push(request.url());
         void request.abort();
-      } else {
-        void request.continue();
-      }
+      } else void request.continue();
     });
     const consoleErrors: string[] = [];
     const pageErrors: string[] = [];
@@ -233,8 +225,8 @@ test('Studio runtime SEO TDK, ?lang=en switch, theme-color, and Settings title i
     await page.goto(`${url}/?lang=zh`, { waitUntil: 'domcontentloaded', timeout: 30_000 });
     await page.waitForSelector('[data-testid="home-view"]', { timeout: 15_000 });
 
-    assert.equal(await page.$eval('[data-testid="github-stars-link"]', link => link.getAttribute('href')),
-      `https://github.com/${repository}`);
+    assert.equal(await page.$('[data-testid="github-stars-link"]'), null);
+    assert.deepEqual(githubRequests, []);
 
     const zhMeta = await page.evaluate(() => {
       const getMeta = (attr: 'name' | 'property', key: string) =>
@@ -261,7 +253,7 @@ test('Studio runtime SEO TDK, ?lang=en switch, theme-color, and Settings title i
 
     assert.ok(zhMeta.title.includes(BRAND.displayName), `Unexpected zh title: ${zhMeta.title}`);
     assert.ok(
-      zhMeta.title.includes('Open-Source Alternative to Higgsfield & LibTV'),
+      zhMeta.title.includes('无限画布 AI 视频工作站'),
       `Unexpected zh title: ${zhMeta.title}`,
     );
     assert.ok(!zhMeta.description.includes('开源版'), `zh description should say 开源替代, got: ${zhMeta.description}`);
@@ -314,7 +306,7 @@ test('Studio runtime SEO TDK, ?lang=en switch, theme-color, and Settings title i
     assert.equal(enMeta.lang, 'en');
     assert.ok(enMeta.keywords.startsWith(BRAND_KEYWORDS + ','));
     assert.ok(
-      enMeta.title.includes('Open-Source Alternative to Higgsfield & LibTV'),
+      enMeta.title.includes('AI Video Studio'),
       `Unexpected en title: ${enMeta.title}`,
     );
     assert.equal(enMeta.ogLocale, 'en_US');

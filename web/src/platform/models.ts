@@ -1,3 +1,4 @@
+import { BRAND } from '../../../shared/brand.ts';
 import { agentProviderModelId } from '../../../shared/agent-model-id.ts';
 import { DEFAULT_MODEL_BY_MODALITY } from '../../../shared/model-presets.ts';
 import { canonicalizeImageMode, canonicalizeVideoMode, isModelAvailable, selectMediaModel } from '../../../shared/model-capabilities.ts';
@@ -182,7 +183,7 @@ export function textModelOptions(models: ModelDescriptor[], surface: 'home' | 'a
     names.add(m.displayName);
   }
   return models.map((m) => {
-    const detail = surface === 'home' ? m.priceLabel : m.providerKind === 'opendesign-account' ? 'OpenDesign' : '';
+    const detail = surface === 'home' ? m.priceLabel : m.providerKind === 'opendesign-account' ? BRAND.accountName : '';
     const provider = duplicates.has(m.id) || duplicates.has(m.displayName) ? ` (${m.providerId})` : '';
     return { value: modelKey(m), label: m.displayName + provider + (detail ? ` (${detail})` : '') };
   });

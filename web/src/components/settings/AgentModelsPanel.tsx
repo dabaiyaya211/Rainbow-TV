@@ -39,8 +39,8 @@ function errorCode(error: unknown) {
 
 function describeError(code: string | undefined, zh: boolean) {
   switch (code) {
-    case 'not_signed_in': return zh ? '请先登录 OpenDesign GO。' : 'Sign in to OpenDesign GO first.';
-    case 'key_missing': return zh ? '请重新授权 OpenDesign GO。' : 'Reauthorize OpenDesign GO to continue.';
+    case 'not_signed_in': return zh ? `请先登录 ${BRAND.accountName} 账户。` : `Sign in to ${BRAND.accountName} first.`;
+    case 'key_missing': return zh ? `请重新授权 ${BRAND.accountName}。` : `Reauthorize ${BRAND.accountName} to continue.`;
     case 'unsupported': return zh ? '此 Agent 暂不支持切换。' : 'This Agent does not support switching.';
     case 'conflict': return zh ? '配置已变动，请刷新后重试。' : 'Configuration changed. Refresh and try again.';
     case 'preview_expired': return zh ? '预览已过期，请重新预览。' : 'Preview expired. Preview the changes again.';
@@ -183,7 +183,7 @@ export function AgentModelsPanel({ status, setStatus }: {
       <div className="otv-sc-page-header otv-sc-page-header--with-icon">
         <ProviderAvatar providerId="opendesign" size="lg" />
         <div>
-          <h1 className="otv-sc-page-title">OpenDesign GO</h1>
+          <h1 className="otv-sc-page-title">{BRAND.accountName}</h1>
           <p className="otv-sc-page-desc">
             {zh ? '为本机 Agent 切换默认模型。终端中也会生效，可随时恢复原配置。'
               : 'Change default models on this computer, including in the terminal. Restore your original settings anytime.'}
@@ -239,7 +239,7 @@ export function AgentModelsPanel({ status, setStatus }: {
             {agent.state !== 'switched' && (
               <Button variant="primary" disabled={busy || !!authError || !agent.installed || !['original', 'drifted'].includes(agent.state)}
                 onClick={() => setSelected(agent)}>
-                {zh ? '使用 OpenDesign GO' : 'Use OpenDesign GO'}
+                {zh ? `使用 ${BRAND.accountName}` : `Use ${BRAND.accountName}`}
               </Button>
             )}
           </div>
@@ -350,12 +350,12 @@ function SwitchDialog({ agent, zh, onClose, onAuthError, onEnabled }: SwitchDial
       {preview ? (
         <>
           <p>{zh
-            ? `将把这台电脑上 ${agent.displayName} 的默认模型改为 ${model}（OpenDesign GO），终端里也会生效。可随时恢复原配置。`
-            : `This changes the default model for ${agent.displayName} on this computer to ${model} (OpenDesign GO), including in the terminal. You can restore the original configuration anytime.`}</p>
+            ? `将把这台电脑上 ${agent.displayName} 的默认模型改为 ${model}（${BRAND.accountName}），终端里也会生效。可随时恢复原配置。`
+            : `This changes the default model for ${agent.displayName} on this computer to ${model} (${BRAND.accountName}), including in the terminal. You can restore the original configuration anytime.`}</p>
           <div className="otv-go-notice">
             <div>{zh ? '套餐额度用完后，会从钱包按量扣费。' : 'Once your plan allowance runs out, usage will be charged to your wallet.'}</div>
             {agent.id === 'antigravity' && (
-              <div>{zh ? '使用 OpenDesign GO 期间，Antigravity 无法使用 Google 登录。' : 'Google sign-in is unavailable in Antigravity while using OpenDesign GO.'}</div>
+              <div>{zh ? `使用 ${BRAND.accountName} 期间，Antigravity 无法使用 Google 登录。` : `Google sign-in is unavailable in Antigravity while using ${BRAND.accountName}.`}</div>
             )}
             {preview.warnings.map((warning, i) => <div key={i}>{warning}</div>)}
           </div>
@@ -378,7 +378,7 @@ function SwitchDialog({ agent, zh, onClose, onAuthError, onEnabled }: SwitchDial
         </>
       ) : (
         <label className="otv-sc-field">
-          <span>{zh ? 'OpenDesign GO 模型' : 'OpenDesign GO model'}</span>
+          <span>{zh ? `${BRAND.accountName} 模型` : `${BRAND.accountName} model`}</span>
           <select className="otv-sc-input" value={model} disabled={busy || !models.length}
             onChange={(event) => setModel(event.target.value)}>
             {!models.length && <option value="">{error ? '—' : zh ? '加载中…' : 'Loading…'}</option>}

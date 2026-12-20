@@ -25,11 +25,11 @@ describe('createOpenDesignTaskFailureError', () => {
     assert.equal(extractRequiredCredits(err.message), 395);
     assert.equal(
       formatUserError(err.message, 'zh-CN', { errorCode: 'insufficient_balance', context: 'node' }),
-      'OpenDesign 积分不足（本次需 395 积分），本次未扣费',
+      'Rainbow 积分不足（本次需 395 积分），本次未扣费',
     );
     assert.equal(
       formatUserError(err.message, 'en-US', { errorCode: 'insufficient_balance', context: 'node' }),
-      'Not enough OpenDesign credits (395 required, not charged)',
+      'Not enough Rainbow credits (395 required, not charged)',
     );
   });
 
@@ -74,7 +74,7 @@ describe('formatUserError', () => {
     const raw =
       'OpenDesign task failed: {"code":"insufficient_balance","message":"Required credits: 395.","retryable":true}';
     const zh = formatUserError(raw, 'zh-CN', { context: 'node' });
-    assert.equal(zh, 'OpenDesign 积分不足（本次需 395 积分），本次未扣费');
+    assert.equal(zh, 'Rainbow 积分不足（本次需 395 积分），本次未扣费');
     assert.ok(!zh.includes('{'));
     assert.ok(!zh.includes('insufficient_balance'));
   });
@@ -86,11 +86,11 @@ describe('formatUserError', () => {
     );
     assert.equal(
       formatUserError('OpenDesign account is not signed in', 'zh-CN'),
-      '尚未登录 OpenDesign，请先点击登录',
+      '尚未登录 Rainbow 账户，请先点击登录',
     );
     assert.equal(
       formatUserError('OpenDesign image submit HTTP 401: session expired', 'zh-CN'),
-      'OpenDesign 登录已过期，当前画布与提示词已保留',
+      'Rainbow 登录已过期，当前画布与提示词已保留',
     );
     assert.equal(
       formatUserError('OpenDesign image submit HTTP 429: too many requests', 'zh-CN'),
@@ -177,7 +177,7 @@ describe('formatUserError', () => {
   });
 
   it('formats Tier 4 archives and blocks unknown raw JSON/HTTP leakage while keeping clean Chinese messages', () => {
-    for (const brand of ['OpenDesign TV', 'OpenTV']) {
+    for (const brand of ['OpenDesign TV', 'OpenTV', 'RainbowTV']) {
       assert.equal(
         formatUserError('Invalid ' + brand + ' archive: missing project.json', 'zh-CN'),
         '项目压缩包格式无效或超出大小限制，请重新导出后再导入',

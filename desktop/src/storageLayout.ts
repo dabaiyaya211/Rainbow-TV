@@ -1,3 +1,4 @@
+import { BRAND } from '../../shared/brand.ts';
 import { randomUUID } from 'node:crypto';
 import { lstatSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -7,7 +8,7 @@ import type { UpdateChannel } from './updatePolicy.ts';
 // scripts/update-channel.mjs. Neither the renderer nor layout.json picks a path.
 export function updateCacheRoot(home: string, platform: NodeJS.Platform, channel: UpdateChannel, env: NodeJS.ProcessEnv) {
   if (channel === 'none') return;
-  const name = channel === 'test' ? '@opentvdesktop-test-updater' : '@opentvdesktop-updater';
+  const name = `@${BRAND.slug}desktop${channel === 'test' ? '-test' : ''}-updater`;
   if (platform === 'darwin') return path.posix.join(home, 'Library', 'Caches', name);
   if (platform !== 'win32' || env.PORTABLE_EXECUTABLE_FILE || env.PORTABLE_EXECUTABLE_DIR) return;
   const base = env.LOCALAPPDATA || path.win32.join(home, 'AppData', 'Local');
@@ -26,7 +27,7 @@ export interface Paths {
 }
 
 export function storageLayout(paths: Paths) {
-  const data = path.join(paths.home, '.opentv');
+  const data = path.join(paths.home, BRAND.internal.homeDirName);
   return {
     formatVersion: 1,
     profile: paths.profile,

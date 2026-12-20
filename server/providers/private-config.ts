@@ -1,3 +1,4 @@
+import { BRAND } from '../../shared/brand.ts';
 import { chmod, lstat, mkdir } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -23,7 +24,7 @@ async function protectDirectory(dir: string) {
 // Check every managed component before recursive mkdir can follow a link.
 async function checkParents(dir: string) {
   const parent = path.dirname(dir);
-  if (parent !== dir && parent.split(path.sep).includes('.opentv')) await checkParents(parent);
+  if (parent !== dir && parent.split(path.sep).includes(BRAND.internal.homeDirName)) await checkParents(parent);
   return checkDirectory(dir);
 }
 
@@ -75,6 +76,6 @@ export async function writePrivateConfig(file: string, data: string, managed = t
 }
 
 export function managedConfigPath(file: string) {
-  const relative = path.relative(path.join(os.homedir(), '.opentv'), file);
+  const relative = path.relative(path.join(os.homedir(), BRAND.internal.homeDirName), file);
   return !path.isAbsolute(relative) && !relative.startsWith('..' + path.sep) && relative !== '..';
 }

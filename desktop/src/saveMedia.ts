@@ -1,3 +1,4 @@
+import { BRAND } from '../../shared/brand.ts';
 import { app, dialog, type BrowserWindow } from 'electron';
 import { randomUUID } from 'node:crypto';
 import { open, rename, rm } from 'node:fs/promises';
@@ -53,7 +54,7 @@ async function save(win: BrowserWindow, source: unknown, title: unknown, server:
       url.username || url.password || !file?.standalone) return false;
   const { extension } = file;
   const stem = title.trim().replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/^\.+/, '').slice(0, 72);
-  const name = mediaFilename(stem || 'OpenTV', extension);
+  const name = mediaFilename(stem || BRAND.displayName, extension);
   const { canceled, filePath } = await dialog.showSaveDialog(win, {
     defaultPath: defaultSavePath(name),
     filters: [{ name: extension.toUpperCase(), extensions: [extension] }],

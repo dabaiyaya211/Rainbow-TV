@@ -1,10 +1,9 @@
 import { BRAND } from '@shared/brand';
-import { visibleInterval } from '@/utils/visibleInterval';
 import { API_ENV } from '@shared/api-environment';
 import { Badge } from 'open-design-ui/badge';
 import { PortalContainer } from "../../productRoot";
 import { useWindowInsets } from './useWindowInsets';
-import { use, useEffect, useState } from 'react';
+import { use } from 'react';
 import RiArrowDownSLine from 'open-design-ui/icons/arrow-down-s-line';
 import RiArrowRightLine from 'open-design-ui/icons/arrow-right-line';
 import RiChat3Line from 'open-design-ui/icons/chat-3-line';
@@ -15,72 +14,16 @@ import { Button } from 'open-design-ui/button';
 import { Divider } from 'open-design-ui/divider';
 import { ProjectSwitcher } from '@/components/chrome/ProjectSwitcherEntry';
 import { IconButton } from 'open-design-ui/icon-button';
-import GitHubIcon from 'open-design-ui/icons/github-fill';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { buildWorkspacePath, parseWorkspacePath, pathToHomeTab } from '../../router/paths';
 import { confirmCanvasLeave, showPricing, useAppStore } from '../../store/useAppStore';
 import { useI18n } from '../../store/useI18n';
 import { trackUiClick } from '../../tracking/tracert';
 import { useElementViewed } from '../../tracking/useElementViewed';
-import {
-  OPENTV_GITHUB_REPOSITORY,
-  peekRepositoryStars,
-  readRepositoryStars,
-  STARS_REFRESH_MS,
-} from '../../utils/githubRepository';
 import { canOpenPricingPage } from '../billing/Billing';
-import { CommunityChat } from '../common/CommunityChat';
 import { OpenTvMark } from '../common/OpenTvMark';
 import { GlobalAccountMenu } from './GlobalAccountMenu';
 import { useProjectActions } from './ProjectActions';
-
-const compactStars = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
-
-function GitHubStarLink() {
-  const mounted = use(PortalContainer) !== undefined;
-  const locale = useAppStore((s) => s.locale);
-  const [stars, setStars] = useState(peekRepositoryStars);
-
-  useEffect(() => {
-    if (mounted) return;
-    let cancelled = false;
-    const refresh = () => {
-      if (document.visibilityState === 'hidden') return;
-      void readRepositoryStars().then((value) => {
-        if (!cancelled) setStars(value);
-      });
-    };
-    const stop = visibleInterval(refresh, STARS_REFRESH_MS);
-    return () => {
-      cancelled = true;
-      stop();
-    };
-  }, [mounted]);
-
-  const action = locale === 'zh-CN' ? `在 GitHub 上为 ${BRAND.displayName} 点 Star` : `Star ${BRAND.displayName} on GitHub`;
-  const label = stars === undefined ? action : `${action} · ${stars.toLocaleString(locale)}`;
-  return (
-    <a
-      className="otv-header-pill otv-github-stars"
-      data-odui-component="link-button"
-      data-icon-tooltip-side="bottom"
-      data-testid="github-stars-link"
-      href={OPENTV_GITHUB_REPOSITORY}
-      target="_blank"
-      rel="noopener noreferrer"
-      title={label}
-      aria-label={label}
-      onClick={() => trackUiClick('project_tab_bar', 'open_github')}
-    >
-      <GitHubIcon size={15} aria-hidden="true" />
-      {stars !== undefined && (
-        <span className="otv-github-stars-count" aria-hidden="true">
-          {compactStars.format(stars)}
-        </span>
-      )}
-    </a>
-  );
-}
 
 // Wrapped notices can take more than one title row. Keep the sibling toast stack
 // aligned across window resizing, language changes and live config updates.
@@ -291,8 +234,6 @@ export function ProjectTabBar() {
       <div className="otv-row1-right">
         {isHome && (
           <>
-            <CommunityChat header />
-            <GitHubStarLink />
           </>
         )}
 

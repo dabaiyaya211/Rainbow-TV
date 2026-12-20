@@ -9,7 +9,7 @@ module.exports = ({ platform = process.platform, env = process.env } = {}) => {
     appId: candidate ? internal.candidateAppId : internal.appId,
     // Builds require native media tools. On Windows Electron's toast activator
     // reads the PE ProductName (not app.name) to create or replace <name>.lnk.
-    // win.executableName separately pins OpenTV.exe for both channels.
+    // win.executableName separately pins the Windows executable for both channels.
     productName: platform === 'win32' ? name : internal.macBundleBaseName,
     copyright: brand.copyright,
     artifactName: artifact + '.${ext}',
@@ -26,9 +26,7 @@ module.exports = ({ platform = process.platform, env = process.env } = {}) => {
     protocols: [{ name, schemes: candidate ? internal.candidateDeepLinkSchemes : internal.deepLinkSchemes }],
     // A test install must never take over or uninstall the release associations.
     fileAssociations: candidate ? [] : [
-      { ext: 'odtv', mimeType: 'application/x-opendesign-tv' },
-      { ext: 'opendesign-tv.zip', mimeType: 'application/x-opendesign-tv-zip' },
-      { ext: 'opentv.zip', mimeType: 'application/x-opentv-zip' },
+      { ext: internal.primaryArchiveExt.slice(1), mimeType: `application/x-${brand.slug}-zip` },
     ].map(({ ext, mimeType }) => ({
       ext, mimeType, name: internal.winFileAssocProgIdPrefix + '.' + ext, description: brand.displayName + ' Project', role: 'Editor',
     })),

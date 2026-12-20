@@ -21,7 +21,7 @@ export interface BrandIconSpec {
  */
 export const BRAND_ICON_SPECS: Readonly<Record<string, BrandIconSpec>> = Object.freeze({
   opentv: { symbol: 'opentv' },
-  opendesign: { file: 'opendesign.svg', monochrome: true },
+  opendesign: { symbol: 'opentv' },
   atlascloud: { file: 'atlascloud.svg', monochrome: true },
   fal: { file: 'fal-color.svg' },
   wavespeed: { file: 'wavespeed.svg', monochrome: true },

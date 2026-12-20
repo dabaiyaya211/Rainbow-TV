@@ -27,8 +27,8 @@ const other = test ? 'https://open-design.ai' : 'https://web.qa.example.invalid'
 const go = test ? 'https://go.qa.example.invalid/' : 'https://go.open-design.ai/';
 const candidate = desktopEnvironment?.candidate;
 const { resolveRuntimeStatePath } = await import('../../server/mcp/runtime-path.ts');
-const runtimeDir = build === 'test-feed' ? path.join(os.homedir(), '.opentv', 'desktop-candidate', 'prod')
-  : candidate?.home ?? path.join(os.homedir(), '.opentv');
+const runtimeDir = build === 'test-feed' ? path.join(os.homedir(), '.rainbowtv', 'desktop-candidate', 'prod')
+  : candidate?.home ?? path.join(os.homedir(), '.rainbowtv');
 assert.equal(resolveRuntimeStatePath(), path.join(runtimeDir, 'runtime.json'));
 if (candidate || build === 'test-feed') {
   assert.equal(resolveRuntimeStatePath({ OPENTV_RUNTIME_PATH: 'shared' }), path.join(runtimeDir, 'runtime.json'));

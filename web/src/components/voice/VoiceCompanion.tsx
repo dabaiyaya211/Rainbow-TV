@@ -1,3 +1,4 @@
+import { BRAND } from '../../../../shared/brand.ts';
 import { getVoiceStatus, transcribeVoice, type VoiceStatus } from '../../api/voice';
 import { useI18n } from '../../store/useI18n';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -45,7 +46,6 @@ import type {
   TurnPlanResponse,
   VoiceAction,
 } from './openSkydiveTypes';
-
 const VAD_RMS_THRESHOLD = 0.013;
 const VAD_PEAK_MIN_RMS = 0.022;
 const VAD_MIN_SPEECH_CHUNKS = 4; // ~170ms sustained voice required to ignore keyboard/mouse clicks.
@@ -2843,7 +2843,7 @@ export function VoiceCompanion({ position, startListening, temporaryExpansion, o
       label: 'DeepSeek V4 Flash Vision',
       vendor: 'provider',
       group: 'opendesign',
-      groupLabel: 'OpenDesign 云端账号',
+      groupLabel: `${BRAND.accountName} 账户`,
       model: 'opendesign:deepseek-v4-flash-vision-exp',
       available: true,
       note: '极速看屏 · 推荐',
@@ -3299,8 +3299,8 @@ export function VoiceCompanion({ position, startListening, temporaryExpansion, o
                   className="otv-sk-ghost-btn otv-tip-below otv-tip-right"
                   data-tip={
                     isZh
-                      ? '前往总设置配置 OpenDesign 账号或自定义 API Key 供应商'
-                      : 'Configure OpenDesign account or custom BYOK API keys in Settings'
+                      ? `前往总设置配置 ${BRAND.accountName} 账户或自定义 API Key 供应商`
+                      : `Configure ${BRAND.accountName} account or custom BYOK API keys in Settings`
                   }
                   onClick={() => {
                     setOpen(false);

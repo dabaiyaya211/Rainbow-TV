@@ -43,11 +43,11 @@ import * as updateActivation from '../src/updateActivation.ts';
 import { testTrackingProfile } from './tracking-profile.mjs';
 
 const toastId = '4b2fa79e-7624-412d-a5bb-1a62063932e8';
-const toastUri = 'opentv-update://restart/' + toastId;
+const toastUri = 'rainbowtv-update://restart/' + toastId;
 // second-instance on NexuWin after a Notification Center click.
 const nexuWinArgv = ['C:\\Open TV\\OpenTV.exe', '--allow-file-access-from-files', '--source-app-id', '--', toastUri];
 
-const stable = 'https://releases.open-design.ai/opentv/desktop/stable/';
+const stable = 'https://updates.rainbowtv.invalid/rainbowtv/desktop/stable/';
 
 test('the packaged provider checks stable R2 feeds and resolves both Mac blockmaps', async () => {
   const { publish } = parse(await readFile(new URL('../electron-builder.yml', import.meta.url), 'utf8'));
@@ -81,8 +81,8 @@ async function nsisFixture(t, signatureError = null) {
   const appUpdateConfigPath = path.join(dir, 'app-update.yml');
   const { publish, nsis, win } = parse(await readFile(new URL('../electron-builder.yml', import.meta.url), 'utf8'));
   assert.equal(nsis.perMachine, false);
-  const publisherName = win.signtoolOptions?.publisherName;
-  requirePublisher(publisherName);
+  assert.throws(() => requirePublisher(win.signtoolOptions?.publisherName), /signing publisher/);
+  const publisherName = ['Test Publisher'];
   await writeFile(appUpdateConfigPath, JSON.stringify({ ...publish, publisherName, updaterCacheDirName: 'cache' }));
   const contents = Buffer.from('offline installer fixture');
   const url = `1.2.3/${BRAND.internal.updateFeedCompatArtifactPrefix}-1.2.3-win-x64-setup.exe`;
@@ -147,7 +147,7 @@ test('NSIS checks the stable artifact and its SHA-512 before arming silent insta
   assert.deepEqual(fixture.signatures, []);
   publish({ url, sha512 });
   await updates.check('scheduled');
-  assert.deepEqual(fixture.signatures, [['上海智启心源人工智能科技有限公司']]);
+  assert.deepEqual(fixture.signatures, [['Test Publisher']]);
   assert.deepEqual(calls.splice(0), [stable + url, 'ready 1.2.3']);
   fixture.quit(0);
   assert.deepEqual(calls, [[path.basename(url), ['--updated', '/S']]]);
@@ -533,7 +533,7 @@ test('skip dev, unsigned macOS and unpacked Linux', async () => {
 
 for (const platform of ['linux', 'win32']) {
   test(`portable ${platform} only prompts, never downloads or installs, and remembers a skipped version`, async t => {
-    const userData = await mkdtemp(path.join(os.tmpdir(), 'opentv-updates-'));
+    const userData = await mkdtemp(path.join(os.tmpdir(), 'rainbowtv-updates-'));
     t.after(() => rm(userData, { recursive: true, force: true }));
     const options = { platform, userData, env: { APPIMAGE: 'app', PORTABLE_EXECUTABLE_FILE: 'app.exe' } };
     const checked = ['load', 'check'];
@@ -803,7 +803,7 @@ describe('desktop update entry points', () => {
     env = { ...env, OPENTV_CONFIG_PATH: config };
     const appData = path.join(home, 'appData');
     const paths = new Map([['appData', appData], ['home', home]]);
-    const profileName = channel === 'test' || testApi ? 'OpenTV Test' : 'OpenTV';
+    const profileName = channel === 'test' || testApi ? 'RainbowTV Test' : 'RainbowTV';
     const profile = path.join(appData, profileName);
     // Exercise both a fresh profile and an upgrade missing Crashpad and logs.
     if (platform === 'win32') {
@@ -847,7 +847,7 @@ describe('desktop update entry points', () => {
         },
         setName(name) { names.push(name); },
         setAppUserModelId(id) {
-          assert.equal(id, profileName === 'OpenTV Test' ? 'io.opentv.desktop.candidate' : 'io.opentv.desktop');
+          assert.equal(id, profileName === 'RainbowTV Test' ? 'com.rainbowai.rainbowtv.candidate' : 'com.rainbowai.rainbowtv');
         },
         async getApplicationInfoForProtocol() {
           if (startup.protocol === false) throw new Error('not registered');
@@ -855,7 +855,7 @@ describe('desktop update entry points', () => {
         },
         isDefaultProtocolClient(scheme, exe, args) {
           assert.equal(platform, 'win32');
-          assert.equal(scheme, profileName === 'OpenTV Test' ? 'opentv-update-candidate' : 'opentv-update');
+          assert.equal(scheme, profileName === 'RainbowTV Test' ? 'rainbowtv-update-candidate' : 'rainbowtv-update');
           assert.equal(exe, 'C:\\Open TV\\OpenTV.exe');
           assert.deepEqual([...args], ['--']);
           return startup.protocol ?? true;
@@ -1392,7 +1392,7 @@ describe('desktop update entry points', () => {
     for (const [args, route] of [
       [['--open-project', 'p1', '--open-canvas', 'c1'], '/projects/p1/canvas/c1'],
       [['--open-view=settings'], '/settings/providers'],
-      [['--', 'opendesign-tv://open?project=p2'], '/projects/p2/canvas'],
+      [['--', 'rainbowtv://open?project=p2'], '/projects/p2/canvas'],
     ]) {
       app.emit('second-instance', {}, ['opentv', ...args], process.cwd());
       await new Promise(resolve => setImmediate(resolve));
@@ -1405,7 +1405,7 @@ describe('desktop update entry points', () => {
     for (const [locale, prefix] of [['en-US', 'Could not open link'], ['zh-CN', '无法打开链接'],
       ['ja-JP', 'リンクを開けませんでした'], ['ko-KR', '링크를 열 수 없습니다']]) {
       const { app, errors } = await desktopFixture(t, 'darwin', false, 'show', {}, locale);
-      app.emit('open-url', { preventDefault() {} }, 'opendesign-tv://open?project=x');
+      app.emit('open-url', { preventDefault() {} }, 'rainbowtv://open?project=x');
       await new Promise(resolve => setImmediate(resolve));
       assert.ok(errors[0]?.startsWith(prefix), errors[0]);
       assert.match(errors[0], /ERR_ABORTED/);
@@ -2147,7 +2147,7 @@ describe('desktop update entry points', () => {
       [nexuWinArgv, { updateToast: toastUri }],
       [nexuWinArgv, undefined],
       [nexuWinArgv, {}],
-      [['OpenTV.exe', '--source-app-id=io.opentv.desktop', '--original-process-start-time=13419045140000000',
+      [['OpenTV.exe', '--source-app-id=com.rainbowai.rainbowtv', '--original-process-start-time=13419045140000000',
         '--allow-file-access-from-files', '--', toastUri], { updateToast: toastUri }],
       [['OpenTV.exe', '--original-process-start-time', '--', toastUri], undefined],
     ]) {
@@ -2165,7 +2165,7 @@ describe('desktop update entry points', () => {
     const f = await desktopFixture(t, 'win32', false, 'show', {}, 'system', { channel: 'test' });
     f.result.resolve({ ...requiredOffer, updateInfo: { version: '0.1.1' } });
     await f.updates.check('startup');
-    const uri = 'opentv-update-candidate://restart/' + toastId;
+    const uri = 'rainbowtv-update-candidate://restart/' + toastId;
     assert.ok(f.toast.toastXml.includes('launch="' + uri + '"'));
     f.app.emit('second-instance', {}, nexuWinArgv, '', { updateToast: toastUri });
     await new Promise(resolve => setImmediate(resolve));
@@ -2187,25 +2187,25 @@ describe('desktop update entry points', () => {
       const { toast, activate } = fixture;
       assert.match(toast.toastXml, /activationType="protocol"/);
       const uri = toast.toastXml.match(/launch="([^"]+)"/)[1];
-      assert.equal(uri, 'opentv-update://restart/' + toast.id);
-      second('opentv-update://restart/stale');
+      assert.equal(uri, 'rainbowtv-update://restart/' + toast.id);
+      second('rainbowtv-update://restart/stale');
       second(uri + '?other');
-      second('opentv-update://open/' + toast.id);
+      second('rainbowtv-update://open/' + toast.id);
       second(uri + '#extra');
       second(uri, uri);
-      second(uri, 'opentv-update://restart/stale');
+      second(uri, 'rainbowtv-update://restart/stale');
       second('--extra-switch', uri);
       second(uri, '--open-project=other');
       second(uri, 'bundle.opentv.zip');
-      second(uri.replace('opentv', 'OpenTV'), '--open-view=home');
+      second(uri.replace('rainbowtv', 'RainbowTV'), '--open-view=home');
       second(uri.toUpperCase());
       second('--', uri);
-      app.emit('second-instance', {}, ['OpenTV.exe', 'OpenTV-Update:bad', '--open-project=other']);
+      app.emit('second-instance', {}, ['OpenTV.exe', 'RainbowTV-Update:bad', '--open-project=other']);
       for (const args of [
         [uri], ['--extra', '--', uri], ['--source-app-id', uri], ['--source-app-id', '--source-app-id', '--', uri],
         ['--allow-file-access-from-files=true', '--', uri], ['--source-app-id=' + uri, '--', uri],
         ['--original-process-start-time=bad', '--', uri], ['--', uri, uri], ['--', uri, '--source-app-id'],
-        ['--', uri, 'opendesign-tv://open?project=p2'], ['--', uri + '?extra'], ['--', uri.toUpperCase()],
+        ['--', uri, 'rainbowtv://open?project=p2'], ['--', uri + '?extra'], ['--', uri.toUpperCase()],
       ]) {
         for (const data of [undefined, { updateToast: uri }]) {
           app.emit('second-instance', {}, ['OpenTV.exe', ...args], '', data);
@@ -2240,7 +2240,7 @@ describe('desktop update entry points', () => {
   test('Windows protocol processes exit after the lock without starting the app, including cold starts', async t => {
     for (const lock of [true, false]) {
       for (const args of [[toastUri], [toastUri, toastUri], [toastUri, '--open-project=other'],
-        ['--extra', toastUri], ['OpenTV-UpDate:bad'], ['opentv-update:'], ['opentv-update://restart/stale']]) {
+        ['--extra', toastUri], ['RainbowTV-UpDate:bad'], ['rainbowtv-update:'], ['rainbowtv-update://restart/stale']]) {
         const argv = ['OpenTV.exe', '--', ...args];
         const { forwarded } = await desktopFixture(t, 'win32', false, 'show', {}, 'system', { argv, lock });
         assert.deepEqual(forwarded, { updateToast: args.length === 1 && args[0] === toastUri ? toastUri : null });
@@ -2293,17 +2293,17 @@ describe('desktop update entry points', () => {
       getApplicationInfoForProtocol: async () => ({ path: exe.toLowerCase() }),
       isDefaultProtocolClient: () => true,
     };
-    assert.equal(await updateActivation.ownsUpdateProtocol(handler, exe, 'opentv-update', async () => assert.fail('HKCU command matched')), true);
+    assert.equal(await updateActivation.ownsUpdateProtocol(handler, exe, 'rainbowtv-update', async () => assert.fail('HKCU command matched')), true);
     handler.isDefaultProtocolClient = () => false;
-    assert.equal(await updateActivation.ownsUpdateProtocol(handler, exe, 'opentv-update', async () => command), true);
+    assert.equal(await updateActivation.ownsUpdateProtocol(handler, exe, 'rainbowtv-update', async () => command), true);
     for (const value of [command + ' --extra', command.replace(' -- ', ' '), command.replace('安装', 'other'), '']) {
-      assert.equal(await updateActivation.ownsUpdateProtocol(handler, exe, 'opentv-update', async () => value), false);
+      assert.equal(await updateActivation.ownsUpdateProtocol(handler, exe, 'rainbowtv-update', async () => value), false);
     }
-    assert.equal(await updateActivation.ownsUpdateProtocol(handler, exe, 'opentv-update', async () => { throw new Error('denied'); }), false);
+    assert.equal(await updateActivation.ownsUpdateProtocol(handler, exe, 'rainbowtv-update', async () => { throw new Error('denied'); }), false);
     handler.getApplicationInfoForProtocol = async () => ({ path: 'C:\\Other\\OpenTV.exe' });
     for (const user of [true, false]) {
       handler.isDefaultProtocolClient = () => user;
-      assert.equal(await updateActivation.ownsUpdateProtocol(handler, exe, 'opentv-update', async () => command), false);
+      assert.equal(await updateActivation.ownsUpdateProtocol(handler, exe, 'rainbowtv-update', async () => command), false);
     }
   });
 
@@ -2342,7 +2342,7 @@ describe('desktop update entry points', () => {
     for (const env of [{ OPENTV_PROJECTS_DIR: custom }, {}]) {
       const { bridge, sidecarDir, result } = await desktopFixture(t, 'win32', false, 'show', env);
       result.resolve({ isUpdateAvailable: false });
-      assert.equal(sidecarDir, env.OPENTV_PROJECTS_DIR ?? path.join(os.homedir(), 'OpenTVProjects'));
+      assert.equal(sidecarDir, env.OPENTV_PROJECTS_DIR ?? path.join(os.homedir(), 'RainbowTVProjects'));
       assert.equal((await bridge.getAppInfo()).projectsDir, sidecarDir);
     }
   });
@@ -2367,7 +2367,7 @@ test('repeated quits wait for the same stop and allow the final quit through', a
 });
 
 test('both prompts only display bounded version labels', async t => {
-  const userData = await mkdtemp(path.join(os.tmpdir(), 'opentv-updates-'));
+  const userData = await mkdtemp(path.join(os.tmpdir(), 'rainbowtv-updates-'));
   t.after(() => rm(userData, { recursive: true, force: true }));
   for (const platform of ['linux', 'darwin']) {
     const options = { platform, userData, accept: false, choice: 'later' };
@@ -2468,7 +2468,7 @@ test('only development sidecars mirror stdout and stderr, and restarts retain th
 test('redirects stay on the selected HTTPS channel, with flexible product names and strict payloads', () => {
   assert.equal(feedUrl('test'), stable.replace('stable/', 'test/'));
   assert.equal(trustedUpdateUrl(stable + 'latest.yml', 'test'), false);
-  assert.equal(trustedUpdateUrl('https://releases-cn.open-design.ai/new/test/latest.yml', 'test'), true);
+  assert.equal(trustedUpdateUrl('https://releases-cn.open-design.ai/new/test/latest.yml', 'test'), false);
   for (const url of ['blob:https://releases.open-design.ai/test/', 'http://releases.open-design.ai/test/', 'https://releases.open-design.ai.invalid/test/',
     'https://evil@releases.open-design.ai/test/', 'https://releases.open-design.ai/test/../stable/',
     'https://releases.open-design.ai/test/%2fstable', 'https://releases.open-design.ai:8080/test/']) {
@@ -2584,7 +2584,7 @@ test('the test build selects an isolated feed and updater cache', async t => {
   const config = parse(await readFile(path.join(dir, 'electron-builder.yml'), 'utf8'));
   assert.equal(config.publish.url, feedUrl('test'));
   assert.equal(config.publish.useMultipleRangeRequest, false);
-  assert.equal(JSON.parse(await readFile(path.join(dir, 'package.json'), 'utf8')).name, '@opentv/desktop-test');
+  assert.equal(JSON.parse(await readFile(path.join(dir, 'package.json'), 'utf8')).name, '@rainbowtv/desktop-test');
 });
 
 test('update readiness distinguishes running jobs, malformed replies and an unreachable service', async t => {

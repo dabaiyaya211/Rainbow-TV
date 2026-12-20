@@ -22,7 +22,7 @@ export function testLaunchTracking(desktopFixture) {
     assert.match(f.dialogs[0].detail, /Incident ID/);
   });
 
-  const link = 'opendesign-tv://open?project=proj-12345678';
+  const link = 'rainbowtv://open?project=proj-12345678';
   const settle = () => new Promise(resolve => setImmediate(resolve));
 
   test('cold launch on an existing profile includes initial protocol navigation only once', async t => {
@@ -220,7 +220,7 @@ export function testLaunchTracking(desktopFixture) {
   test('the protocol launch observes the destination document after queued navigation', async t => {
     const observed = [];
     const f = await desktopFixture(t, 'linux', false, 'silent', {}, 'system', {
-      observed, argv: ['app', 'opendesign-tv://open?project=proj-12345678'],
+      observed, argv: ['app', 'rainbowtv://open?project=proj-12345678'],
     });
     f.window.emit('ready-to-show');
     assert.deepEqual(observed, ['http://localhost/projects/proj-12345678/canvas']);

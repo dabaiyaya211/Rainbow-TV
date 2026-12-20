@@ -1,3 +1,4 @@
+import { BRAND } from '../../../shared/brand.ts';
 import { apiFetch } from '../api/transport';
 import { Button } from 'open-design-ui/button';
 import { IconButton } from 'open-design-ui/icon-button';
@@ -304,7 +305,7 @@ export default function PricingPage() {
         if (!preview) trackUiClick('pricing', 'contact_sales', {
           ...context, large_amount: valid && amount >= largeAmountThresholdUsd,
         });
-      }} target="_blank" rel="noopener noreferrer" href={`mailto:${cmsConfig.salesContactEmail}?subject=OpenTV%20team%20purchase`}>{t.contact} ↗</a>
+      }} target="_blank" rel="noopener noreferrer" href={`mailto:${cmsConfig.salesContactEmail}?subject=${BRAND.displayName}%20team%20purchase`}>{t.contact} ↗</a>
     </div>
     <h2>{t.rates}</h2>
     <Tabs variant="pill" size="sm" className="tv-categories otv-od-tabs-scroll"

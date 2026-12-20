@@ -1,3 +1,4 @@
+import { BRAND } from '../../../../shared/brand.ts';
 import {
   accountModality,
   accountVideoMode,
@@ -43,7 +44,6 @@ import type {
   ProviderConfig,
 } from '../../../../shared/types.ts';
 import type { ExpectedVideoSpecs, VideoSpec } from '../../../../shared/workflow-scope.ts';
-
 export type CatalogLoadStatus = 'idle' | 'loading' | 'ready' | 'error';
 export type CatalogAvailabilityState = 'loading' | 'error' | 'ready';
 
@@ -416,31 +416,31 @@ function formatExplicitByokReason(params: {
     if (modelLabel) {
       if (isDisabledWithKey) {
         return isZh
-          ? `当前模型「${modelLabel}」不在当前 OpenDesign 工作区目录中，且 ${providerName} 渠道已停用。请在设置中启用 ${providerName} 或切换其他可用模型。`
-          : `Model "${modelLabel}" is not available in your current OpenDesign workspace catalog and ${providerName} is disabled. Re-enable ${providerName} in Settings or switch to an available model.`;
+          ? `当前模型「${modelLabel}」不在当前 ${BRAND.accountName} 工作区目录中，且 ${providerName} 渠道已停用。请在设置中启用 ${providerName} 或切换其他可用模型。`
+          : `Model "${modelLabel}" is not available in your current ${BRAND.accountName} workspace catalog and ${providerName} is disabled. Re-enable ${providerName} in Settings or switch to an available model.`;
       }
       return isZh
-        ? `当前模型「${modelLabel}」不在当前 OpenDesign 工作区目录中，且尚未配置 ${providerName} API Key。`
-        : `Model "${modelLabel}" is not available in your current OpenDesign workspace catalog and ${providerName} has no API key configured.`;
+        ? `当前模型「${modelLabel}」不在当前 ${BRAND.accountName} 工作区目录中，且尚未配置 ${providerName} API Key。`
+        : `Model "${modelLabel}" is not available in your current ${BRAND.accountName} workspace catalog and ${providerName} has no API key configured.`;
     }
     if (hasOtherWorkspaceModels) {
       if (isDisabledWithKey) {
         return isZh
-          ? `当前节点指定的 ${providerName} 渠道已停用，且当前 OpenDesign 工作区没有与此模式匹配的模型。请在设置中启用 ${providerName} 或切换其他可用模型。`
-          : `This node is bound to ${providerName}, which is disabled, and no OpenDesign model in this workspace matches this mode. Re-enable ${providerName} in Settings or switch models.`;
+          ? `当前节点指定的 ${providerName} 渠道已停用，且当前 ${BRAND.accountName} 工作区没有与此模式匹配的模型。请在设置中启用 ${providerName} 或切换其他可用模型。`
+          : `This node is bound to ${providerName}, which is disabled, and no ${BRAND.accountName} model in this workspace matches this mode. Re-enable ${providerName} in Settings or switch models.`;
       }
       return isZh
-        ? `当前节点指定的 ${providerName} 尚未配置 API Key，且当前 OpenDesign 工作区没有与此模式匹配的模型。`
-        : `This node is bound to ${providerName}, which has no API key configured, and no OpenDesign model in this workspace matches this mode.`;
+        ? `当前节点指定的 ${providerName} 尚未配置 API Key，且当前 ${BRAND.accountName} 工作区没有与此模式匹配的模型。`
+        : `This node is bound to ${providerName}, which has no API key configured, and no ${BRAND.accountName} model in this workspace matches this mode.`;
     }
     if (isDisabledWithKey) {
       return isZh
-        ? `当前节点指定的 ${providerName} 渠道已停用，且当前 OpenDesign 工作区没有可用的${MODALITY_ZH[nodeModality]}模型。请在设置中启用 ${providerName}。`
-        : `This node is bound to ${providerName}, which is disabled, and your current OpenDesign workspace has no available ${nodeModality} models. Re-enable ${providerName} in Settings.`;
+        ? `当前节点指定的 ${providerName} 渠道已停用，且当前 ${BRAND.accountName} 工作区没有可用的${MODALITY_ZH[nodeModality]}模型。请在设置中启用 ${providerName}。`
+        : `This node is bound to ${providerName}, which is disabled, and your current ${BRAND.accountName} workspace has no available ${nodeModality} models. Re-enable ${providerName} in Settings.`;
     }
     return isZh
-      ? `当前节点指定的 ${providerName} 尚未配置 API Key，且当前 OpenDesign 工作区没有可用的${MODALITY_ZH[nodeModality]}模型。`
-      : `This node is bound to ${providerName}, which has no API key configured, and your current OpenDesign workspace has no available ${nodeModality} models.`;
+      ? `当前节点指定的 ${providerName} 尚未配置 API Key，且当前 ${BRAND.accountName} 工作区没有可用的${MODALITY_ZH[nodeModality]}模型。`
+      : `This node is bound to ${providerName}, which has no API key configured, and your current ${BRAND.accountName} workspace has no available ${nodeModality} models.`;
   }
 
   if (needsKey && !hasKey) {
@@ -531,12 +531,12 @@ function formatMissingModalityReason(
 ): string {
   if (missing === 'specialized') {
     return isZh
-      ? '当前 OpenDesign 账号或工作区没有与此模式匹配的模型。可以换一个可用模型、切换有权限的工作区，或在设置里配置自带 Key。'
-      : 'No OpenDesign model in this workspace matches this mode. Switch to an available model, switch workspaces, or configure your own API key in Settings.';
+      ? `当前 ${BRAND.accountName} 账户或工作区没有与此模式匹配的模型。可以换一个可用模型、切换有权限的工作区，或在设置里配置自带 Key。`
+      : `No ${BRAND.accountName} model in this workspace matches this mode. Switch to an available model, switch workspaces, or configure your own API key in Settings.`;
   }
   return isZh
-    ? `当前 OpenDesign 账号没有可用的${MODALITY_ZH[missing]}模型。可以换一个可用模型、切换有权限的工作区，或在设置里配置自带 Key。`
-    : `Your OpenDesign account has no available ${missing} models in this workspace. Switch to an available model, switch workspaces, or configure your own API key in Settings.`;
+    ? `当前 ${BRAND.accountName} 账号没有可用的${MODALITY_ZH[missing]}模型。可以换一个可用模型、切换有权限的工作区，或在设置里配置自带 Key。`
+    : `Your ${BRAND.accountName} account has no available ${missing} models in this workspace. Switch to an available model, switch workspaces, or configure your own API key in Settings.`;
 }
 
 export function evaluateNodeModelAvailability(
@@ -754,8 +754,8 @@ export function evaluateNodeModelAvailability(
         kind: 'account_sign_in_required',
         requiresSignIn: true,
         reason: isZh
-          ? `当前模型「${modelLabel}」需要登录 OpenDesign 账号后才能运行。`
-          : `Model "${modelLabel}" requires signing in to OpenDesign first.`,
+          ? `当前模型「${modelLabel}」需要登录 ${BRAND.accountName} 账号后才能运行。`
+          : `Model "${modelLabel}" requires signing in to ${BRAND.accountName} first.`,
       };
     }
     if (odProvider && !odProvider.enabled) {
@@ -765,8 +765,8 @@ export function evaluateNodeModelAvailability(
         kind: 'account_model_disabled',
         suggestedModel: pickSuggestedModel({ includeByokFallback: true }),
         reason: isZh
-          ? `当前模型「${modelLabel}」所属 OpenDesign 渠道已停用，请在设置中启用或切换其他可用模型。`
-          : `OpenDesign is disabled for model "${modelLabel}". Re-enable OpenDesign in Settings or switch to another model.`,
+          ? `当前模型「${modelLabel}」所属 ${BRAND.accountName} 渠道已停用，请在设置中启用或切换其他可用模型。`
+          : `${BRAND.accountName} is disabled for model "${modelLabel}". Re-enable ${BRAND.accountName} in Settings or switch to another model.`,
       };
     }
     // Strictly distinguish loading / transient catalog error from confirmed unavailable.
@@ -799,8 +799,8 @@ export function evaluateNodeModelAvailability(
         suggestedModel: pickSuggestedModel({ includeByokFallback: true }),
         canSwitchWorkspace,
         reason: isZh
-          ? `当前工作区的 OpenDesign 目录中不含模型「${modelLabel}」。可以换一个可用模型、切换有权限的工作区，或在设置里配置自带 Key。`
-          : `Model "${modelLabel}" is not available in the current OpenDesign workspace catalog. Switch to an available model, switch workspaces, or configure your own API key in Settings.`,
+          ? `当前工作区的 ${BRAND.accountName} 目录中不含模型「${modelLabel}」。可以换一个可用模型、切换有权限的工作区，或在设置里配置自带 Key。`
+          : `Model "${modelLabel}" is not available in the current ${BRAND.accountName} workspace catalog. Switch to an available model, switch workspaces, or configure your own API key in Settings.`,
       };
     }
     const declaresCapabilities =
@@ -907,11 +907,11 @@ export function evaluateNodeModelAvailability(
         reason: hadPriorAtlasCloudTake
           ? isZh
             ? modelLabel
-              ? `当前模型「${modelLabel}」此前使用 AtlasCloud 自备密钥运行，当前密钥已清空。为避免未经确认切换到平台计费，请重新填写 AtlasCloud API Key，或手动切换到 OpenDesign 云端模型。`
-              : `该节点此前使用 AtlasCloud 自备密钥运行，当前密钥已清空。为避免未经确认切换到平台计费，请重新填写 AtlasCloud API Key，或手动切换到 OpenDesign 云端模型。`
+              ? `当前模型「${modelLabel}」此前使用 AtlasCloud 自备密钥运行，当前密钥已清空。为避免未经确认切换到平台计费，请重新填写 AtlasCloud API Key，或手动切换到 ${BRAND.accountName} 云端模型。`
+              : `该节点此前使用 AtlasCloud 自备密钥运行，当前密钥已清空。为避免未经确认切换到平台计费，请重新填写 AtlasCloud API Key，或手动切换到 ${BRAND.accountName} 云端模型。`
             : modelLabel
-              ? `Model "${modelLabel}" previously ran with your AtlasCloud BYOK key, which is now missing. Re-enter your AtlasCloud API key or explicitly switch to an OpenDesign Cloud model to avoid unexpected platform billing.`
-              : `This node previously ran with your AtlasCloud BYOK key, which is now missing. Re-enter your AtlasCloud API key or explicitly switch to an OpenDesign Cloud model to avoid unexpected platform billing.`
+              ? `Model "${modelLabel}" previously ran with your AtlasCloud BYOK key, which is now missing. Re-enter your AtlasCloud API key or explicitly switch to an ${BRAND.accountName} Cloud model to avoid unexpected platform billing.`
+              : `This node previously ran with your AtlasCloud BYOK key, which is now missing. Re-enter your AtlasCloud API key or explicitly switch to an ${BRAND.accountName} Cloud model to avoid unexpected platform billing.`
           : formatExplicitByokReason({
               target,
               nodeModality,

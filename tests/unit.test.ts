@@ -619,7 +619,7 @@ describe('OpenDesign TV Stage B Unit Tests', () => {
     assert.equal(projects[0].id, project.id);
   });
 
-  it('exports and imports .opendesign-tv.zip preserving canvases and assets', async () => {
+  it('exports and imports .rainbowtv.zip preserving canvases and assets', async () => {
     const root1 = await makeTempDir('opentv-zip-src-');
     const root2 = await makeTempDir('opentv-zip-dst-');
     const store1 = new ProjectStore(root1);
@@ -641,7 +641,7 @@ describe('OpenDesign TV Stage B Unit Tests', () => {
     });
 
     const { buffer, filename } = await exportProjectZip(store1, project.id);
-    assert.ok(filename.endsWith('.opendesign-tv.zip'));
+    assert.ok(filename.endsWith('.rainbowtv.zip'));
     assert.ok(buffer.length > 100);
 
     const imported = await importProjectZip(store2, buffer, { name: 'Imported Drama' });

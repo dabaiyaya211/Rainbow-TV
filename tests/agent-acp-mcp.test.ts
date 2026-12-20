@@ -163,7 +163,7 @@ test(
 
     assert.equal(mcpServers.length, 1);
     const [entry] = mcpServers;
-    assert.equal(entry.name, 'opentv');
+    assert.equal(entry.name, BRAND.internal.mcpServerName);
     assert.equal(entry.command, process.execPath);
     assert.deepEqual(entry.args, [path.join(repoRoot, 'mcp', 'index.mjs')]);
     assert.equal(entry.args.includes('--experimental-strip-types'), false);
@@ -195,7 +195,7 @@ test(
 
     assert.equal(mcpServers.length, 1);
     const [entry] = mcpServers;
-    assert.equal(entry.name, 'opentv');
+    assert.equal(entry.name, BRAND.internal.mcpServerName);
     assert.notEqual(entry.command, fakeOldNode);
     assert.equal(entry.command, process.execPath);
     assert.deepEqual(entry.args, [path.join(repoRoot, 'mcp', 'index.mjs')]);
@@ -222,7 +222,7 @@ test(
 
     assert.equal(mcpServers.length, 1);
     const [entry] = mcpServers;
-    assert.equal(entry.name, 'opentv');
+    assert.equal(entry.name, BRAND.internal.mcpServerName);
     assert.equal(entry.command, process.execPath);
     assert.deepEqual(entry.args, ['--experimental-strip-types', path.join(repoRoot, 'mcp', 'index.ts')]);
     assert.equal(existsSync(entry.args[1]!), true);
@@ -252,7 +252,7 @@ test('buildAcpMcpServers reuses the current runtime instead of PATH node, resolv
   await writeFile(path.join(sourceRoot, 'mcp', 'index.ts'), '// source mcp\n', 'utf8');
   const fakeOldNode = await writeFakeOldNode(fakeNodeDir);
 
-  const fakeMainApp = path.join(dir, BRAND.internal.macBundleBaseName + '.app', 'Contents', 'MacOS', 'OpenTV');
+  const fakeMainApp = path.join(dir, BRAND.internal.macBundleBaseName + '.app', 'Contents', 'MacOS', BRAND.internal.macExecutableName);
   const fakeMacHelper = path.join(
     dir,
     BRAND.internal.macBundleBaseName + '.app',
@@ -287,7 +287,7 @@ test('buildAcpMcpServers reuses the current runtime instead of PATH node, resolv
       configPath,
       args: [path.join(bundleRoot, 'mcp', 'index.mjs')],
     });
-    assert.equal(bundledElectron.name, 'opentv');
+    assert.equal(bundledElectron.name, BRAND.internal.mcpServerName);
     assert.notEqual(bundledElectron.command, fakeOldNode);
     assert.equal(bundledElectron.command, process.platform === 'darwin' ? fakeMacHelper : fakeMainApp);
     assert.deepEqual(bundledElectron.args, [path.join(bundleRoot, 'mcp', 'index.mjs')]);

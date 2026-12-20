@@ -16,7 +16,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $Repo = Resolve-Path (Join-Path $PSScriptRoot '..\..')
-if (-not $Exe) { $Exe = Join-Path $Repo 'desktop\release\win-unpacked\OpenTV.exe' }
+if (-not $Exe) { $Exe = Join-Path $Repo 'desktop\release\win-unpacked\RainbowTV.exe' }
 if (-not (Test-Path $Exe)) { throw "Client not found: $Exe (build it with scripts\rainbow\build-windows.ps1 -DirOnly)" }
 
 $uri = [Uri]$ApiUrl
@@ -24,9 +24,9 @@ if ($uri.Scheme -ne 'https' -and $uri.Host -notin @('127.0.0.1', 'localhost')) {
   throw 'The Rainbow backend must use HTTPS (HTTP only for 127.0.0.1/localhost).'
 }
 
-# The app allows one running copy. An open OpenTV window would receive this launch instead.
-if (Get-Process -Name 'OpenTV' -ErrorAction SilentlyContinue) {
-  throw 'OpenTV is already running. Close it first (it would otherwise open instead of the Rainbow test client).'
+# The app allows one running copy. An open RainbowTV window would receive this launch instead.
+if (Get-Process -Name 'RainbowTV' -ErrorAction SilentlyContinue) {
+  throw 'RainbowTV is already running. Close it first (it would otherwise open instead of the Rainbow test client).'
 }
 
 $token = $env:RAINBOW_ACCOUNT_TOKEN
@@ -53,7 +53,7 @@ if (-not $token) {
 New-Item -ItemType Directory -Force -Path (Join-Path $DataDir 'config'), (Join-Path $DataDir 'projects'), (Join-Path $DataDir 'no-opendesign-login') | Out-Null
 $env:RAINBOW_API_URL = $ApiUrl
 $env:RAINBOW_ACCOUNT_TOKEN = $token
-# Separate settings, projects and login-program folders (the window profile in %APPDATA% stays shared until M1 renames the app).
+# Separate settings, projects and login-program folders.
 $env:OPENTV_CONFIG_PATH = Join-Path $DataDir 'config\config.json'
 $env:OPENTV_PROJECTS_DIR = Join-Path $DataDir 'projects'
 $env:AMR_HOME = Join-Path $DataDir 'no-opendesign-login'

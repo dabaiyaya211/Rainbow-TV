@@ -86,7 +86,7 @@ export async function discoverDesktopAppPath(options: {
     const idx = repoRoot.toLowerCase().indexOf(resourcesMarker.toLowerCase());
     if (idx !== -1) {
       const installDir = repoRoot.slice(0, idx);
-      const exeName = platform === 'win32' ? 'OpenTV.exe' : 'opentv';
+      const exeName = platform === 'win32' ? BRAND.internal.winExecutableName + '.exe' : BRAND.internal.linuxExecutableName;
       const exePath = path.join(installDir, exeName);
       if (exists(exePath)) return exePath;
     }
@@ -109,17 +109,17 @@ export async function discoverDesktopAppPath(options: {
   // Platform default locations
   const candidates =
     platform === 'darwin'
-      ? [...new Set([`${BRAND.internal.macBundleBaseName}.app`, ...BRAND.legacy.macBundleNames])].flatMap(bundle => [
+      ? [`${BRAND.internal.macBundleBaseName}.app`].flatMap(bundle => [
           path.join('/Applications', bundle),
           path.join(os.homedir(), 'Applications', bundle),
         ])
       : platform === 'win32'
         ? [
-            path.join(env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'Programs', 'OpenTV', 'OpenTV.exe'),
-            path.join(env.ProgramFiles || 'C:\\Program Files', 'OpenTV', 'OpenTV.exe'),
+            path.join(env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'Programs', BRAND.internal.winExecutableName, BRAND.internal.winExecutableName + '.exe'),
+            path.join(env.ProgramFiles || 'C:\\Program Files', BRAND.internal.winExecutableName, BRAND.internal.winExecutableName + '.exe'),
           ]
         : [
-            '/usr/bin/opentv',
+            path.join('/usr/bin', BRAND.internal.linuxExecutableName),
             ...DISPLAY_NAMES.map(name => path.join('/opt', name, BRAND.internal.linuxExecutableName)),
           ];
 

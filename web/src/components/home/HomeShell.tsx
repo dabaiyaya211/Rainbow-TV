@@ -1,3 +1,4 @@
+import { BRAND } from '../../../../shared/brand.ts';
 import { PortalContainer } from '../../productRoot';
 import { use, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import RiKanbanView from 'open-design-ui/icons/kanban-view';
@@ -38,7 +39,6 @@ import { trackUiClick } from '../../tracking/tracert';
 import { canOpenPricingPage, useDisplayedWallet } from '../billing/Billing';
 import { isHostChromeMode } from '../../utils/hostChrome';
 import { formatUsd, formatWorkspaceScope } from '../../utils/accountBilling';
-import { CommunityChat } from '../common/CommunityChat';
 import { LazyBoundary } from '../common/RouteBoundary';
 import { LazyStyle } from '../common/LazyStyle';
 import homeToastCss from '@/components/home/homeToastStyles';
@@ -149,7 +149,7 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
     ? (accountStatus.displayName || accountStatus.email || 'O').slice(0, 1).toUpperCase()
     : 'L';
   const userLabel = accountStatus?.signedIn
-    ? accountStatus.displayName || accountStatus.email || 'OpenDesign'
+    ? accountStatus.displayName || accountStatus.email || BRAND.accountName
     : standalone
       ? hasLocalByokKey
         ? t.app.byokMode
@@ -316,7 +316,7 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
                       <RiCloudLine size={14} aria-hidden="true" />
                       {scope.isTeam
                         ? <span className="otv-user-workspace" title={scope.displayName}>{isZh ? '团队' : 'Team'} · {scope.displayName}</span>
-                        : 'OpenDesign Cloud'}
+                        : `${BRAND.accountName} Cloud`}
                     </span>
                   </div>
                   {showWallet && (
@@ -488,7 +488,6 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
         <div className="otv-home-container">
           {hostChrome && matchedTab === 'home' && (
             <div style={{ alignSelf: 'flex-end' }}>
-              <CommunityChat header />
             </div>
           )}
           {hostChrome && (matchedTab === 'academy' || matchedTab === 'featured' || matchedTab === 'challenge') && (
@@ -518,7 +517,6 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
                 );
               })}
               <div style={{ marginInlineStart: 'auto' }}>
-                <CommunityChat header />
               </div>
             </div>
           )}

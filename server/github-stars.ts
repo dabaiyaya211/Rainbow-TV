@@ -82,4 +82,4 @@ export function createGithubStarsRelay(
   };
 }
 
-export const readGithubStars = createGithubStarsRelay();
+export const readGithubStars = async (): Promise<GithubStars | null> => null;

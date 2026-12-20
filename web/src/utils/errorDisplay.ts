@@ -1,11 +1,11 @@
-import { DISPLAY_NAMES } from '../../../shared/brand.ts';
+import { BRAND, DISPLAY_NAMES } from '../../../shared/brand.ts';
 import { contentPolicyCategory } from '../../../shared/content-policy.ts';
 import { outputPolicyNotice } from '../i18n/content-policy.ts';
 import type { Locale } from '../i18n/locale.ts';
 
 // Defer the brand pattern so mounted builds can drop this module from the store entry.
 function archivePattern() {
-  const archiveNames = DISPLAY_NAMES.map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replaceAll(' ', '\\s+'));
+  const archiveNames = [...DISPLAY_NAMES, ...BRAND.legacy.displayNames].map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replaceAll(' ', '\\s+'));
   return new RegExp('invalid\\s+(?:' + archiveNames.join('|') + ')\\s+archive', 'i');
 }
 let invalidArchive: RegExp | undefined;
@@ -89,12 +89,12 @@ function formatByErrorCode(code: UserErrorCode, raw: string, isZh: boolean): str
     const credits = extractRequiredCredits(raw);
     if (credits) {
       return isZh
-        ? `OpenDesign 积分不足（本次需 ${credits} 积分），本次未扣费`
-        : `Not enough OpenDesign credits (${credits} required, not charged)`;
+        ? `${BRAND.accountName} 积分不足（本次需 ${credits} 积分），本次未扣费`
+        : `Not enough ${BRAND.accountName} credits (${credits} required, not charged)`;
     }
     return isZh
-      ? 'OpenDesign 额度不足，本次未扣费'
-      : 'OpenDesign credits exhausted (not charged)';
+      ? `${BRAND.accountName} 额度不足，本次未扣费`
+      : `${BRAND.accountName} credits exhausted (not charged)`;
   }
   if (code === 'tier_limit_exceeded') {
     return isZh
@@ -103,8 +103,8 @@ function formatByErrorCode(code: UserErrorCode, raw: string, isZh: boolean): str
   }
   if (code === 'auth_expired') {
     return isZh
-      ? 'OpenDesign 登录已过期，当前画布与提示词已保留'
-      : 'OpenDesign session expired (canvas and prompt preserved)';
+      ? `${BRAND.accountName} 登录已过期，当前画布与提示词已保留`
+      : `${BRAND.accountName} session expired (canvas and prompt preserved)`;
   }
   if (code === 'video_concurrency_limit_exceeded') {
     return isZh
@@ -240,8 +240,8 @@ export function formatUserError(
   // 3. Auth / Not signed in / Session Expired (401)
   if (/opendesign\s+account\s+is\s+not\s+signed\s+in/i.test(raw)) {
     return isZh
-      ? '尚未登录 OpenDesign，请先点击登录'
-      : 'Not signed in to OpenDesign. Click Sign In to continue.';
+      ? `尚未登录 ${BRAND.accountName} 账户，请先点击登录`
+      : `Not signed in to ${BRAND.accountName}. Click Sign In to continue.`;
   }
   if (
     /session[_\s]*expired|auth[_\s]*expired|token[_\s]*expired|sign in to opendesign/i.test(raw) ||
@@ -364,8 +364,8 @@ export function formatUserError(
   }
   if (/vela\s+login/i.test(raw)) {
     return isZh
-      ? 'OpenDesign 登录未完成或已取消，请重新点击登录'
-      : 'OpenDesign sign-in was cancelled or did not finish. Try signing in again.';
+      ? `${BRAND.accountName} 登录未完成或已取消，请重新点击登录`
+      : `${BRAND.accountName} sign-in was cancelled or did not finish. Try signing in again.`;
   }
   if (/missing\s+runtimeKey|account\s+changed/i.test(raw)) {
     return isZh

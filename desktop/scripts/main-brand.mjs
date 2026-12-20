@@ -16,9 +16,17 @@ export const mainBrand = {
       const constants = {
         ...brand,
         BRAND: {
-          displayName, artifactPrefix,
-          internal: { macBundleBaseName, macExecutableName, winExecutableName, linuxExecutableName, sentryReleasePrefix, profileName, candidateProfileName },
-          legacy: { displayNames, macBundleNames },
+          displayName, artifactPrefix, slug: brand.BRAND.slug,
+          internal: {
+            macBundleBaseName, macExecutableName, winExecutableName, linuxExecutableName, sentryReleasePrefix,
+            profileName, candidateProfileName, appId: internal.appId, candidateAppId: internal.candidateAppId,
+            homeDirName: internal.homeDirName, defaultProjectsDirName: internal.defaultProjectsDirName,
+            deepLinkSchemes: internal.deepLinkSchemes, candidateDeepLinkSchemes: internal.candidateDeepLinkSchemes,
+            primaryArchiveExt: internal.primaryArchiveExt, updateProtocol: internal.updateProtocol,
+            candidateUpdateProtocol: internal.candidateUpdateProtocol, updateFeedOrigin: internal.updateFeedOrigin,
+            updateFeedPrefix: internal.updateFeedPrefix,
+          },
+          legacy: { displayNames, macBundleNames, archiveExtensions: legacy.archiveExtensions },
         },
       };
       return {

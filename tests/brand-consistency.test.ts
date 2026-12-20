@@ -11,7 +11,7 @@ import {
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 
-test('committed manifests, NSIS include and Quick Start downloads match shared/brand.json', () => {
+test('committed manifests, NSIS include and README match shared/brand.json', () => {
   const edits = brandEdits(root);
   assert.deepEqual([...edits.keys()], [], 'Run node --experimental-strip-types scripts/brand/sync-brand.ts and commit the changes');
   assert.equal(JSON.parse(readFileSync(join(root, 'desktop/package.json'), 'utf8')).productName, BRAND.internal.macBundleBaseName);
@@ -30,7 +30,7 @@ test('a rename updates only managed fields and can be round-tripped without refo
     'web/public/robots.txt', 'web/public/sitemap.xml',
     '.claude-plugin/plugin.json', '.claude-plugin/marketplace.json', '.cursor-plugin/plugin.json', '.codex-plugin/plugin.json',
     'packages/opentv/open-design.json', '.github/ISSUE_TEMPLATE/config.yml',
-    'README.md', 'README.zh-CN.md', 'README.ja.md', 'README.ko.md', 'skills/opentv-cli/SKILL.md',
+    'README.md',
   ];
   for (const file of files) if (!file.endsWith('.nsh')) write(file, read(file));
   const config = JSON.parse(read('shared/brand.json'));
@@ -49,11 +49,7 @@ test('a rename updates only managed fields and can be round-tripped without refo
   assert.deepEqual([...edits.keys()].sort(), files.sort());
   assert.equal(JSON.parse(edits.get('desktop/package.json')!).productName, 'Separate Bundle');
   assert.match(edits.get('desktop/build/brand.nsh')!, /!define BRAND_DISPLAY_NAME "Example Studio"/);
-  assert.match(edits.get('README.md')!, /stable\/latest\/Example-Studio-win-x64-setup\.exe/);
-  const cli = edits.get('skills/opentv-cli/SKILL.md')!;
-  for (const suffix of ['mac-arm64.dmg', 'mac-x64.dmg', 'win-x64-setup.exe']) {
-    assert.ok(cli.includes('https://releases.open-design.ai/opentv/desktop/stable/latest/Example-Studio-' + suffix));
-  }
+  assert.ok(edits.get('README.md')!.startsWith('# Example Studio\n'));
   for (const [file, text] of edits) write(file, text);
   assert.equal(brandEdits(dir).size, 0);
   write('shared/brand.json', read('shared/brand.json'));

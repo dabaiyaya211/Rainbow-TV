@@ -33,10 +33,10 @@ function readDefaultAppVersion(): string {
   return '0.1.0';
 }
 
-export const MCP_SERVER_NAME = 'opentv';
+export const MCP_SERVER_NAME = BRAND.internal.mcpServerName;
 export const DEFAULT_MCP_TOOL_TIMEOUT_SEC = 1200;
 const defaultHttpEndpoint = `http://127.0.0.1:${DEFAULT_OPENTV_PORT}/mcp`;
-export const OPENTV_INSTALLER_OWNER = '@opentv/installer';
+export const OPENTV_INSTALLER_OWNER = BRAND.internal.installerOwner;
 export const OPENTV_INSTALLER_APP_VERSION = readDefaultAppVersion();
 export const SUPPORTED_MCP_HOSTS = [
   'codex',
@@ -328,8 +328,8 @@ export function buildManagedLauncherSource(options: {
   const projectsDir = path.resolve(options.projectsDir);
   return [
     '#!/usr/bin/env node',
-    '// Managed by @opentv/installer — fixed local MCP launcher.',
-    '// Keeps host MCP configuration stable across OpenTV desktop/server restarts.',
+    `// Managed by ${OPENTV_INSTALLER_OWNER} — fixed local MCP launcher.`,
+    '// Keeps host MCP configuration stable across desktop/server restarts.',
     "import { spawn } from 'node:child_process';",
     '',
     `const REPO_ROOT = ${JSON.stringify(repoRoot)};`,
@@ -744,7 +744,7 @@ async function setupMcpHostUnlocked(
   const repoRoot = path.resolve(options.repoRoot ?? OPENTV_REPO_ROOT);
   const home = path.resolve(options.home ?? resolveOpenTvHome(env));
   const projectsDir = path.resolve(
-    options.projectsDir ?? env.OPENTV_PROJECTS_DIR ?? path.join(os.homedir(), 'OpenTVProjects'),
+    options.projectsDir ?? env.OPENTV_PROJECTS_DIR ?? path.join(os.homedir(), BRAND.internal.defaultProjectsDirName),
   );
   const endpoint = (options.endpoint?.trim() || options.session?.endpoint || defaultHttpEndpoint).replace(/\/+$/, '');
   const launcherPath = path.join(home, 'run-mcp.mjs');
@@ -813,7 +813,7 @@ async function setupMcpHostUnlocked(
       entryReferencesPath(entry, saved?.launcherPath ?? launcherPath);
     if (!owned && !force && !repair) {
       throw new McpSetupError('MCP_OWNERSHIP_CONFLICT',
-        `Existing opentv MCP entry in ${configFile} is not owned by this installation. Pass --force to overwrite.`, 409);
+        `Existing ${MCP_SERVER_NAME} MCP entry in ${configFile} is not owned by this installation. Pass --force to overwrite.`, 409);
     }
     if (options.useCli) notes.push('Using transactional file setup. --use-cli is deprecated.');
     const edits = [{ path: field, value: next }];
@@ -1019,7 +1019,7 @@ export async function inspectMcpHostStatuses(options: {
   const repoRoot = path.resolve(options.repoRoot ?? OPENTV_REPO_ROOT);
   const home = path.resolve(options.home ?? resolveOpenTvHome(env));
   const projectsDir = path.resolve(
-    options.projectsDir ?? env.OPENTV_PROJECTS_DIR ?? path.join(os.homedir(), 'OpenTVProjects'),
+    options.projectsDir ?? env.OPENTV_PROJECTS_DIR ?? path.join(os.homedir(), BRAND.internal.defaultProjectsDirName),
   );
   const { session } = options;
   const endpoint = (options.endpoint?.trim() || session?.endpoint || defaultHttpEndpoint).replace(/\/+$/, '');
@@ -1101,7 +1101,7 @@ export async function inspectMcpHostStatuses(options: {
         launcherUpToDate,
         ...(isDismissed ? { dismissed: true } : {}),
         updatedAt: saved?.updatedAt,
-        reason: `Existing opentv MCP entry is not managed by ${BRAND.displayName} installer.`,
+        reason: `Existing ${MCP_SERVER_NAME} MCP entry is not managed by ${BRAND.displayName} installer.`,
       };
       continue;
     }
@@ -1258,7 +1258,7 @@ async function uninstallMcpHostUnlocked(
         : isOwnedEntry(entry, saved, launcherPath, endpoint, repoRoot);
       if (!owned && !force) {
         throw new McpSetupError('MCP_OWNERSHIP_CONFLICT',
-          `Existing opentv MCP entry in ${configFile} is not managed by ${BRAND.displayName} installer. Pass --force to remove.`, 409);
+          `Existing ${MCP_SERVER_NAME} MCP entry in ${configFile} is not managed by ${BRAND.displayName} installer. Pass --force to remove.`, 409);
       }
       let original: Buffer | null = null;
       try {
@@ -1382,7 +1382,7 @@ async function uninstallMcpHostUnlocked(
       projectsDir:
         typeof rawState?.projectsDir === 'string'
           ? rawState.projectsDir
-          : path.resolve(env.OPENTV_PROJECTS_DIR ?? path.join(os.homedir(), 'OpenTVProjects')),
+          : path.resolve(env.OPENTV_PROJECTS_DIR ?? path.join(os.homedir(), BRAND.internal.defaultProjectsDirName)),
       appVersion: rawState?.appVersion ?? OPENTV_INSTALLER_APP_VERSION,
       lastSyncedAt: new Date().toISOString(),
       ...(prevLastAutoConnectAt ? { lastAutoConnectAt: prevLastAutoConnectAt } : {}),
@@ -1529,7 +1529,7 @@ async function syncInstalledMcpHostsUnlocked(options: SyncOptions): Promise<Sync
   const repoRoot = path.resolve(options.repoRoot ?? OPENTV_REPO_ROOT);
   const home = path.resolve(options.home ?? resolveOpenTvHome(env));
   const projectsDir = path.resolve(
-    options.projectsDir ?? env.OPENTV_PROJECTS_DIR ?? path.join(os.homedir(), 'OpenTVProjects'),
+    options.projectsDir ?? env.OPENTV_PROJECTS_DIR ?? path.join(os.homedir(), BRAND.internal.defaultProjectsDirName),
   );
   const appVersion = options.appVersion ?? OPENTV_INSTALLER_APP_VERSION;
   const launcherPath = path.join(home, 'run-mcp.mjs');
@@ -1960,7 +1960,7 @@ async function bootstrapDetectedMcpHostsUnlocked(
   const repoRoot = path.resolve(options.repoRoot ?? OPENTV_REPO_ROOT);
   const home = path.resolve(options.home ?? resolveOpenTvHome(env));
   const projectsDir = path.resolve(
-    options.projectsDir ?? env.OPENTV_PROJECTS_DIR ?? path.join(os.homedir(), 'OpenTVProjects'),
+    options.projectsDir ?? env.OPENTV_PROJECTS_DIR ?? path.join(os.homedir(), BRAND.internal.defaultProjectsDirName),
   );
   const endpoint = (options.endpoint?.trim() || options.session?.endpoint || defaultHttpEndpoint).replace(/\/+$/, '');
   const appVersion = options.appVersion ?? OPENTV_INSTALLER_APP_VERSION;

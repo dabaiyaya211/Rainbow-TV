@@ -1,3 +1,4 @@
+import { BRAND } from '../../shared/brand.ts';
 import { lstatSync } from 'node:fs';
 import path from 'node:path';
 import { receiptPath, verifiedWeights } from '../../scripts/local-h3/weights.mjs';
@@ -20,7 +21,7 @@ function openSkydiveFiles() {
 export const openSkydive = openSkydiveFiles();
 
 export function completeH3(home: string, root: string, partial: boolean, hasMarker: boolean) {
-  const install = path.join(home, '.opentv', 'local-h3');
+  const install = path.join(home, BRAND.internal.homeDirName, 'local-h3');
   const receipt = lstatSync(receiptPath(install), { throwIfNoEntry: false });
   // New installs carry a fingerprint receipt. Never fall back to an old
   // completion marker if that receipt is stale or points to another disk.

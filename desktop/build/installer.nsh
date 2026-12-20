@@ -1,13 +1,11 @@
-# Keep OpenTV.exe for the existing installer and signing contracts. Separate
-# the candidate's default destination before the multi-user macros expand.
 !include "brand.nsh"
-!if "${APP_ID}" == "io.opentv.desktop.candidate"
+!if "${APP_ID}" == "${BRAND_CANDIDATE_ID}"
   !define /redef APP_FILENAME "${BRAND_CANDIDATE_DIR}"
-  !define DEEP_LINK_PROTOCOL_KEY "Software\Classes\opendesign-tv-candidate"
-  !define UPDATE_PROTOCOL_KEY "Software\Classes\opentv-update-candidate"
+  !define DEEP_LINK_PROTOCOL_KEY "Software\Classes\${BRAND_CANDIDATE_SCHEME}"
+  !define UPDATE_PROTOCOL_KEY "Software\Classes\${BRAND_CANDIDATE_UPDATE}"
 !else
-  !define DEEP_LINK_PROTOCOL_KEY "Software\Classes\opendesign-tv"
-  !define UPDATE_PROTOCOL_KEY "Software\Classes\opentv-update"
+  !define DEEP_LINK_PROTOCOL_KEY "Software\Classes\${BRAND_SCHEME}"
+  !define UPDATE_PROTOCOL_KEY "Software\Classes\${BRAND_UPDATE}"
 !endif
 
 # electron-builder generates NSIS file associations but no URL handler.
@@ -15,7 +13,7 @@
 # electron-builder 26 uses the association name as ProgID. Verify this override
 # before moving to v27, which generates hashed ProgIDs.
 !macro quoteProjectHandler ext
-  WriteRegStr SHELL_CONTEXT "Software\Classes\OpenDesignTV.${ext}\shell\open\command" "" '"$appExe" -- "%1"'
+  WriteRegStr SHELL_CONTEXT "Software\Classes\${BRAND_PROG_ID}.${ext}\shell\open\command" "" '"$appExe" -- "%1"'
 !macroend
 
 # A different executable or even an extra argument means the command isn't ours.
@@ -30,10 +28,8 @@
 !macroend
 
 !macro customInstall
-  !if "${APP_ID}" == "io.opentv.desktop"
-    !insertmacro quoteProjectHandler "odtv"
-    !insertmacro quoteProjectHandler "opendesign-tv.zip"
-    !insertmacro quoteProjectHandler "opentv.zip"
+  !if "${APP_ID}" == "${BRAND_APP_ID}"
+    !insertmacro quoteProjectHandler "${BRAND_ARCHIVE}"
   !endif
 
   # The previous uninstaller keeps both commands on --updated. Only now,
@@ -397,7 +393,7 @@
     !insertmacro removeOwnedProtocol SHELL_CONTEXT "${UPDATE_PROTOCOL_KEY}" "$INSTDIR"
     # Only stable owns the automatic host setup. Uninstalling a candidate
     # must not restore the shared agent settings from under the stable app.
-    !if "${APP_ID}" == "io.opentv.desktop"
+    !if "${APP_ID}" == "${BRAND_APP_ID}"
       Push $0
       System::Call 'kernel32::SetEnvironmentVariable(t "ELECTRON_RUN_AS_NODE", t "1")'
       nsExec::Exec /TIMEOUT=30000 '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" "$INSTDIR\resources\app-server\server\mcp\cleanup-cli.mjs"'

@@ -128,7 +128,7 @@ export function startDiagnostics(options: {
     try {
       const snapshot = marker;
       const shipIt = process.platform === 'darwin' ? path.join(app.getPath('home'), 'Library', 'Caches',
-        channel === 'stable' ? 'io.opentv.desktop.ShipIt' : 'io.opentv.desktop.candidate.ShipIt', 'ShipIt_stderr.log') : undefined;
+        (channel === 'stable' ? BRAND.internal.appId : BRAND.internal.candidateAppId) + '.ShipIt', 'ShipIt_stderr.log') : undefined;
       const { saveDiagnostics } = await import('./diagnostic-export.ts');
       await saveDiagnostics({
         shipIt, logs, crashDumps, incidentId: snapshot?.incidentId ?? id, version, channel, gpu, marker: snapshot,

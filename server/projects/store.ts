@@ -1,3 +1,4 @@
+import { BRAND } from '../../shared/brand.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomUUID } from 'node:crypto';
 import { FileCache } from '../file-cache.ts';
@@ -60,7 +61,6 @@ import {
   ProjectSchemaError,
   readProjectFile,
 } from './schema.ts';
-
 export { buildAssetUrl };
 
 function validateNewLipsyncConnections(next: CanvasDocument, previousEdges: CanvasEdge[] = []) {
@@ -486,7 +486,7 @@ export class ProjectStore {
     this.projectsRoot = path.resolve(
       projectsRoot ??
         process.env.OPENTV_PROJECTS_DIR ??
-        path.join(os.homedir(), 'OpenTVProjects'),
+        path.join(os.homedir(), BRAND.internal.defaultProjectsDirName),
     );
   }
 

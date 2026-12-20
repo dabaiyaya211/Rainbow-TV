@@ -1,6 +1,6 @@
+import { visibleInterval } from '@/utils/visibleInterval';
 import { LegacyVoiceServices } from './LegacyVoiceServices';
 import { BRAND } from '@shared/brand';
-import { visibleInterval } from '@/utils/visibleInterval';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import RiArrowRightUpLine from 'open-design-ui/icons/arrow-right-up-line';
 import RiCheckLine from 'open-design-ui/icons/check-line';
@@ -337,8 +337,8 @@ export function OpenSkydiveSettingsSection() {
               <h1 className="otv-sc-page-title">OpenSkydive</h1>
               <p className="otv-sc-page-desc">
                 {isZh
-                  ? '实时语音与操控屏幕配置。直接复用软件内已登录的 OpenDesign 账号或自定义 BYOK 供应商，也支持一键下载内置纯离线视觉模型（免装 Ollama）。'
-                  : 'Real-time voice and screen control. Reuse your OpenDesign account or configured BYOK providers, or run the built-in offline MLX vision model with zero Ollama dependency.'}
+                  ? `实时语音与操控屏幕配置。直接复用软件内已登录的 ${BRAND.accountName} 账户或自定义 BYOK 供应商，也支持一键下载内置纯离线视觉模型（免装 Ollama）。`
+                  : `Real-time voice and screen control. Reuse your ${BRAND.accountName} account or configured BYOK providers, or run the built-in offline MLX vision model with zero Ollama dependency.`}
               </p>
             </div>
           </div>
@@ -429,7 +429,7 @@ export function OpenSkydiveSettingsSection() {
               <p className="otv-sc-row-desc otv-sk-set-subdesc">
                 {isZh
                   ? '优先复用你在「模型供应商」中配置的账号与 API Key，无需重复填写；没有云端订阅时可直接启用内置离线模型。'
-                  : 'Reuses your OpenDesign account and BYOK API keys automatically, or runs fully offline locally.'}
+                  : `Reuses your ${BRAND.accountName} account and BYOK API keys automatically, or runs fully offline locally.`}
               </p>
             </div>
             <div className="otv-sk-set-actions">
@@ -474,7 +474,7 @@ export function OpenSkydiveSettingsSection() {
           <div className="otv-sc-row">
             <div className="otv-sc-row-info">
               <div className="otv-sk-set-inline">
-                <span className="otv-sc-row-label">{isZh ? 'OpenDesign 云端账号' : 'OpenDesign Cloud'}</span>
+                <span className="otv-sc-row-label">{isZh ? `${BRAND.accountName} 账户` : `${BRAND.accountName} Cloud`}</span>
                 <span className={`otv-sc-pill ${accountStatus?.signedIn ? 'otv-sc-pill--success' : ''}`}>
                   {accountStatus?.signedIn ? (isZh ? '已登录 · 可直接调用' : 'Signed in') : (isZh ? '未登录' : 'Not signed in')}
                 </span>
@@ -483,10 +483,10 @@ export function OpenSkydiveSettingsSection() {
                 {accountStatus?.signedIn
                   ? isZh
                     ? '已自动同步账号下的 DeepSeek V4 Vision / Gemini / GPT / Claude 多模态模型，共享工作区额度。'
-                    : 'Automatically synced multimodal models from your OpenDesign workspace.'
+                    : `Automatically synced multimodal models from your ${BRAND.accountName} workspace.`
                   : isZh
-                    ? '登录 OpenDesign 账号即可零配置使用云端多模态视觉模型，无需手动申请 API Key。'
-                    : 'Sign in with OpenDesign to unlock cloud vision models with zero configuration.'}
+                    ? `登录 ${BRAND.accountName} 账户即可零配置使用云端多模态视觉模型，无需手动申请 API Key。`
+                    : `Sign in with ${BRAND.accountName} to unlock cloud vision models with zero configuration.`}
               </div>
             </div>
             {!accountStatus?.signedIn && (

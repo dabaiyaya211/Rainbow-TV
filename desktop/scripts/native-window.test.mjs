@@ -141,7 +141,7 @@ export function nativeWindowTests(desktopFixture) {
     assert.equal(smaller.window.options.x, 0);
     assert.equal(smaller.window.options.width, 1024);
     assert.equal(smaller.window.options.height, 720);
-    await writeFile(path.join(home, 'appData', 'OpenTV', 'window-state.json'), '{');
+    await writeFile(path.join(home, 'appData', 'RainbowTV', 'window-state.json'), '{');
     assert.equal((await launch({ previousHome: home })).window.options.width, 1440);
   });
 

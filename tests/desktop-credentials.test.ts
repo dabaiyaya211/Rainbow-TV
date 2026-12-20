@@ -265,7 +265,7 @@ esac
         }
         return Response.json(route.endsWith('/workspaces') ? { items: [] } : { balanceUsd: 1 });
       };
-      const home = join(process.env.HOME, '.opentv', 'prod', 'desktop-account');
+      const home = join(process.env.HOME, '.rainbowtv', 'prod', 'desktop-account');
       await mkdir(home, { recursive: true });
       const stale = JSON.stringify({ encryptedProfile: 'foreign' });
       await writeFile(join(home, 'config.json'), stale);
@@ -310,7 +310,7 @@ test('managed stdio uses desktop keys and login after migration, isolates profil
     const { buildManagedLauncherSource } = await import('../server/mcp/hosts.ts');
     const { attachSecretBridge } = await import('../desktop/src/secret-bridge.ts');
     const { dir } = await fixture(t);
-    const home = path.join(dir, '.opentv');
+    const home = path.join(dir, '.rainbowtv');
     const projectsDir = path.join(dir, 'projects');
     const file = path.join(home, 'config.json');
     await preparePrivateDirectory(home);
@@ -414,19 +414,19 @@ test('managed stdio uses desktop keys and login after migration, isolates profil
     assert.deepEqual((await independent.callTool(status)).structuredContent, { signedIn: false, pending: false, mode: 'none' });
   });
 
-test('testChannel prod builds isolate config and desktop-account home away from stable ~/.opentv', () => {
+test('testChannel prod builds isolate config and desktop-account home away from stable ~/.rainbowtv', () => {
   const fakeHome = path.join(tmpdir(), 'opentv-test-channel-home');
   assert.equal(resolveIsolatedDesktopHome(undefined, fakeHome), undefined);
   assert.equal(resolveIsolatedDesktopHome({ testChannel: false }, fakeHome), undefined);
   const isolated = resolveIsolatedDesktopHome({ testChannel: true }, fakeHome);
-  assert.equal(isolated, path.join(fakeHome, '.opentv', 'desktop-candidate', 'prod'));
+  assert.equal(isolated, path.join(fakeHome, '.rainbowtv', 'desktop-candidate', 'prod'));
   assert.equal(
     resolveOpenTvConfigPath({ candidateHome: isolated, apiEnv: 'prod', homedir: fakeHome, env: {} }),
-    path.join(fakeHome, '.opentv', 'desktop-candidate', 'prod', 'config.json'),
+    path.join(fakeHome, '.rainbowtv', 'desktop-candidate', 'prod', 'config.json'),
   );
   assert.equal(
     resolveOpenTvConfigPath({ apiEnv: 'prod', homedir: fakeHome, env: {} }),
-    path.join(fakeHome, '.opentv', 'config.json'),
+    path.join(fakeHome, '.rainbowtv', 'config.json'),
   );
 });
 
@@ -442,7 +442,7 @@ for (const scenario of ['AMR_HOME', 'default CLI', 'shared Open Design', 'stable
     const profile = { controlKey: 'fixture', user: { id: 'shared' } };
     const original = JSON.stringify({ profiles: { prod: profile } });
     await writeFile(path.join(shared, 'config.json'), original);
-    const account = path.join(resolveIsolatedDesktopHome({ testChannel }, dir) ?? path.join(dir, '.opentv', 'prod'), 'desktop-account');
+    const account = path.join(resolveIsolatedDesktopHome({ testChannel }, dir) ?? path.join(dir, '.rainbowtv', 'prod'), 'desktop-account');
     const expected = scenario === 'private account' ? 'private' : testChannel ? null : 'shared';
     const script = path.join(dir, 'check.mjs');
     await writeFile(script, `

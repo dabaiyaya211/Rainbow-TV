@@ -87,8 +87,8 @@ test('the signed config extends the desktop config and passes credentials only t
   assert.ok(packager.config.win.signExts.includes('.dll'));
   const win = new WinPackager(packager);
   const update = await getAppUpdatePublishConfiguration(win, null, Arch.x64, false);
-  assert.deepEqual(update.publisherName, ['上海智启心源人工智能科技有限公司']);
-  verifyWindowsPublisher(serializeToYaml(update), win.appInfo.companyName);
+  assert.equal(update.publisherName, undefined);
+  assert.throws(() => verifyWindowsPublisher(serializeToYaml(update), win.appInfo.companyName), /publisherName/);
   const { sign, signingHashAlgorithms } = packager.config.win.signtoolOptions;
   assert.deepEqual(signingHashAlgorithms, ['sha256']);
   tempDir(t);

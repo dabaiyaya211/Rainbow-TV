@@ -1,6 +1,6 @@
 # 在 Windows 上构建和运行 Rainbow-TV 客户端
 
-> 适用基线：OpenTV v0.1.4（尚未改品牌，所以界面和安装包名称仍然是 "OpenTV"）。
+> 适用基线：OpenTV v0.1.4；以下操作步骤按 M1-A 更新，历史实测记录不代表新版已验收。
 > 2026-12-19 在一台 Windows 11 实机上，从干净目录按本文步骤实测通过（见文末"实测记录"）。
 
 ## 一、需要准备什么
@@ -38,8 +38,8 @@
    powershell -ExecutionPolicy Bypass -File scripts\rainbow\build-windows.ps1 -DevRun
    ```
 4. 产物位置：
-   - 安装包：`desktop\release\OpenTV-<版本>-win-x64-setup.exe`
-   - 免安装版：`desktop\release\win-unpacked\OpenTV.exe`，双击就能运行
+   - 安装包：`desktop\release\RainbowTV-<版本>-win-x64-setup.exe`
+   - 免安装版：`desktop\release\win-unpacked\RainbowTV.exe`，双击就能运行
 
 MSYS2 默认放在 `%LOCALAPPDATA%\RainbowTV-build\msys64`。如果你的 Windows 用户名里有空格，请加参数 `-Msys2Dir C:\rtv-msys64`。
 
@@ -69,11 +69,11 @@ npm --prefix desktop run pack:dir                   # 免安装版
 
 ## 四、注意事项
 
-1. **不要在装有官方 OpenTV 的电脑上运行我们打的安装程序。** 品牌还没改，所以应用 ID 和官方相同，安装会覆盖官方版本。免安装版（`win-unpacked`）可以运行，但它**和官方 OpenTV 共用数据目录和登录状态**（`%APPDATA%\OpenTV`、`%USERPROFILE%\.opentv`）。M1 改品牌后就能分开。验证安装程序请用一台干净的虚拟机。
+1. **先验证免安装版，不要覆盖已有安装。** 记下官方 `%APPDATA%\OpenTV` 和 `%USERPROFILE%\.opentv` 的状态，再启动 `RainbowTV.exe`。确认新建 `%APPDATA%\RainbowTV`、`%USERPROFILE%\.rainbowtv`，不继承官方登录，退出后核对原目录未被修改。截图记录标题、图标、任务栏、关于页和目录，注意隐去用户名。
 2. **安装包没有签名**，Windows 会弹出 SmartScreen 提示。签名证书属于 M1 的事项，需要 CEO 批准。
 3. 当前构建**仍然包含 OpenDesign 的私有登录程序 vela**，也会访问 OpenDesign 云端（登录、模板库、价格、远程开关），和官方行为一致。**只能用于内部验证，不能对外发布。** 怎么去掉见《定制清单》第 2、4、5 节。
 4. 本地构建默认**不会**自动更新，**不会**上报错误（`OPENTV_UPDATE_CHANNEL` 默认为 `none`，没有设置 Sentry DSN）。但使用统计默认开启，可以在"设置 → 隐私"里关闭，或者启动前设置环境变量 `OPENTV_TELEMETRY=0`。
-5. 版本号：官方 v0.1.4 标签里的 `package.json` 版本仍是 `0.1.3`，所以安装包文件名是 `OpenTV-0.1.3-…`。这是官方的情况，不是构建出错。
+5. 版本号：官方 v0.1.4 标签里的 `package.json` 版本仍是 `0.1.3`，所以安装包文件名是 `RainbowTV-0.1.3-…`。这是官方的情况，不是构建出错。
 6. 如果构建时提示 `spawnSync gcc ENOENT`，说明没找到 gcc。确认 `<msys64>\ucrt64\bin` 已加入 PATH，或者直接用脚本构建。
 
 ## 五、实测记录（2026-12-19，M0-A）

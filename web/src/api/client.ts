@@ -336,7 +336,7 @@ async function readAccount(data: unknown, recheck = true): Promise<AccountStatus
   if (balance?.availableUsd == null) {
     const current = unwrap<AccountStatus>(await request('/account/status?refresh=true'), 'account');
     if (current.accountScope === account.accountScope || !current.signedIn) return current;
-    if (!recheck) throw new Error('OpenDesign account changed during refresh.');
+    if (!recheck) throw new Error(`${BRAND.accountName} account changed during refresh.`);
     return readAccount(current, false);
   }
   return { ...account, billing: { balanceUsd: balance.availableUsd, source: 'profile' } };

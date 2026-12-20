@@ -167,7 +167,7 @@ export function ExportModal({ initialTab = 'video' }: { initialTab?: ExportModal
   ];
   const canvasCount = project.canvases?.length ?? (canvas ? 1 : 0);
   const bundleStem = fileStem(project.name) || project.id;
-  const bundleFilename = `${bundleStem}.opendesign-tv.zip`;
+  const bundleFilename = `${bundleStem}${BRAND.internal.primaryArchiveExt}`;
 
   const handleExport = async () => {
     if (busy || blocked) return;

@@ -3,7 +3,7 @@ extends: file:scripts/channel.cjs
 
 publish:
   provider: generic
-  url: https://releases.open-design.ai/opentv/desktop/stable/
+  url: https://updates.rainbowtv.invalid/rainbowtv/desktop/stable/
   channel: latest
   # Download changed blocks using individual byte ranges on R2.
   useMultipleRangeRequest: false
@@ -70,7 +70,7 @@ mac:
   # ShipIt relaunches from the installed path. Keep its executable identity
   # independent of the display name and the DMG's bundle filename.
   extendInfo:
-    CFBundleExecutable: OpenTV
+    CFBundleExecutable: RainbowTV
     CFBundleLocalizations: *uiLanguages
   icon: build/icon.icns
   category: public.app-category.video
@@ -99,12 +99,7 @@ dmg:
 win:
   electronLanguages: *resourceLanguages
   verifyUpdateCodeSignature: true
-  signtoolOptions:
-    # The custom Certum hook has no local PFX from which to infer the signer CN.
-    publisherName:
-      - 上海智启心源人工智能科技有限公司
-  # Preserve the installed executable, NSIS directory and managed MCP command from 0.1.0.
-  executableName: OpenTV
+  executableName: RainbowTV
   icon: build/icon.png
   target:
     - target: nsis
@@ -125,7 +120,7 @@ nsis:
 
 linux:
   electronLanguages: *resourceLanguages
-  executableName: opentv
+  executableName: rainbowtv
   syncDesktopName: true
   icon: build/icon.png
   category: Video

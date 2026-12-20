@@ -1,3 +1,4 @@
+import { BRAND } from '../shared/brand.ts';
 import { randomUUID } from 'node:crypto';
 import { lstat, mkdir, readdir, realpath, unlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
@@ -37,7 +38,7 @@ export async function directorySafe(dir: string, paths: { home: string; temp: st
 }
 
 export function managedTemplateCache(home: string, environment: 'prod' | 'test') {
-  return path.resolve(home, '.opentv', 'cache', environment === 'test' ? 'test' : '.');
+  return path.resolve(home, BRAND.internal.homeDirName, 'cache', environment === 'test' ? 'test' : '.');
 }
 
 export const managedNames = {
@@ -52,7 +53,7 @@ export async function reserveH3(mode: 'use' | 'clean' | 'openskydive' | 'logs', 
   // Keep the existing exclusive marker for older H3 processes. Log cleanup
   // can ignore OpenSkydive leases because MLX never writes H3 logs.
   const kind = mode === 'logs' ? 'clean' : mode;
-  const root = path.join(home, '.opentv', 'h3-activity');
+  const root = path.join(home, BRAND.internal.homeDirName, 'h3-activity');
   await mkdir(root, { recursive: true, mode: 0o700 });
   if (!(await lstat(root)).isDirectory()) throw new Error('Unsafe H3 lease directory');
   const marker = path.join(root, `${kind}-${process.pid}-${randomUUID()}`);
@@ -102,7 +103,7 @@ export async function pruneCache(current: string, kind: 'vision' | 'templates',
   const dir = path.dirname(current);
   const home = os.homedir();
   const paths = {
-    home, temp: os.tmpdir(), projects: path.resolve(process.env.OPENTV_PROJECTS_DIR?.trim() || path.join(home, 'OpenTVProjects')),
+    home, temp: os.tmpdir(), projects: path.resolve(process.env.OPENTV_PROJECTS_DIR?.trim() || path.join(home, BRAND.internal.defaultProjectsDirName)),
   };
   if (!await directorySafe(dir, paths)) return;
   const files = [];

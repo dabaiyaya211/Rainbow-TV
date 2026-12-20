@@ -1,3 +1,5 @@
+import { desktopLink } from '../server/mcp/preview.ts';
+import { parseLink } from '../desktop/src/activation.ts';
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { BRAND } from '../shared/brand.ts';
@@ -23,4 +25,14 @@ it('App Translocation names the actual macOS bundle even when the display name d
       message: `Example Studio is running from a temporary macOS App Translocation folder. Move ${BRAND.internal.macBundleBaseName}.app to /Applications and relaunch before connecting local Agents.`,
     },
   );
+});
+
+it('published project links round trip only in the matching channel', () => {
+  for (const candidate of [false, true]) {
+    const link = desktopLink(candidate ? 'candidate-test' : 'release', { projectId: 'demo' })!;
+    assert.equal(link, `rainbowtv${candidate ? '-candidate' : ''}://open?project=demo`);
+    assert.deepEqual(parseLink(link, candidate), { route: '/projects/demo/canvas' });
+    assert.equal(parseLink(link, !candidate), undefined);
+    assert.equal(parseLink(link + '&path=x', candidate), undefined);
+  }
 });

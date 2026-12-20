@@ -3426,7 +3426,7 @@ const StandardNodeParamDock: React.FC<NodeParamDockProps> = ({
                   icon={<RiLoginBoxLine size={11} aria-hidden="true" />}
                   onClick={() => void loginOpenDesign({ hookId: 'model_manager_signin' })}
                 >
-                  {isZh ? '登录 OpenDesign' : 'Sign in'}
+                  {translations.app.signIn}
                 </Button>
               ) : nodeModelCheck.suggestedModel ? (
                 <Button

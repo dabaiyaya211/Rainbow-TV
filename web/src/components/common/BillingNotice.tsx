@@ -1,3 +1,4 @@
+import { BRAND } from '../../../../shared/brand.ts';
 import { useState } from 'react';
 import { Button } from 'open-design-ui/button';
 import { showPricing, useAppStore } from '../../store/useAppStore';
@@ -46,8 +47,8 @@ export function BillingNotice({
   };
   return (
     <span>
-      {tier ? (zh ? '已达到 OpenDesign 套餐限额。' : 'OpenDesign plan limit reached. ')
-        : (zh ? 'OpenDesign 余额或套餐额度不足。' : 'Insufficient OpenDesign credits or plan allowance. ')}
+      {tier ? (zh ? `已达到 ${BRAND.accountName} 套餐限额。` : `${BRAND.accountName} plan limit reached. `)
+        : (zh ? `${BRAND.accountName} 余额或套餐额度不足。` : `Insufficient ${BRAND.accountName} credits or plan allowance. `)}
       {resetLabel && (zh ? `套餐额度将于 ${resetLabel} 重置。` : `Plan allowance resets at ${resetLabel}. `)}
       {standalone ? (
         surface === 'toast' ? (

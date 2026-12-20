@@ -140,7 +140,7 @@ export function buildManagedCliPosixShim(options: {
 
   return [
     '#!/usr/bin/env sh',
-    `# Managed by ${BRAND.displayName} — fixed local \`opentv\` CLI launcher.`,
+    `# Managed by ${BRAND.displayName} — fixed local \`${BRAND.internal.cliCommand}\` CLI launcher.`,
     'set -eu',
     ...envLines,
     `exec ${shellQuote(options.nodeCommand)} ${entryArgs.map(shellQuote).join(' ')} "$@"`,
@@ -206,7 +206,7 @@ async function linkIdentity(file: string) {
 function managedLinks(state: { managedBy?: unknown; linkedPaths?: unknown }): ManagedLink[] {
   if (state.managedBy !== OPENTV_INSTALLER_OWNER || !Array.isArray(state.linkedPaths)) return [];
   return state.linkedPaths.filter((link): link is ManagedLink =>
-    typeof link?.file === 'string' && path.isAbsolute(link.file) && path.basename(link.file) === 'opentv' &&
+    typeof link?.file === 'string' && path.isAbsolute(link.file) && path.basename(link.file) === BRAND.internal.cliCommand &&
     typeof link.identity === 'string');
 }
 
@@ -249,7 +249,7 @@ async function readExistingCliState(cliStatePath: string): Promise<ExistingCliSt
 export async function installManagedCliShim(options: CliShimOptions = {}): Promise<CliShimInstallResult> {
   const env = options.env ?? process.env;
   const home = path.resolve(options.home ?? resolveOpenTvHome(env));
-  const lockHome = path.basename(home) === '.opentv' ? path.dirname(home) : home;
+  const lockHome = path.basename(home) === BRAND.internal.homeDirName ? path.dirname(home) : home;
 
   return await withConfigLock(lockHome, async () => {
     if (options.startup && existsSync(disabledFlag(home))) throw new Error('CLI installation disabled by cleanup');
@@ -257,7 +257,7 @@ export async function installManagedCliShim(options: CliShimOptions = {}): Promi
     const execPath = options.execPath ?? process.execPath;
     const repoRoot = path.resolve(options.repoRoot ?? REPO_ROOT);
     const projectsDir = path.resolve(
-      options.projectsDir ?? env.OPENTV_PROJECTS_DIR ?? path.join(os.homedir(), 'OpenTVProjects'),
+      options.projectsDir ?? env.OPENTV_PROJECTS_DIR ?? path.join(os.homedir(), BRAND.internal.defaultProjectsDirName),
     );
     const binDir = path.join(home, 'bin');
     await mkdir(binDir, { recursive: true });
@@ -277,7 +277,7 @@ export async function installManagedCliShim(options: CliShimOptions = {}): Promi
       existingState.appVersion ||
       OPENTV_INSTALLER_APP_VERSION;
 
-    const posixShimPath = path.join(binDir, 'opentv');
+    const posixShimPath = path.join(binDir, BRAND.internal.cliCommand);
     const posixSource = buildManagedCliPosixShim({
       repoRoot,
       projectsDir,
@@ -292,7 +292,7 @@ export async function installManagedCliShim(options: CliShimOptions = {}): Promi
 
     let cmdShimPath: string | undefined;
     if (platform === 'win32') {
-      cmdShimPath = path.join(binDir, 'opentv.cmd');
+      cmdShimPath = path.join(binDir, BRAND.internal.cliCommand + '.cmd');
       const cmdSource = buildManagedCliWindowsCmdShim({
         repoRoot,
         projectsDir,
@@ -338,7 +338,7 @@ export async function installManagedCliShim(options: CliShimOptions = {}): Promi
     if (options.linkToBinDir && platform !== 'win32') {
       const linkDir = path.resolve(options.linkToBinDir);
       await mkdir(linkDir, { recursive: true });
-      const targetLink = path.join(linkDir, 'opentv');
+      const targetLink = path.join(linkDir, BRAND.internal.cliCommand);
       let canWriteLink = true;
       try {
         const st = await lstat(targetLink);
@@ -395,7 +395,7 @@ export async function uninstallManagedCliShim(env: NodeJS.ProcessEnv, desktop = 
   if (desktop?.candidate || desktop?.testChannel) return;
   const home = resolveOpenTvHome(env);
   const stateFile = path.join(home, 'cli-state.json');
-  const lockHome = path.basename(home) === '.opentv' ? path.dirname(home) : home;
+  const lockHome = path.basename(home) === BRAND.internal.homeDirName ? path.dirname(home) : home;
   await withConfigLock(lockHome, async () => {
     // Do not let the next startup undo cleanup or overwrite an edited shim.
     // An explicit install-shim command re-enables automatic refresh.
@@ -404,8 +404,8 @@ export async function uninstallManagedCliShim(env: NodeJS.ProcessEnv, desktop = 
     if (!bytes) return;
     const state = JSON.parse(bytes.toString('utf8'));
     const binDir = path.join(home, 'bin');
-    const posix = path.join(binDir, 'opentv');
-    const cmd = path.join(binDir, 'opentv.cmd');
+    const posix = path.join(binDir, BRAND.internal.cliCommand);
+    const cmd = path.join(binDir, BRAND.internal.cliCommand + '.cmd');
     if (state?.managedBy !== OPENTV_INSTALLER_OWNER || state.binDir !== binDir ||
         (state.shimPath !== posix && state.shimPath !== cmd)) {
       throw new Error('Unrecognized CLI installation');
