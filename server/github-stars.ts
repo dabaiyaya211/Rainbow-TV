@@ -1,4 +1,5 @@
 import { BRAND } from '../shared/brand.ts';
+import { SHOW_OFFICIAL_COMMUNITY_ENTRIES } from '../shared/rainbow-config.ts';
 /**
  * Server-side relay for the OpenTV GitHub repository star count shown in the header.
  *
@@ -52,6 +53,7 @@ export function createGithubStarsRelay(
 
   /** Latest known count; null only when GitHub has never answered since the server started. */
   return function read(): Promise<GithubStars | null> {
+    if (!SHOW_OFFICIAL_COMMUNITY_ENTRIES) return Promise.resolve(null); // Rainbow: never contact GitHub
     if (cached && now() - cached.at < REFRESH_MS) return Promise.resolve(snapshot());
     if (now() < retryAt) return Promise.resolve(snapshot());
     if (pending) return pending;

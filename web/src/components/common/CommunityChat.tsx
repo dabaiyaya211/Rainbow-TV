@@ -7,6 +7,7 @@ import feishuLogo from '../../assets/brands/feishu-color.svg';
 import feishuQr from '../../assets/feishu-group.png';
 import { communityChat } from '../../i18n/community-chat';
 import { PortalContainer } from '../../productRoot';
+import { SHOW_OFFICIAL_COMMUNITY_ENTRIES } from '../../../../shared/rainbow-config.ts';
 import { useAppStore } from '../../store/useAppStore';
 import { LazyStyle } from './LazyStyle';
 import communityChatCss from './community-chat.css?inline';
@@ -18,6 +19,7 @@ const discordInvite = 'https://discord.gg/mHAjSMV6gz';
 
 export function CommunityChat({ header = false }: { header?: boolean }) {
   const chat = useAppStore(s => communityChat[s.locale]);
+  if (!SHOW_OFFICIAL_COMMUNITY_ENTRIES) return null; // Rainbow: official Discord/Feishu groups are hidden
 
   return (
     <Popover triggerMode={chat.platform === 'feishu' ? 'hover' : 'click'}>

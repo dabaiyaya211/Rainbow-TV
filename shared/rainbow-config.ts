@@ -28,3 +28,9 @@ export const SHOW_THIRD_PARTY_KEY_ENTRIES = false;
  * Online recharge and price pages come with M4. Until then the balance only shows a hint.
  */
 export const SHOW_ONLINE_BILLING = false;
+
+/**
+ * The official GitHub star pill, Discord and Feishu community entries point at OpenDesign's
+ * channels (and the star pill calls api.github.com). Off until Rainbow has its own channels.
+ */
+export const SHOW_OFFICIAL_COMMUNITY_ENTRIES = false;

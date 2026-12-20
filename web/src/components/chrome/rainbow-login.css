@@ -1,0 +1,76 @@
+.otv-rainbow-login {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: var(--od-space-24);
+  background: var(--otv-surface-0, var(--otv-surface-1));
+  color: inherit;
+}
+
+.otv-rainbow-login-card {
+  width: min(380px, 100%);
+  display: grid;
+  gap: var(--od-space-12);
+  padding: var(--od-space-32, 32px);
+  border: 1px solid var(--od-border-subtle);
+  border-radius: var(--otv-radius-lg);
+  background: var(--otv-surface-1);
+  box-shadow: var(--otv-shadow-lg);
+  justify-items: stretch;
+}
+
+.otv-rainbow-login-card h1 {
+  margin: 0;
+  font-size: var(--od-text-xl, 20px);
+  font-weight: 600;
+}
+
+.otv-rainbow-login-card > svg {
+  justify-self: start;
+}
+
+.otv-rainbow-login-sub,
+.otv-rainbow-login-help {
+  margin: 0;
+  font-size: var(--od-text-sm);
+  opacity: 0.7;
+}
+
+.otv-rainbow-login-card label {
+  display: grid;
+  gap: var(--od-space-4);
+  font-size: var(--od-text-sm);
+}
+
+.otv-rainbow-login-pw {
+  position: relative;
+  display: block;
+}
+
+.otv-rainbow-login-pw .otv-input {
+  width: 100%;
+  padding-right: 88px;
+}
+
+.otv-rainbow-login-toggle {
+  position: absolute;
+  top: 50%;
+  right: var(--od-space-8);
+  transform: translateY(-50%);
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: var(--od-text-xs);
+  opacity: 0.7;
+  cursor: pointer;
+}
+
+.otv-rainbow-login-error {
+  padding: var(--od-space-8) var(--od-space-12);
+  border-radius: var(--otv-radius-md, 8px);
+  border: 1px solid var(--od-border-subtle);
+  font-size: var(--od-text-sm);
+  color: var(--od-danger, #c0362c);
+}
