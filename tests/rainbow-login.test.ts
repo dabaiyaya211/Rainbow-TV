@@ -155,3 +155,10 @@ test('an unsafe place to keep the token fails the sign-in and revokes the new se
   assert.equal(((await res.json()) as { error: { code: string } }).error.code, 'credential_persist_error');
   assert.equal(backend.state.sessionsRevoked, 1);
 });
+
+test('bring-your-own-key providers are all switched off, so none is contacted (not even AtlasCloud\'s public catalog)', async t => {
+  const { studio } = await setup(t, { FAL_API_KEY: 'x', OPENAI_API_KEY: 'x' });
+  const providers = await studio.providers.listProviders();
+  const active = providers.filter(p => p.enabled).map(p => p.kind);
+  assert.deepEqual([...new Set(active)].sort(), ['opendesign-account']);
+});
