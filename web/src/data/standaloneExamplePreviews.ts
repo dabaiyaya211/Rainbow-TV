@@ -3,7 +3,7 @@
 export const streamPreviews = true;
 
 export const neonRain = {
-  poster: '/stills/neon-rain.webp' // Rainbow: neutral placeholder; the sample films are not shipped,
+  poster: '/stills/neon-rain.webp', // Rainbow: neutral placeholder; the sample films are not shipped
   video: '/api/remake/sample-media/sample-neon-rain/video',
 };
 
