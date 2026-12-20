@@ -98,7 +98,7 @@ test('first launch with old OpenDesign state: only the Rainbow login is offered 
   assert.deepEqual(cloud.hits, [], 'the old cloud is never called');
   assert.deepEqual(backend.state.requests, [], 'and the Rainbow backend is not called before sign-in either');
   // Model lists must not come from the old account.
-  await studio.providers.listModels({ forceRefresh: true }).catch(() => []);
+  await studio.providers.listModels({}).catch(() => []);
   // A path that reads the saved credentials directly (canvas draft ownership) must not see the old user.
   const scope = await localCanvasDraftScope({ workspaceByUser: { 'legacy-user': 'legacy-workspace' } });
   assert.equal(JSON.stringify(scope ?? null).includes('legacy-'), false, 'old user id is not adopted as the owner of local drafts');
@@ -124,7 +124,7 @@ test('with a Rainbow session the account is the Rainbow one; the old cloud still
   assert.equal(account.signedIn, true);
   assert.equal(account.rainbow, true);
   assert.notEqual(account.email, 'legacy@example.invalid');
-  const models = await studio.providers.listModels({ forceRefresh: true });
+  const models = await studio.providers.listModels({});
   assert.ok(models.every(m => !/legacy/i.test(JSON.stringify(m))));
   assert.ok(backend.state.requests.length > 0, 'requests went to the Rainbow backend');
   assert.deepEqual(cloud.hits, [], 'and none to the old cloud');
