@@ -211,3 +211,39 @@
 ```sh
 git diff v0.1.4 <新版本标签> -- shared/brand.json shared/api-environment.ts desktop/electron-builder.yml server/providers/opendesign.ts
 ```
+
+---
+
+## 9. 阶段 1（M1-B，RAI-13）：去 OpenDesign 化 + Rainbow 登录
+
+> 编写：客户端工程师，2026-12-21。逐项对应上面第 2、4、5、6、7 节的编号。PR：**PR-A** = 断开官方服务 + 登录界面 + 隐藏第三方入口 + CI；**PR-B** = 移除 vela 与 prism-client。链接见任务 RAI-13（合并后补）。
+> 集中开关都在一个新文件 **`shared/rainbow-config.ts`**：后台地址 `RAINBOW_DEFAULT_API_URL`、Rainbow 模式 `rainbowModeEnabled()`、第三方密钥入口 `SHOW_THIRD_PARTY_KEY_ENTRIES`、在线支付 `SHOW_ONLINE_BILLING`、官方社区入口 `showOfficialCommunityEntries()`。
+> `RAINBOW_MODE=off`（只在开发检出里有效，打包版构建时写死为开）能恢复官方行为：官方自动化测试用它跑（`tests/rainbow-test-mode.mjs`），合并官方新版本后可以用来对照。
+
+| 清单编号 | 改了什么 | 位置 | 状态 |
+|---|---|---|---|
+| 2.1 | prod 的 api/link/web/go 换成永不解析的 `https://disabled.invalid`；prism / releases / tracert 为 `null`（Rainbow 模式下） | `shared/api-environment.ts` | 已完成（PR-A） |
+| 2.2 | 模板库地址不再进入 prod 配置；`resolvePrismMode` 在没有地址时关闭在线模板库（不镜像官方模板） | `server/projects/prism-templates.ts` | 已完成（PR-A） |
+| 2.3 | 登录页/充值页地址随 2.1 失效；Rainbow 模式下不走 | `shared/link-billing.ts`（未改，随 2.1） | 已完成（PR-A） |
+| 2.4 | `isProductionHost`：Rainbow 模式下不信任任何官方域名（有了 Rainbow 域名再填） | `shared/api-environment.ts` | 已完成（PR-A） |
+| 2.5 | 更新源、`skills/catalog.json`、`go.open-design.ai` 等写死地址：更新通道默认 `none`（不连）；CLI 更新检查在 Rainbow 模式下跳过；其余在 Rainbow 模式下不可达，由网络检查证明 | `cli/update-check.ts` 等 | 已完成（PR-A）；网络检查见 `docs/rainbow/M1B-network-check.md` |
+| 2.7 | 远程签名配置两个公钥设为 `null`（不再拉取远程开关） | `desktop/config/runtime-config-roots.json` | 已完成（PR-A） |
+| 3.x | Rainbow 成为发行版默认；登录页；令牌加密保存；401 回到登录页；退出 | `server/providers/rainbow-account.ts`、`rainbow-session.ts`（新增）、`server/index.ts`（+1 路由 +1 import）、`web/src/components/chrome/RainbowLoginPage.tsx`（新增）、`web/src/layouts/RootLayout.tsx`（外面包一层门） | 已完成（PR-A） |
+| 4.1–4.6 | 移除 vela：依赖、构建前检查、打包复制、签名/校验/许可证白名单、NOTICE、界面提示 | 见 PR-B | PR-B |
+| 5.1 | 统计：`API_ENDPOINTS.prod.tracert = null`（Rainbow 模式下），所有端一起关闭并锁定开关 | `shared/api-environment.ts` | 已完成（PR-A） |
+| 5.2 | Sentry：构建不注入 DSN；删除 `desktop-release.yml` 里的 sentry-cli 步骤和 `desktop-candidate.yml` 里的两个 DSN 变量 | `.github/workflows/` | 已完成（PR-A） |
+| 5.3 | 自动更新：`OPENTV_UPDATE_CHANNEL` 默认 `none`，保持不变；CLI 检查关闭（见 2.5） | — | 已完成（PR-A） |
+| 5.4 | 同 2.7 | — | 已完成（PR-A） |
+| 5.5 | 技能目录：`hostedSkillsCatalogEnabled` 默认 `false`，`releases = null`，改用内置 `skills/` | `shared/runtime-config.ts` | 已完成（PR-A） |
+| 5.6 | 在线模板库关闭（见 2.2） | — | 已完成（PR-A） |
+| 5.8 | 官方 17 个工作流在仓库 Actions 设置里**手动停用**（文件原样保留）；新增 `rainbow-ci.yml`（类型检查 + `npm test`） | `.github/workflows/rainbow-ci.yml` | 已完成（PR-A） |
+| 6 | "在 CLI 里用 OpenTV 模型"改写器：Rainbow 模式下强制关闭 | `server/agent-models/service.ts` | 已完成（PR-A） |
+| 1.11 | GitHub 星标、Discord / 飞书入口隐藏，星标不再访问 `api.github.com` | `ProjectTabBar.tsx`、`CommunityChat.tsx`、`githubRepository.ts`、`server/github-stars.ts` | 已完成（PR-A） |
+| 7.1 | 在线模板库关闭，不镜像 | 同 2.2 | 已完成（PR-A） |
+| 7.2 | 两段示例 `final.mp4` 和缩略图移出安装包 | `desktop/electron-builder.yml`、`desktop/scripts/package-resources.json` | 已完成（PR-A） |
+| 7.4 | `web/public/covers/*.jpg`、`stills/*.webp` 换成中性占位图 | `web/public/` | 已完成（PR-A） |
+| 7.5 | `web/public/model-icons/` 删除（只有价格页用，价格页已隐藏） | — | 已完成（PR-A） |
+| 7.8 | `@powerformer/prism-client`、`@powerformer/vela-cli` 移除 | 见 PR-B | PR-B |
+| — | 隐藏第三方密钥入口（设置里的"模型供应商"、引导弹窗里的"自带 Key"）；价格页/充值入口隐藏（`pricingPageEnabled` 默认值） | `SettingsNavRail.tsx`、`SettingsCenter.tsx`、`ProviderSetupModal.tsx`、`useAppStore.ts`、`shared/runtime-config.ts` | 已完成（PR-A） |
+
+合并官方新版本后检查：`git grep -n "rainbow-config" -- . ':!docs'` 列出所有接入点；跑 `RAINBOW_MODE=off npm test`（官方行为）和 `node --experimental-strip-types --test tests/rainbow-*.test.ts`（Rainbow 行为）。
