@@ -1,4 +1,5 @@
 import { MediaThumbnail } from '@/components/common/MediaThumbnail';
+import { SHOW_THIRD_PARTY_KEY_ENTRIES } from '../../../../shared/rainbow-config.ts';
 import { use } from 'react';
 import { PortalContainer } from '../../productRoot';
 import { isArkVideoModel } from '@shared/compatible-provider';
@@ -3472,14 +3473,16 @@ const StandardNodeParamDock: React.FC<NodeParamDockProps> = ({
                   {isZh ? '切换工作区' : 'Switch workspace'}
                 </Button>
               )}
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                onClick={() => openSettings('providers')}
-              >
-                {isZh ? '配置自带 Key' : 'Configure your own API key'}
-              </Button>
+              {SHOW_THIRD_PARTY_KEY_ENTRIES && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  onClick={() => openSettings('providers')}
+                >
+                  {isZh ? '配置自带 Key' : 'Configure your own API key'}
+                </Button>
+              )}
             </div>
           </div>
         )}

@@ -1,4 +1,5 @@
 import { LegacyVoiceServices } from './LegacyVoiceServices';
+import { accountChannelLabel, rainbowModeEnabled, SHOW_THIRD_PARTY_KEY_ENTRIES } from '../../../../shared/rainbow-config.ts';
 import { BRAND } from '@shared/brand';
 import { visibleInterval } from '@/utils/visibleInterval';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -336,7 +337,10 @@ export function OpenSkydiveSettingsSection() {
             <div>
               <h1 className="otv-sc-page-title">OpenSkydive</h1>
               <p className="otv-sc-page-desc">
-                {isZh
+                {rainbowModeEnabled()
+                  ? (isZh ? '实时语音与操控屏幕配置。直接使用已登录的 Rainbow 账户，也支持一键下载内置纯离线视觉模型。'
+                    : 'Real-time voice and screen control. Uses your signed-in Rainbow account, or the built-in offline vision model.')
+                  : isZh
                   ? '实时语音与操控屏幕配置。直接复用软件内已登录的 OpenDesign 账号或自定义 BYOK 供应商，也支持一键下载内置纯离线视觉模型（免装 Ollama）。'
                   : 'Real-time voice and screen control. Reuse your OpenDesign account or configured BYOK providers, or run the built-in offline MLX vision model with zero Ollama dependency.'}
               </p>
@@ -427,7 +431,9 @@ export function OpenSkydiveSettingsSection() {
             <div>
               <h2 className="otv-sc-card-title">{isZh ? '看屏视觉大脑' : 'Vision Brain'}</h2>
               <p className="otv-sc-row-desc otv-sk-set-subdesc">
-                {isZh
+                {rainbowModeEnabled()
+                  ? (isZh ? '使用已登录的 Rainbow 账户；也可直接启用内置离线模型。' : 'Uses your signed-in Rainbow account, or runs fully offline locally.')
+                  : isZh
                   ? '优先复用你在「模型供应商」中配置的账号与 API Key，无需重复填写；没有云端订阅时可直接启用内置离线模型。'
                   : 'Reuses your OpenDesign account and BYOK API keys automatically, or runs fully offline locally.'}
               </p>
@@ -436,9 +442,11 @@ export function OpenSkydiveSettingsSection() {
               <Button type="button" variant="secondary" size="sm" icon={<RiRefreshLine size={13} />} onClick={() => void fetchStatus()}>
                 {isZh ? '刷新模型' : 'Refresh'}
               </Button>
-              <Button type="button" variant="secondary" size="sm" icon={<RiArrowRightUpLine size={13} />} onClick={() => setSettingsSection('providers')}>
-                {isZh ? '配置供应商 / API Key' : 'Manage Providers'}
-              </Button>
+              {SHOW_THIRD_PARTY_KEY_ENTRIES && (
+                <Button type="button" variant="secondary" size="sm" icon={<RiArrowRightUpLine size={13} />} onClick={() => setSettingsSection('providers')}>
+                  {isZh ? '配置供应商 / API Key' : 'Manage Providers'}
+                </Button>
+              )}
             </div>
           </div>
 
@@ -474,13 +482,17 @@ export function OpenSkydiveSettingsSection() {
           <div className="otv-sc-row">
             <div className="otv-sc-row-info">
               <div className="otv-sk-set-inline">
-                <span className="otv-sc-row-label">{isZh ? 'OpenDesign 云端账号' : 'OpenDesign Cloud'}</span>
+                <span className="otv-sc-row-label">{accountChannelLabel(isZh)}</span>
                 <span className={`otv-sc-pill ${accountStatus?.signedIn ? 'otv-sc-pill--success' : ''}`}>
                   {accountStatus?.signedIn ? (isZh ? '已登录 · 可直接调用' : 'Signed in') : (isZh ? '未登录' : 'Not signed in')}
                 </span>
               </div>
               <div className="otv-sc-row-desc">
-                {accountStatus?.signedIn
+                {rainbowModeEnabled()
+                  ? accountStatus?.signedIn
+                    ? (isZh ? '使用你的 Rainbow 账户额度。' : 'Uses your Rainbow account balance.')
+                    : (isZh ? '登录 Rainbow 账户后即可使用云端视觉模型。' : 'Sign in with your Rainbow account to use cloud vision models.')
+                  : accountStatus?.signedIn
                   ? isZh
                     ? '已自动同步账号下的 DeepSeek V4 Vision / Gemini / GPT / Claude 多模态模型，共享工作区额度。'
                     : 'Automatically synced multimodal models from your OpenDesign workspace.'
@@ -496,6 +508,7 @@ export function OpenSkydiveSettingsSection() {
             )}
           </div>
 
+          {SHOW_THIRD_PARTY_KEY_ENTRIES && (
           <div className="otv-sc-row">
             <div className="otv-sc-row-info">
               <div className="otv-sk-set-inline">
@@ -520,6 +533,7 @@ export function OpenSkydiveSettingsSection() {
               {byokCount > 0 ? (isZh ? '管理 Key' : 'Manage') : (isZh ? '去添加 API Key' : 'Add API Key')}
             </Button>
           </div>
+          )}
 
           <div className="otv-sc-row">
             <div className="otv-sc-row-info">

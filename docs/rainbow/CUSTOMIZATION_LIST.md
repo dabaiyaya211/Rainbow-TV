@@ -247,3 +247,28 @@ git diff v0.1.4 <新版本标签> -- shared/brand.json shared/api-environment.ts
 | — | 隐藏第三方密钥入口（设置里的"模型供应商"、引导弹窗里的"自带 Key"）；价格页/充值入口隐藏（`pricingPageEnabled` 默认值） | `SettingsNavRail.tsx`、`SettingsCenter.tsx`、`ProviderSetupModal.tsx`、`useAppStore.ts`、`shared/runtime-config.ts` | 已完成（PR-A） |
 
 合并官方新版本后检查：`git grep -n "rainbow-config" -- . ':!docs'` 列出所有接入点；跑 `RAINBOW_MODE=off npm test`（官方行为）和 `node --experimental-strip-types --test tests/rainbow-*.test.ts`（Rainbow 行为）。
+
+## 10. 阶段 1（M1-B2，RAI-17）：首次启动阻断旧账户/旧凭据，隐藏上游促销入口
+
+> 编写：客户端工程师，2026-12-21。PR：https://github.com/dabaiyaya211/Rainbow-TV/pull/15。自动测试：`tests/rainbow-legacy-block.test.ts`（用**合成的**旧凭据 + 本地模拟后台，不读写任何真实凭据）。
+> 新增开关（都在 `shared/rainbow-config.ts`）：`showUpstreamPromoEntries()`、`accountChannelLabel()`、`rainbowizeAccountWording()`、`isBlockedUpstreamUrl()`。`RAINBOW_MODE=off` 时全部恢复官方行为。
+
+| 位置 | 改了什么 | 状态 |
+|---|---|---|
+| `server/providers/opendesign.ts` `resolveActiveCredentials` | Rainbow 模式下直接返回"没有账户"：不再读取 `~/.amr`、`AMR_HOME`、共享的 OpenDesign 凭据目录、desktop-account（含加密缓存）。这是读取旧凭据的唯一入口，一处挡住所有路径 | 已完成 |
+| `server/providers/link.ts` `amrFetch` | 旧账户传输层最后一道防线：Rainbow 模式下，访问 `*.open-design.ai`、`opendesign.tv`、`tracert-analytics.com`、Sentry、`api.github.com/repos/nexu-io/*` 一律拒绝（含重定向） | 已完成 |
+| `server/providers/store.ts`（`loadInternalProviders`） | Rainbow 模式下，旧配置里的"OpenDesign"账户条目显示为"Rainbow"（说明文字也换成 Rainbow 账户），并且保持启用；旧配置里缓存的自带密钥供应商仍然是关闭的。注意：这是同一个内部通道（`opendesign-account`），不是把旧供应商改名 | 已完成 |
+| `shared/account-models.ts` | "当前 OpenDesign 账号没有……模型"一类提示，在 Rainbow 模式下改为"Rainbow 账户" | 已完成 |
+| `web/src/components/home/HomeShell.tsx`、`web/src/router/index.tsx` | 侧栏和路由隐藏"学院""挑战赛"（直接输入地址也是"找不到页面"）；账户小卡片不再写"OpenDesign Cloud" | 已完成 |
+| `web/src/components/chrome/ProjectTabBar.tsx` | 促销横幅在 Rainbow 模式下明确关闭（原来只靠价格开关间接关闭） | 已完成 |
+| `UsageView.tsx`、`OpenSkydiveSettingsSection.tsx`、`ProviderSetupModal.tsx`、`ModelManagerPanel.tsx` | 界面上"OpenDesign Cloud / 云端账号"字样在 Rainbow 模式下换成 Rainbow | 已完成 |
+| `web/src/i18n/zh.ts`、`en.ts` 里剩余的 "OpenDesign" 字样 | 属于 M1-A/M1-C 的全局文案替换，这个 PR 不动（避免和 PR #11 冲突） | 未做（归 M1-C 验收时逐页核对） |
+
+**RAI-19 第一轮复核后追加（同一个 PR #15）**
+
+| 位置 | 改了什么 | 状态 |
+|---|---|---|
+| `OpenSkydiveSettingsSection.tsx` | Rainbow 模式下隐藏"配置供应商 / API Key"和"自有 API Key"整行；账户行说明改为 Rainbow 账户的说法，不再提 DeepSeek/Gemini/GPT/Claude 同步 | 已完成 |
+| `NodeParamDock.tsx`、`nodeModelAvailability.ts`、`shared/rainbow-config.ts` | 画布"没有可用模型"提示不再带"配置自带 Key"按钮，文案经 `rainbowizeAccountWording` 去掉 OpenDesign 和"自带 Key" | 已完成 |
+| `/api/providers` 里的"OpenDesign"官方供应商 | 该条目是 Rainbow 通道的内部载体，Rainbow 模式下名称/说明显示为 Rainbow（RAI-19 测的是 #15 之前的包，需重测确认） | 已完成，待复测 |
+| 画布点"上传"弹"网络连接异常" | 未复现、未改：需要 RAI-19 提供复现步骤和日志，怀疑是没有可用图片模型时错误被通用网络文案覆盖 | 未做 |

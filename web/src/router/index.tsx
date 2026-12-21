@@ -1,4 +1,5 @@
 import { lazy, Suspense, use } from 'react';
+import { showUpstreamPromoEntries } from '../../../shared/rainbow-config.ts';
 import { PortalContainer } from '../productRoot';
 import { isHostChromeMode } from '../utils/hostChrome';
 import {
@@ -36,6 +37,11 @@ const LazyRootRouteErrorBoundary = lazy(() =>
     default: m.RootRouteErrorBoundary,
   })),
 );
+
+// Rainbow: upstream Academy / Challenge pages are not part of the product.
+function PromoRoute({ mode }: { mode: 'academy' | 'challenge' }) {
+  return showUpstreamPromoEntries() ? <CommunityPage mode={mode} /> : <NotFoundPage />;
+}
 
 function PricingRoute() {
   const enabled = useAppStore(s => s.runtimeConfig.featureFlags.pricingPageEnabled);
@@ -96,9 +102,9 @@ export const appRoutes: RouteObject[] = [
           { path: 'plugins', element: <PluginsPage /> },
           { path: 'pricing', element: <PricingRoute /> },
           { path: 'usage', element: <UsagePage /> },
-          { path: 'academy', element: <CommunityPage mode="academy" /> },
+          { path: 'academy', element: <PromoRoute mode="academy" /> },
           { path: 'featured', element: <CommunityPage mode="featured" /> },
-          { path: 'challenge', element: <CommunityPage mode="challenge" /> },
+          { path: 'challenge', element: <PromoRoute mode="challenge" /> },
           { path: 'skills', element: <SkillsPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],

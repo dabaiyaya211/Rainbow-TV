@@ -1,4 +1,5 @@
 import { BRAND } from '@shared/brand';
+import { rainbowModeEnabled } from '../../../../shared/rainbow-config.ts';
 import { useRef, useState } from 'react';
 import RiAddLine from 'open-design-ui/icons/add-line';
 import RiBroadcastLine from 'open-design-ui/icons/broadcast-line';
@@ -227,7 +228,7 @@ export function ModelManagerPanel() {
         <div className="otv-form-row">
           <div>
             <div style={{ fontWeight: 600, fontSize: 'var(--od-text-body)' }}>
-              OpenDesign Cloud {locale === 'zh-CN' ? '账号模式' : 'Account Mode'}
+              {rainbowModeEnabled() ? 'Rainbow' : 'OpenDesign Cloud'} {locale === 'zh-CN' ? '账号模式' : 'Account Mode'}
             </div>
             <div className="otv-muted" style={{ fontSize: 'var(--od-text-sm)', marginTop: 'var(--od-space-2)' }}>
               {accountStatus?.signedIn
@@ -454,8 +455,8 @@ export function ModelManagerPanel() {
               {p.kind === 'opendesign-account' ? (
                 <div className="otv-muted" style={{ fontSize: 'var(--od-text-sm)' }}>
                   {locale === 'zh-CN'
-                    ? '通过上方 OpenDesign Cloud (Vela OAuth) 会话自动鉴权，无需手动填写 API Key。'
-                    : 'Authenticated automatically via OpenDesign Cloud (Vela OAuth) session above.'}
+                    ? '通过上方账户会话自动鉴权，无需手动填写 API Key。'
+                    : 'Authenticated automatically via the account session above.'}
                 </div>
               ) : (
                 <div className="otv-grid-2">

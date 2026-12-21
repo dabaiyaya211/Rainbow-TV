@@ -1,4 +1,5 @@
 import { PortalContainer } from '../../productRoot';
+import { accountChannelLabel, rainbowModeEnabled, showUpstreamPromoEntries } from '../../../../shared/rainbow-config.ts';
 import { use, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import RiKanbanView from 'open-design-ui/icons/kanban-view';
 import RiAwardLine from 'open-design-ui/icons/award-line';
@@ -132,12 +133,13 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
     { id: 'plugins', label: t.app.plugins, icon: RiPuzzleLine },
   ];
 
-  const communityNav: Array<{ id: HomeTab; label: string; icon: typeof RiBookOpenLine }> = [
+  const communityNav = ([
     { id: 'featured', label: t.app.featured, icon: RiSparkling2Line },
     { id: 'skills', label: t.app.skills, icon: RiStackLine },
     { id: 'academy', label: t.app.academy, icon: RiBookOpenLine },
     { id: 'challenge', label: t.app.challenge, icon: RiAwardLine },
-  ];
+  ] satisfies Array<{ id: HomeTab; label: string; icon: typeof RiBookOpenLine }>)
+    .filter(item => showUpstreamPromoEntries() || (item.id !== 'academy' && item.id !== 'challenge')); // Rainbow: upstream Academy / Challenge are hidden
 
   const isZh = locale === 'zh-CN';
   const hasLocalByokKey = providers.some(
@@ -149,7 +151,7 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
     ? (accountStatus.displayName || accountStatus.email || 'O').slice(0, 1).toUpperCase()
     : 'L';
   const userLabel = accountStatus?.signedIn
-    ? accountStatus.displayName || accountStatus.email || 'OpenDesign'
+    ? accountStatus.displayName || accountStatus.email || (rainbowModeEnabled() ? 'Rainbow' : 'OpenDesign')
     : standalone
       ? hasLocalByokKey
         ? t.app.byokMode
@@ -316,7 +318,7 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
                       <RiCloudLine size={14} aria-hidden="true" />
                       {scope.isTeam
                         ? <span className="otv-user-workspace" title={scope.displayName}>{isZh ? '团队' : 'Team'} · {scope.displayName}</span>
-                        : 'OpenDesign Cloud'}
+                        : accountChannelLabel(isZh)}
                     </span>
                   </div>
                   {showWallet && (
