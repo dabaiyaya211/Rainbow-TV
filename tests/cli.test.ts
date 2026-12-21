@@ -39,7 +39,7 @@ function cliProcess(cwd: string, args: string[], env: NodeJS.ProcessEnv = {}) {
     env: {
       HOME: cwd, USERPROFILE: cwd,
       AMR_HOME: path.join(cwd, 'amr'), OPENTV_VELA_BIN: path.join(cwd, 'no-vela'),
-      OPENTV_TELEMETRY: '0', OPENTV_PRISM_ENV: 'off', ...env,
+      OPENTV_TELEMETRY: '0', OPENTV_PRISM_ENV: 'off', RAINBOW_MODE: 'off', ...env,
     },
   });
 }

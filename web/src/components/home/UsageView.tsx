@@ -1,5 +1,6 @@
 import { BRAND } from '../../../../shared/brand.ts';
 import { useEffect, useMemo, useState } from 'react';
+import { rainbowModeEnabled } from '../../../../shared/rainbow-config.ts';
 import RiArrowDownSLine from 'open-design-ui/icons/arrow-down-s-line';
 import RiArrowRightLine from 'open-design-ui/icons/arrow-right-line';
 import RiArrowRightSLine from 'open-design-ui/icons/arrow-right-s-line';
@@ -229,7 +230,7 @@ export function UsageView({ embedded = false }: { embedded?: boolean }) {
             <div className="otv-usage-cloud-title">
               <h2 className="otv-section-title">
                 <RiWallet3Line size={14} aria-hidden="true" />
-                <span>{isZh ? `${BRAND.accountName} 云端工作区与余额` : `${BRAND.accountName} Cloud Workspace & Balance`}</span>
+                <span>{rainbowModeEnabled() ? (isZh ? `${BRAND.accountName} 账户余额` : `${BRAND.accountName} account balance`) : isZh ? `${BRAND.accountName} 云端工作区与余额` : `${BRAND.accountName} Cloud Workspace & Balance`}</span>
               </h2>
               <span className="otv-badge" data-testid="usage-workspace-badge" title={scope.displayName}>
                 <RiBuilding2Line size={11} aria-hidden="true" />

@@ -19,6 +19,7 @@ import { ProjectTabBar } from '../components/chrome/ProjectTabBar';
 import { VoiceEntry } from '../components/voice/VoiceEntry';
 import { LazyBoundary } from '../components/common/RouteBoundary';
 import { LoginNotice } from '../components/chrome/LoginNotice';
+import { RainbowLoginPage } from '../components/chrome/RainbowLoginPage';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { CanvasDraftRecovery } from '../components/chrome/CanvasDraftRecovery';
 import { LazyStyle } from '../components/common/LazyStyle';
@@ -55,7 +56,25 @@ const HOST_HOME_VIEWS = new Set<HomeTab>([
   'usage',
 ]);
 
+// Rainbow (M1-B): a release build shows its own sign-in page until a Rainbow account is signed in.
+// While signed in, check the session now and then: a 401 anywhere makes the server forget the token.
+const SESSION_CHECK_MS = 30_000;
+
 export function RootLayout() {
+  const rainbow = useAppStore(s => Boolean(s.accountStatus?.rainbow));
+  const needsLogin = useAppStore(s => Boolean(s.accountStatus?.rainbow && !s.accountStatus.signedIn));
+  const refreshAccount = useAppStore(s => s.refreshAccount);
+  useEffect(() => {
+    if (!rainbow || needsLogin) return;
+    const check = () => { void refreshAccount(true, { skipModels: true }); };
+    const timer = window.setInterval(check, SESSION_CHECK_MS);
+    window.addEventListener('focus', check);
+    return () => { window.clearInterval(timer); window.removeEventListener('focus', check); };
+  }, [rainbow, needsLogin, refreshAccount]);
+  return needsLogin ? <RainbowLoginPage /> : <AppShell />;
+}
+
+function AppShell() {
   useDocumentMeta();
   useCanvasLeaveGuard();
   const location = useLocation();

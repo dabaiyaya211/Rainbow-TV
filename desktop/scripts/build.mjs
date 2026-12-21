@@ -45,6 +45,8 @@ const common = { charset: 'utf8', sourcemap: 'external', platform: 'node', targe
 const testDefines = testEndpointDefine(process.env);
 const desktopDefines = {
   ...environment.define, ...testDefines, __OPENTV_TEST_BUILD__: JSON.stringify(candidate),
+  // Rainbow: a packaged app is always in Rainbow mode; RAINBOW_MODE=off cannot undo it.
+  __RAINBOW_RELEASE__: 'true',
   __OPENTV_UPDATE_CHANNEL__: JSON.stringify(updateChannel(process.env)),
   __OPENTV_NATIVE_REPORTS__: JSON.stringify(process.env.OPENTV_SENTRY_NATIVE_REPORTS === '1'),
 };
@@ -162,7 +164,7 @@ const { metafile } = await build({
   // instead of requiring ../dist/babel.cjs relative to a generated chunk.
   ...environment,
   define: {
-    ...environment.define, ...testDefines, PI_BUNDLED_NODE: 'true',
+    ...environment.define, ...testDefines, PI_BUNDLED_NODE: 'true', __RAINBOW_RELEASE__: 'true',
     __OPENTV_UPDATE_CHANNEL__: desktopDefines.__OPENTV_UPDATE_CHANNEL__,
     __OPENTV_SIGNED_CONFIG__: JSON.stringify(rootSpki ? { channel, rootSpki } : null),
   },

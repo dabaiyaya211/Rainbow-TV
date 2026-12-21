@@ -235,6 +235,7 @@ test('stdio check and managed setup probes honor the signed skills switch withou
     };
   `);
   env.setEnvironment({
+    RAINBOW_MODE: 'off',
     HOME: home, USERPROFILE: home, OPENTV_HOME: home, OPENTV_TELEMETRY: '0', TMPDIR: os.tmpdir(),
     OPENTV_DESKTOP_APP: '1', OPENTV_DESKTOP_PACKAGED: '1', OPENTV_SKILLS_SOURCE: 'hosted',
     NODE_OPTIONS: '--import=' + pathToFileURL(preload).href,

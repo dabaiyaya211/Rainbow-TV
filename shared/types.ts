@@ -751,6 +751,8 @@ export interface OpenDesignBillingOverview {
 export interface AccountStatus {
   credentialError?: 'KEYCHAIN_UNAVAILABLE';
   mode: 'opendesign' | 'byok' | 'hybrid';
+  /** Rainbow release build: the app shows its own login page and needs this account to generate. */
+  rainbow?: boolean;
   signedIn: boolean;
   email?: string;
   userId?: string;

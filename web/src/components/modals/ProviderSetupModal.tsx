@@ -12,6 +12,7 @@ import type {
   NodeType,
 } from '@shared/types';
 import type { WorkflowScope } from '@shared/workflow-scope';
+import { accountChannelLabel, SHOW_THIRD_PARTY_KEY_ENTRIES } from '../../../../shared/rainbow-config.ts';
 import { navigateApp } from '../../router/navigation';
 import { buildWorkspacePath } from '../../router/paths';
 import { resolveAgentSend, setupModelId, setupSession, type SetupDraft, type SetupLocation } from '../../store/agentSend';
@@ -402,7 +403,7 @@ export function ProviderSetupModal({ pendingAction }: ProviderSetupModalProps) {
                   {isSignedIn ? t.app.signedIn : t.app.localKeys}
                 </span>
                 <strong className="otv-setup-ready-name">
-                  {isSignedIn && (accountStatus?.displayName || accountStatus?.email || `${BRAND.accountName} Cloud`)}
+                  {isSignedIn && (accountStatus?.displayName || accountStatus?.email || accountChannelLabel(false))}
                 </strong>
               </div>
               <div className="otv-setup-ready-actions">
@@ -493,6 +494,7 @@ export function ProviderSetupModal({ pendingAction }: ProviderSetupModalProps) {
               </div>}
 
               <div className="otv-setup-alt-list">
+                {SHOW_THIRD_PARTY_KEY_ENTRIES && (
                 <div className="otv-setup-alt-row" data-testid="provider-setup-byok-card">
                   <div className="otv-setup-alt-info">
                     <span className="otv-setup-alt-title">
@@ -523,6 +525,7 @@ export function ProviderSetupModal({ pendingAction }: ProviderSetupModalProps) {
                     <span>{isZh ? '去配置' : 'Configure'}</span>
                   </Button>
                 </div>
+                )}
 
                 {!ark && showLocalH3Shortcut && (
                   <div className="otv-setup-alt-row">

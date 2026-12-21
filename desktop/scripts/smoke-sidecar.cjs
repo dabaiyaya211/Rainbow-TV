@@ -38,7 +38,8 @@ async function checkServer(check, limits) {
     strictEqual(health.ffprobePath, join(media, 'ffprobe' + ext));
 
     const { samples } = await (await fetch(server.url + '/api/remake/samples', { headers })).json();
-    if (!samples.length) throw new Error('No built-in remake samples');
+    // Rainbow: the installer ships no sample films (unclear licenses), so an empty list is expected.
+    // Any sample that IS listed must still have a playable cover and video.
     for (const sample of samples) {
       const cover = await fetch(server.url + sample.coverUrl, { headers });
       strictEqual(cover.status, 200, sample.coverUrl);

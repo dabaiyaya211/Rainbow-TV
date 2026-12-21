@@ -238,12 +238,11 @@ test('only test builds read the endpoint secret, including trusted preview build
   assert.equal(runInNewContext(expression, { inputs: { api_env: 'prod' } }), '');
 });
 
-test('preview checkouts do not receive Sentry settings or require candidate symbol artifacts', () => {
+test('builds never receive Sentry settings and preview checkouts do not require candidate symbol artifacts', () => {
   const step = (name: string) => pkg.steps.find((entry: { name?: string }) => entry.name === name);
   const build = step('Build application');
-  for (const key of ['OPENTV_DESKTOP_SOURCEMAPS', 'OPENTV_SENTRY_DSN', 'OPENTV_SENTRY_NATIVE_REPORTS']) {
-    assert.match(build.env[key], /!inputs\.preview_sha && .* \|\| ''/);
-  }
+  assert.match(build.env.OPENTV_DESKTOP_SOURCEMAPS, /!inputs\.preview_sha && .* \|\| ''/);
+  assert.equal(Object.keys(build.env).some(key => key.includes('SENTRY')), false); // Rainbow: no DSN is ever injected
   const archive = step('Archive desktop symbols separately from installers');
   assert.match(archive.if, /!inputs\.preview_sha/);
   assert.equal(archive.with['if-no-files-found'], 'error');

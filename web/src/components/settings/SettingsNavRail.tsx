@@ -17,6 +17,7 @@ import RiStackLine from 'open-design-ui/icons/stack-line';
 import RiUserLine from 'open-design-ui/icons/user-line';
 import { Button } from 'open-design-ui/button';
 import { Menu } from 'open-design-ui/menu';
+import { SHOW_THIRD_PARTY_KEY_ENTRIES } from '../../../../shared/rainbow-config.ts';
 import { settingsNavFor } from '../../i18n/settings-nav';
 import { useAppStore, type SettingsSection } from '../../store/useAppStore';
 
@@ -86,8 +87,10 @@ export function SettingsNavRail({ windowsUpdates, section, onSelectSection, onCl
 
   const filteredGroups = useMemo(() => {
     const q = navSearch.trim().toLowerCase();
-    const groups = voiceEnabled ? NAV_GROUPS : NAV_GROUPS.map(group => ({
-      ...group, items: group.items.filter(item => item.id !== 'openskydive'),
+    const groups = NAV_GROUPS.map(group => ({
+      ...group,
+      items: group.items.filter(item => (voiceEnabled || item.id !== 'openskydive')
+        && (SHOW_THIRD_PARTY_KEY_ENTRIES || item.id !== 'providers')), // Rainbow: no bring-your-own-key entry
     }));
     if (!q) return groups;
     return groups.map((g) => {

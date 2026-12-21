@@ -5,6 +5,7 @@ import {
   missingAccountRequirement,
   requiresSpecializedModel,
 } from '../../../../shared/account-models.ts';
+import { rainbowizeAccountWording } from '../../../../shared/rainbow-config.ts';
 import { compatibleImageSpec } from '../../../../shared/ark-image.ts';
 import {
   compatibleMediaFallback,
@@ -481,6 +482,12 @@ function formatExplicitByokReason(params: {
     : `This node requires a ${providerName} API key. Configure your own API key in Settings or switch to an available model.`;
 }
 
+// Rainbow: reasons never mention OpenDesign or bring-your-own keys.
+export function evaluateNodeModelAvailability(input: EvaluateNodeModelAvailabilityInput): NodeModelAvailability {
+  const result = evaluateNodeModelAvailabilityRaw(input);
+  return result.ready ? result : { ...result, reason: rainbowizeAccountWording(result.reason) };
+}
+
 export function resolveMappedOpenDesignModel(params: {
   node: CanvasNode;
   nodeModality: ModelModality;
@@ -539,7 +546,7 @@ function formatMissingModalityReason(
     : `Your ${BRAND.accountName} account has no available ${missing} models in this workspace. Switch to an available model, switch workspaces, or configure your own API key in Settings.`;
 }
 
-export function evaluateNodeModelAvailability(
+function evaluateNodeModelAvailabilityRaw(
   input: EvaluateNodeModelAvailabilityInput,
 ): NodeModelAvailability {
   const {

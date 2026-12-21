@@ -454,8 +454,8 @@ export function ModelManagerPanel() {
               {p.kind === 'opendesign-account' ? (
                 <div className="otv-muted" style={{ fontSize: 'var(--od-text-sm)' }}>
                   {locale === 'zh-CN'
-                    ? `通过上方 ${BRAND.accountName} Cloud (Vela OAuth) 会话自动鉴权，无需手动填写 API Key。`
-                    : `Authenticated automatically via ${BRAND.accountName} Cloud (Vela OAuth) session above.`}
+                    ? '通过上方账户会话自动鉴权，无需手动填写 API Key。'
+                    : 'Authenticated automatically via the account session above.'}
                 </div>
               ) : (
                 <div className="otv-grid-2">

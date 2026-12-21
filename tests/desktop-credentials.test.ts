@@ -288,7 +288,7 @@ esac
     `);
     const child = fork(script, [], {
       execArgv: ['--experimental-strip-types'],
-      env: { HOME: dir, PATH: process.env.PATH, AMR_HOME: shared, OPENTV_API_ENV: 'prod',
+      env: { HOME: dir, PATH: process.env.PATH, AMR_HOME: shared, OPENTV_API_ENV: 'prod', RAINBOW_MODE: 'off',
         OPENTV_SAFE_STORAGE: '1', OPENTV_VELA_BIN: vela, OPENTV_TELEMETRY: '0' },
     });
     t.after(() => { if (child.exitCode === null) child.kill(); });
@@ -331,7 +331,7 @@ test('managed stdio uses desktop keys and login after migration, isolates profil
     const before = await connect();
     const sidecar = fork(new URL('./fixtures/desktop-sidecar.ts', import.meta.url), [], {
       execArgv: ['--experimental-strip-types'],
-      env: { ...env, PATH: process.env.PATH, SystemRoot: process.env.SystemRoot,
+      env: { ...env, RAINBOW_MODE: 'off', PATH: process.env.PATH, SystemRoot: process.env.SystemRoot,
         TEMP: dir, TMP: dir, TMPDIR: dir, OPENTV_SAFE_STORAGE: '1', OPENTV_DESKTOP_APP: '1' },
     });
     t.after(() => { if (sidecar.exitCode === null) sidecar.kill(); });
@@ -462,7 +462,7 @@ for (const scenario of ['AMR_HOME', 'default CLI', 'shared Open Design', 'stable
     `);
     const child = fork(script, [], {
       cwd: dir, execArgv: ['--experimental-strip-types'],
-      env: { HOME: dir, USERPROFILE: dir, LOCALAPPDATA: dir, XDG_DATA_HOME: dir, PATH: '',
+      env: { RAINBOW_MODE: 'off', HOME: dir, USERPROFILE: dir, LOCALAPPDATA: dir, XDG_DATA_HOME: dir, PATH: '',
         OPENTV_SAFE_STORAGE: '1', OPENTV_TELEMETRY: '0',
         ...(scenario === 'AMR_HOME' && { AMR_HOME: shared }) },
     });

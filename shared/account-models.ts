@@ -8,6 +8,7 @@ import {
   reconcileNodeParamsForModel,
   speechVoicePatch,
 } from './model-capabilities.ts';
+import { rainbowizeAccountWording } from './rainbow-config.ts';
 import { findCuratedModel, resolveModelAlias } from './model-presets.ts';
 import { isWorkflowSource, normalizeAudioMode, normalizeImageMode, normalizeVideoMode } from './node-validation.ts';
 import type { CanvasDocument, CanvasNode, CanvasNodeData, ModelDescriptor, ModelModality, NodeType, ProviderConfig } from './types.ts';
@@ -18,7 +19,7 @@ export const FALLBACK_VIDEO_MODEL_PRESET = 'alibaba/happywan/image-to-video';
 export const FALLBACK_VIDEO_T2V_MODEL_PRESET = 'alibaba/happywan/text-to-video';
 export const FALLBACK_VIDEO_REF_MODEL_PRESET = 'alibaba/happywan/reference-to-video';
 
-export function missingAccountModelMessage(
+function missingAccountModelMessageRaw(
   modality: ModelModality | 'specialized',
   zh: boolean,
   missingProvider?: string | { name: string; disabled?: boolean },
@@ -56,6 +57,13 @@ export function missingAccountModelMessage(
   return zh
     ? `当前 OpenDesign 账号没有可用的${label}模型。可以换一个可用模型，或在设置里配置自带 Key。`
     : `Your OpenDesign account has no available ${modality} models. Switch to an available model or configure your own API key in Settings.`;
+}
+
+export function missingAccountModelMessage(
+  ...args: Parameters<typeof missingAccountModelMessageRaw>
+): string {
+  // Rainbow: the account is the Rainbow account, never "OpenDesign".
+  return rainbowizeAccountWording(missingAccountModelMessageRaw(...args));
 }
 
 export function isLocalModelId(modelId: string): boolean {

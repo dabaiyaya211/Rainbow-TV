@@ -20,6 +20,7 @@ import { confirmCanvasLeave, showPricing, useAppStore } from '../../store/useApp
 import { useI18n } from '../../store/useI18n';
 import { trackUiClick } from '../../tracking/tracert';
 import { useElementViewed } from '../../tracking/useElementViewed';
+import { showUpstreamPromoEntries } from '../../../../shared/rainbow-config.ts';
 import { canOpenPricingPage } from '../billing/Billing';
 import { OpenTvMark } from '../common/OpenTvMark';
 import { GlobalAccountMenu } from './GlobalAccountMenu';
@@ -47,7 +48,7 @@ export function ProjectTabBar() {
 
   const notices = useAppStore(s => s.runtimeConfig.notices);
   const showAnnouncement = useAppStore(s =>
-    !s.announcementDismissed && s.runtimeConfig.featureFlags.pricingPageEnabled && !notices.length);
+    showUpstreamPromoEntries() && !s.announcementDismissed && s.runtimeConfig.featureFlags.pricingPageEnabled && !notices.length);
   const hasBanner = showAnnouncement || notices.length > 0;
   const dismissAnnouncement = useAppStore((s) => s.dismissAnnouncement);
   const homeTab = pathToHomeTab(location.pathname);

@@ -43,13 +43,7 @@ extraResources:
   - from: ../web/dist
     to: app-server/web/dist
     filter: ["**/*", "!og-image*.png", "!robots.txt", "!sitemap.xml", "!**/*.map"]
-  - from: ../examples
-    to: app-server/examples
-    filter:
-      - short-drama-neon-rain/thumb-1.webp
-      - short-drama-neon-rain/final.mp4
-      - comic-drama-cyber-changan/thumb-1.webp
-      - comic-drama-cyber-changan/final.mp4
+  # Rainbow: the two sample films (examples/*/final.mp4, thumb-1.webp) have unclear licenses and are not shipped.
   - from: ../LICENSE
     to: app-server/LICENSE
   - from: ../NOTICE

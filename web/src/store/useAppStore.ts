@@ -118,6 +118,7 @@ import type { CanvasInputMode, CanvasScrollbarMode } from '../utils/canvasInput'
 import { isHostChromeMode } from '../utils/hostChrome';
 import { clearUploadPreviewUrl } from '../utils/uploadPreviewCache';
 import { sanitizeUserErrorMessage } from '@shared/media-limit';
+import { SHOW_THIRD_PARTY_KEY_ENTRIES } from '../../../shared/rainbow-config.ts';
 import type { ProviderSetupPendingAction } from '../components/modals/ProviderSetupModal';
 import type { WorkflowErrors } from './runPreflight';
 import type { WorkflowActionContext } from './workflowActions';
@@ -148,7 +149,8 @@ export function normalizeSettingsSection(section?: string): SettingsSection {
       return 'usage';
     case 'providers':
     case 'models':
-      return 'providers';
+      // Rainbow: bring-your-own-key settings are hidden (shared/rainbow-config.ts).
+      return SHOW_THIRD_PARTY_KEY_ENTRIES ? 'providers' : 'account';
     case 'local-h3':
     case 'h3':
       return 'local-h3';
@@ -4189,7 +4191,8 @@ function createAppStore(
     navigateApp(buildSettingsPath(normalizeSettingsSection(section ?? get().settingsSection)));
   },
 
-  setSettingsSection: (section) => {
+  setSettingsSection: (requested) => {
+    const section = normalizeSettingsSection(requested);
     set({ settingsSection: section });
     if (get().route === 'settings') {
       navigateApp(buildSettingsPath(section), { replace: true });
