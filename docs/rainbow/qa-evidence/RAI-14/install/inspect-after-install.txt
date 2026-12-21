@@ -1,0 +1,23 @@
+== Start menu / Desktop shortcuts
+RainbowTV.lnk -> C:\Users\<user>\AppData\Local\Programs\RainbowTV\RainbowTV.exe
+RainbowTV.lnk -> C:\Users\<user>\AppData\Local\Programs\RainbowTV\RainbowTV.exe
+== Uninstall registry (HKCU/HKLM)
+HKCU | name=RainbowTV | ver=0.1.3 | publisher=Rainbow Ai | key=8ddf1b6f-48c2-5c2e-8724-d6f3f19aebb9
+== exe version info
+ProductName      : RainbowTV
+FileDescription  : RainbowTV
+CompanyName      : Rainbow Ai
+LegalCopyright   : Copyright ? Rainbow Ai
+ProductVersion   : 0.1.3.0
+OriginalFilename : 
+== protocol / file association keys
+HKCU:\Software\Classes\rainbowtv exists=True
+HKCU:\Software\Classes\opendesign-tv exists=False
+HKCU:\Software\Classes\opentv exists=False
+== install dir top-level
+antigravity
+CC Switch
+Common
+GW
+RainbowTV
+SHUO Canvas

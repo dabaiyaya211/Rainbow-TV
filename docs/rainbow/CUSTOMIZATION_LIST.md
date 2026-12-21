@@ -51,23 +51,23 @@
 |---|---|---|---|---|---|
 | 1.1 | `shared/brand.json` | 产品名 `OpenTV`、网站 `opendesign.tv`、仓库 `nexu-io/opentv`、appId `io.opentv.desktop`、数据目录 `.opentv`、Electron 配置名 `OpenTV`、CLI 命令 `opentv`、协议 `opendesign-tv`、更新源 `releases.open-design.ai`、Sentry 前缀等全部在这里 | 改成 Rainbow 的值，然后运行 `node --experimental-strip-types scripts/brand/sync-brand.ts`，把值同步到派生文件 | M1 | 已完成（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)）；署名和目录见 [PR #20](https://github.com/dabaiyaya211/Rainbow-TV/pull/20) |
 | 1.2 | `scripts/brand/sync-brand.ts` | 把 brand.json 的值写入 `package.json`、`desktop/package.json`、`packages/opentv/open-design.json`、`web/public/site.webmanifest`/`robots.txt`/`sitemap.xml`、插件清单（`.claude-plugin` 等）、`desktop/build/brand.nsh` 等 | 从品牌配置生成桌面端中文描述，改完 1.1 后重新同步 | M1 | 已完成（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)）；同步中文描述见 [PR #20](https://github.com/dabaiyaya211/Rainbow-TV/pull/20) |
-| 1.3 | `desktop/scripts/channel.cjs`（约 37–68 行） | electron-builder 的打包身份（appId、productName、版权、安装包文件名、NSIS 快捷方式名、协议、文件关联）都从 brand.json 派生，但 `.odtv`/`.opendesign-tv.zip` 文件关联和 MIME 类型 `application/x-opendesign-tv*` 是写死的 | 文件关联决定是否保留；MIME 改为 Rainbow 名 | M1 | 进行中（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)） |
-| 1.4 | `desktop/electron-builder.yml` | 写死的有：`publish.url`（第 6 行，更新源）、`win.executableName: OpenTV`（107）、`win.signtoolOptions.publisherName: 上海智启心源人工智能科技有限公司`（105，签名主体）、`mac.extendInfo.CFBundleExecutable`、`linux.executableName` | 改为 Rainbow 名称和我方签名主体（签名证书需 CEO 审批） | M1 | 进行中（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)） |
+| 1.3 | `desktop/scripts/channel.cjs`（约 37–68 行） | electron-builder 的打包身份（appId、productName、版权、安装包文件名、NSIS 快捷方式名、协议、文件关联）都从 brand.json 派生，但 `.odtv`/`.opendesign-tv.zip` 文件关联和 MIME 类型 `application/x-opendesign-tv*` 是写死的 | 文件关联决定是否保留；MIME 改为 Rainbow 名 | M1 | 已完成（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)） |
+| 1.4 | `desktop/electron-builder.yml` | 写死的有：`publish.url`（第 6 行，更新源）、`win.executableName: OpenTV`（107）、`win.signtoolOptions.publisherName: 上海智启心源人工智能科技有限公司`（105，签名主体）、`mac.extendInfo.CFBundleExecutable`、`linux.executableName` | 改为 Rainbow 名称和我方签名主体（签名证书需 CEO 审批） | M1 | 已完成（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)） |
 | 1.5 | `desktop/package.json` | `name`、`productName: OpenTV`、`author: 上海智启心源人工智能科技有限公司`、`homepage` | 改为我方公司和名称 | M1 | 已完成（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)）；作者与快捷方式见 [PR #20](https://github.com/dabaiyaya211/Rainbow-TV/pull/20) |
-| 1.6 | `desktop/src/main.ts:83` | Windows AppUserModelId **写死** `io.opentv.desktop`，没读 brand.json | 改为读 `BRAND.internal.appId` | M1 | 进行中（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)） |
-| 1.7 | `desktop/src/activation.ts:10-11`、`server/mcp/preview.ts:12` | 深链协议 `opendesign-tv://` 在正则里**写死** | 改为从 `BRAND.internal.deepLinkSchemes` 生成 | M1 | 进行中（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)） |
-| 1.8 | Logo：`scripts/build-brand-assets.mjs`（第 35 行起的路径常量）、`web/src/components/common/OpenTvMark.tsx`、`web/src/components/settings/SettingsCenter.tsx` "关于"页里的内联 SVG | Logo 矢量路径分在 3 处 | 换成 Rainbow Logo，然后运行 `npm run build:brand` 重新生成图标（`desktop/build/icon.png`、`web/public/*`） | M1 | 进行中（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)） |
+| 1.6 | `desktop/src/main.ts:83` | Windows AppUserModelId **写死** `io.opentv.desktop`，没读 brand.json | 改为读 `BRAND.internal.appId` | M1 | 已完成（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)） |
+| 1.7 | `desktop/src/activation.ts:10-11`、`server/mcp/preview.ts:12` | 深链协议 `opendesign-tv://` 在正则里**写死** | 改为从 `BRAND.internal.deepLinkSchemes` 生成 | M1 | 已完成（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)） |
+| 1.8 | Logo：`scripts/build-brand-assets.mjs`（第 35 行起的路径常量）、`web/src/components/common/OpenTvMark.tsx`、`web/src/components/settings/SettingsCenter.tsx` "关于"页里的内联 SVG | Logo 矢量路径分在 3 处 | 换成 Rainbow Logo，然后运行 `npm run build:brand` 重新生成图标（`desktop/build/icon.png`、`web/public/*`） | M1 | 已完成（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)） |
 | 1.9 | 界面文字 | `web/src/i18n/` 里约 32 处写死的 "OpenDesign/OpenTV"；另外约 41 个组件文件里还有约 169 处（最多的是 `canvas/nodeModelAvailability.ts`、`settings/SettingsCenter.tsx`、`api/client.ts`、`utils/errorDisplay.ts`）；`.opendesign-tv.zip` 字样出现在导出/导入相关页面 | 统一改成引用 `BRAND.displayName`，或新增 Rainbow 文案文件后集中替换。这是改动面最大的一项，建议单独一个 PR | M1 | 已完成（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)）；设置文案及路径见 [PR #20](https://github.com/dabaiyaya211/Rainbow-TV/pull/20) |
-| 1.10 | `web/index.html`、`web/vite.config.ts`（`opentv:brand` 插件） | 标题和网站地址用占位符，但中英文营销文案写死 | 改文案 | M1 | 进行中（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)） |
+| 1.10 | `web/index.html`、`web/vite.config.ts`（`opentv:brand` 插件） | 标题和网站地址用占位符，但中英文营销文案写死 | 改文案 | M1 | 已完成（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)） |
 | 1.11 | 社区入口：`web/src/components/common/CommunityChat.tsx:16`（Discord 链接）、首页右上角"飞书交流群"、GitHub 星标（`server/github-stars.ts:10`、`web/src/utils/githubRepository.ts:7` 访问 `api.github.com/repos/nexu-io/opentv`） | 指向官方社区和官方仓库 | 换成我方渠道或隐藏 | M1 | 已完成（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)）；首页空容器见 [PR #20](https://github.com/dabaiyaya211/Rainbow-TV/pull/20) |
-| 1.12 | `README*.md`、`docs/assets/readme/badges/*opendesign*` | 官方介绍和 OpenDesign 徽标 | 仓库 README 可以改为 Rainbow 介绍；徽标不随包发行（不在安装包内） | M1 | 进行中（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)） |
+| 1.12 | `README*.md`、`docs/assets/readme/badges/*opendesign*` | 官方介绍和 OpenDesign 徽标 | 仓库 README 可以改为 Rainbow 介绍；徽标不随包发行（不在安装包内） | M1 | 已完成（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)） |
 
 **M1-A 维护步骤（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)）**
 
 - 换 Logo：只替换 `shared/brand-mark.svg`（默认[光拱](m1a/preview-1.png)，备选[折带](m1a/preview-2.png)的源文件为 `m1a/ribbon.svg`）。保留正方形 viewBox，背景矩形标 `data-tile="true"` 供单色遮罩移除。运行 `npm run build:brand`，再重建前端和桌面包。关于页和 `OpenTvMark` 直接读取同一文件，勿手改派生图标。
 - 改公司名：只改 `shared/brand.json` 的 `brand.maintainer`（名称）和 `brand.copyright`（完整版权行），运行 `node --experimental-strip-types scripts/brand/sync-brand.ts` 并重建。同步脚本更新桌面 author、NOTICE 首行；NSIS 读取 author 和配置版权，关于页直接读取版权。未取得证书前不设置 `publisherName`。不要改应用 ID 或数据目录。
 
-> **M1-A 验收中**：Windows 首轮已确认 `%APPDATA%\RainbowTV`、`~/.rainbowtv` 独立生成。原版 5 个文件夹时间戳存在差异，且未主动登录即显示旧账户，不能判定共存通过。见[实测记录与残留清单](m1a/README.md)。
+> **M1-A 验收（历史记录，已被 RAI-14 取代，见 [M1.md](M1.md)）**：Windows 首轮已确认 `%APPDATA%\RainbowTV`、`~/.rainbowtv` 独立生成。原版 5 个文件夹时间戳存在差异，且未主动登录即显示旧账户，不能判定共存通过。见[实测记录与残留清单](m1a/README.md)。
 
 ---
 
@@ -203,7 +203,7 @@
 | 7.7 | `docs/assets/`（截图、README 图片、OpenDesign 徽标、第三方 Logo） | 否 | 含 OpenDesign 品牌 | 不随包发行；仓库 README 改版时替换 | M1 |
 | 7.8 | 私有依赖 `@powerformer/prism-client` 1.0.1、`@powerformer/vela-cli` 0.1.14 | 会进安装包 | **UNLICENSED**；`desktop/scripts/licenses.mjs:85-95` 把它们写进了白名单 | 两个都移除（见 3、4 节），并从白名单删掉 | ✅ 已移除（RAI-18，见第 11 节） |
 | 7.9 | FFmpeg 8.1.4 + OpenH264 2.7.0 + zlib 1.4（从源码构建，LGPL 2.1+） | 会进安装包（`resources/app-server/media`，自带源码和许可证） | 官方文档提醒：发布前要评估 H.264/AAC 专利许可，并提供源码获取方式 | 保留 `MEDIA.txt`、`SOURCES.txt`、`sources/`；专利问题发布前请 CEO 确认 | ⚠️ 发布前确认 |
-| 7.10 | `LICENSE`、`NOTICE`、`THIRD_PARTY_LICENSES` | 会进安装包 | Apache-2.0 要求保留 | **必须保留**；NOTICE 里加上 Rainbow 的修改声明，删掉 vela/prism 相关段落 | 进行中（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)） |
+| 7.10 | `LICENSE`、`NOTICE`、`THIRD_PARTY_LICENSES` | 会进安装包 | Apache-2.0 要求保留 | **必须保留**；NOTICE 里加上 Rainbow 的修改声明，删掉 vela/prism 相关段落 | 已完成（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)） |
 
 ---
 
@@ -302,3 +302,40 @@ git diff v0.1.4 <新版本标签> -- shared/brand.json shared/api-environment.ts
 ## 12. 阶段 1（M1-D，RAI-15）：Windows 发布清单
 
 保留 `scripts/rainbow/build-windows.ps1` 的打包后步骤、`release-manifest.mjs`、`site/download/render.mjs` 及 `shared/brand.json` 的 `download` 配置。升级时核对安装包命名、签名状态和二次校验，见 [发布流程](RELEASE.md) 与 `tests/rainbow-release.test.ts`。
+
+## 13. 阶段 1 整体验收（M1-C，RAI-14）：M1 项逐项确认
+
+> 验收人：测试与打包工程师。测的是 `main` `7de007e2` 打出的未签名安装包，结果和截图见 [M1.md](M1.md)、[`qa-evidence/RAI-14/`](qa-evidence/RAI-14/README.md)。"确认"指在**安装包里**核对过，不只是看代码。
+
+| 清单编号 | 确认结果 | PR / 依据 | 没做完的写明原因和归属 |
+|---|---|---|---|
+| 1.1、1.2 品牌配置与同步 | ✅ 安装包产品名、公司名、版本信息、卸载项全部是 RainbowTV / Rainbow Ai | [PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)、[#20](https://github.com/dabaiyaya211/Rainbow-TV/pull/20) | 公司法定名称待老板提供，只改 `shared/brand.json` |
+| 1.3 文件关联/MIME | ✅ 协议注册只有 `rainbowtv`，没有 `opendesign-tv` | PR #11 | — |
+| 1.4 electron-builder | ✅ 可执行文件 `RainbowTV.exe`；更新地址是永不解析的 `rainbowtv.invalid`；未设置签名主体 | PR #11 | 签名主体等证书办好（M5，蝴蝶；需 CEO 批准花钱） |
+| 1.5、1.6 package.json、AppUserModelId | ✅ 任务栏图标、窗口标题是 RainbowTV；与官方同时运行互不干扰 | PR #11、#20 | — |
+| 1.7 深链协议 | ✅ 代码里已没有写死的 `opendesign-tv` | PR #11 | — |
+| 1.8 Logo | ✅ 安装程序标题栏、exe、任务栏、登录页、关于页 | PR #11 | 安装程序左侧大图仍是通用图案，归 M5 发行（蝴蝶） |
+| 1.9 界面文字 | ⚠️ **部分完成**：主界面、设置已是 RainbowTV；技能目录、互动影游样片里还有 OpenTV 字样 | PR #11、#20 | `skills/catalog.json`、`shared/interactive-templates.json`；归蝴蝶（品牌）+ 客户端工程师（CLI/MCP 名称），待 CEO 定对外名称 |
+| 1.10 web/index.html | ✅ | PR #11 | — |
+| 1.11 社区入口、GitHub 星标 | ✅ 隐藏，没有访问 `api.github.com` | PR #11、#20 | — |
+| 1.12 README | ✅ 仓库 README 已改；`docs/assets/readme/badges` 里的官方徽标不进安装包 | PR #11 | 徽标文件保留在仓库文档目录，发布前由蝴蝶清理 |
+| 2.1–2.5、2.7 云端地址 | ✅ 6 次运行的网络记录里没有 open-design.ai / opendesign.tv | [RAI-13](https://github.com/dabaiyaya211/Rainbow-TV/pull/12) | — |
+| 2.6 官方测试环境开关 | 不适用（M0-C 改用 `RAINBOW_API_URL`） | — | — |
+| 4.1–4.6 vela | ✅ 安装包里没有 `connector/`，`check-no-private-deps.sh` 对 `win-unpacked` 退出码 0 | [PR #18](https://github.com/dabaiyaya211/Rainbow-TV/pull/18) | — |
+| 5.1 统计 | ✅ 网络记录里没有 tracert | PR #12 | 自建统计服务归 M8（蝴蝶） |
+| 5.2 Sentry | ✅ 构建不带 DSN，网络记录里没有 Sentry | PR #12 | 自建上报归 M8 |
+| 5.3 自动更新 | ✅ 更新地址不可解析、没有请求 | PR #12 | 自建更新源归 M8 |
+| 5.4–5.6 远程配置、技能目录、模板库 | ✅ 不联网；首页"精选模板"来自内置数据，没有联网请求 | PR #12 | — |
+| 5.7 追踪头 | 未单独核对 | — | 归"Rainbow 账户"（M3） |
+| 5.8 官方 GitHub Actions | ✅ 新增 `rainbow-ci.yml`（本仓库 CI 在跑）；官方工作流的停用按第 9 节记录，本次未在 GitHub 设置里逐个核对 | PR #12 | — |
+| 7.1 在线模板库 | ✅ 关闭（不镜像） | PR #12 | 版权待核对，换自有模板（后续） |
+| 7.2 示例视频 | ✅ 安装包的 `resources` 里没有任何 `.mp4` | PR #12 | — |
+| 7.3 内置工作流模板 | 低风险，保留 | — | 随 1.9 一起改品牌字样 |
+| 7.4、7.5 封面、厂商图标 | ✅ 封面已换占位图；`model-icons` 目录不在安装包里 | PR #12 | — |
+| 7.6、7.7 | 不进安装包 | — | 仓库 README/文档改版时处理（蝴蝶） |
+| 7.8 私有依赖 | ✅ 已移除 | PR #18 | — |
+| 7.9 FFmpeg / H.264 | 未变化（保留 `MEDIA.txt`、`SOURCES.txt`） | — | 专利许可发布前请 CEO 确认（M5） |
+| 7.10 LICENSE / NOTICE | ✅ 安装包带 LICENSE、NOTICE、THIRD_PARTY_LICENSES；关于页有 Apache-2.0 来源声明 | PR #11、#18 | — |
+
+**RAI-14 新发现、尚无归属的问题**：第一次启动会写入真实 Claude Code / Codex 配置、卸载程序不清理（M1.md 问题 2）；一次运行里出现第三方 AI 厂商域名连接尝试（问题 3）。
+

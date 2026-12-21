@@ -1,0 +1,11 @@
+== Start menu / Desktop shortcuts
+OpenTV.lnk -> C:\Users\<user>\AppData\Local\Programs\OpenTV\OpenTV.exe
+OpenTV.lnk -> C:\Users\<user>\AppData\Local\Programs\OpenTV\OpenTV.exe
+== Uninstall registry (HKCU/HKLM)
+HKCU | name=OpenTV | ver=0.1.9 | publisher=上海智启心源人工智能科技有限公司 | key=3d1622a2-7a0f-5bac-b20c-f582dcad5040
+== protocol / file association keys
+HKCU:\Software\Classes\rainbowtv exists=False
+HKCU:\Software\Classes\opendesign-tv exists=True
+HKCU:\Software\Classes\opentv exists=False
+== install dir top-level
+OpenTV
