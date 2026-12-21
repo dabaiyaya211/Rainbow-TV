@@ -1,4 +1,4 @@
-import { useI18n } from '../../store/useI18n';
+import { getTranslations } from '../../i18n';
 import { useState } from 'react';
 import { Button } from 'open-design-ui/button';
 import { showPricing, useAppStore } from '../../store/useAppStore';
@@ -21,7 +21,8 @@ export function BillingNotice({
   const pricing = useAppStore(showPricing);
   const openModal = useAppStore(s => s.openModal);
   const activeProjectId = useAppStore(s => s.activeProjectId);
-  const t = useI18n();
+  const locale = zh ? 'zh-CN' : 'en-US';
+  const t = getTranslations(locale);
   const action = t.topUpOrUpgrade;
   const tier = billing.code === 'tier_limit_exceeded';
   const area = surface === 'toast' ? 'billing_toast' : 'agent_error';
@@ -37,7 +38,7 @@ export function BillingNotice({
   });
   const reset = billing.resetAt && new Date(billing.resetAt);
   const resetLabel = reset && Number.isFinite(reset.getTime())
-    ? reset.toLocaleString(zh ? 'zh-CN' : 'en-US') : '';
+    ? reset.toLocaleString(locale) : '';
   const sharedLinkProps = {
     targetKind: (tier ? 'billing_plan' : 'billing_recharge') as 'billing_plan' | 'billing_recharge',
     billingUrl: safeRechargeUrl(billing.rechargeUrl),
