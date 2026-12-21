@@ -23,7 +23,9 @@ import { HostedBillingSummary } from '../common/HostedBillingSummary';
 import { LazyStyle } from '../common/LazyStyle';
 import { SelectDropdown } from '../common/SelectDropdown';
 import usageProjectListCss from './usage-project-list.css?inline';
+import { RainbowRedeemCard } from './RainbowRedeemCard';
 import {
+  formatBalance,
   formatPlanTierLabel,
   pendingPlanLabel,
   formatUsd,
@@ -287,7 +289,7 @@ export function UsageView({ embedded = false }: { embedded?: boolean }) {
               </span>
               <div className="otv-usage-balance">
                 <span className="otv-kpi-value" data-testid="usage-cloud-balance" aria-live="polite">
-                  {billing ? formatUsd(billing.balanceUsd) : '—'}
+                  {formatBalance(billing)}
                 </span>
                 <Button
                   type="button"
@@ -357,6 +359,7 @@ export function UsageView({ embedded = false }: { embedded?: boolean }) {
               </span>
             </div>
           </div>
+          {rainbowModeEnabled() && <RainbowRedeemCard />}
         </section>
       )}
 

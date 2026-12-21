@@ -527,7 +527,7 @@ export const NodeFrame: React.FC<NodeFrameProps> = ({
                 {data.errorCode === 'insufficient_balance' && !SHOW_ONLINE_BILLING && (
                   // Rainbow (RAI-18): no online top-up until M4.
                   <span data-testid="node-error-contact-support">
-                    {isZh ? '余额不足，请联系客服充值。' : 'Insufficient balance. Please contact support to top up.'}
+                    {isZh ? '余额不足，请在「用量与费用」页用兑换码充值，或联系客服。' : 'Insufficient balance. Redeem a top-up code on the Usage & Billing page, or contact support.'}
                   </span>
                 )}
                 {data.errorCode === 'insufficient_balance' && SHOW_ONLINE_BILLING && (

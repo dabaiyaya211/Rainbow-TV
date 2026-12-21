@@ -17,6 +17,8 @@ import { trackUiClick } from '../../tracking/tracert';
 import { useElementViewed } from '../../tracking/useElementViewed';
 import { useI18n } from '../../store/useI18n';
 import {
+  formatBalance,
+  formatCnyFen,
   formatCompactUsd,
   formatPlanTierLabel,
   formatUsd,
@@ -83,7 +85,7 @@ export function GlobalAccountMenu() {
         ? t.workspace.cloudBalanceTooltip(
             scope.kindLabel,
             scope.displayName,
-            formatUsd(cloudBilling.balanceUsd),
+            formatBalance(cloudBilling),
             formatUsd(projectSpendUsd),
           )
         : t.workspace.projectSpendTooltip(formatUsd(projectSpendUsd));
@@ -178,7 +180,7 @@ export function GlobalAccountMenu() {
                 <>
                   {scope.isTeam && <span className="otv-row1-team-name">{scope.shortBadge}</span>}
                   <span className="otv-row1-cost-amount">
-                    {formatCompactUsd(cloudBilling.balanceUsd)}
+                    {typeof cloudBilling.balanceCnyFen === 'number' ? formatCnyFen(cloudBilling.balanceCnyFen) : formatCompactUsd(cloudBilling.balanceUsd)}
                   </span>
                 </>
               ) : (
@@ -256,7 +258,7 @@ export function GlobalAccountMenu() {
                   data-testid="canvas-popover-cloud-balance"
                   className="otv-row1-billing-balance"
                 >
-                  {cloudBilling ? formatUsd(cloudBilling.balanceUsd) : '—'}
+                  {formatBalance(cloudBilling)}
                 </span>
               </div>
               <div className="otv-subtle otv-row1-billing-meta">

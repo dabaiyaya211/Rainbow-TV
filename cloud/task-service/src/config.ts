@@ -1,6 +1,16 @@
 import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 
+export interface RedeemLimits {
+  /** Wrong attempts one account may make inside windowMs before it is blocked. */
+  maxFailsPerAccount: number;
+  /** Wrong attempts one source address may make inside windowMs (all accounts together). */
+  maxFailsPerSource: number;
+  windowMs: number;
+  /** Take the source address from X-Forwarded-For (only behind a reverse proxy we control). */
+  trustProxy: boolean;
+}
+
 export type Env = Record<string, string | undefined>;
 
 export interface PricingEntry {
@@ -40,8 +50,23 @@ export interface SupplierBilling {
   /** follow_upstream only: what to do when the supplier does not report a charge. Default refund_all. */
   failure_charge_unreported?: 'refund_all' | 'review';
 }
+/**
+ * How the customer's balance and prices are shown in yuan (RMB). The ledger itself stays in
+ * integer "quota" (1 USD = quota_per_usd); this is the sale rate used to show and to top up.
+ * The numbers are PLACEHOLDERS until the owner fixes the real sale price. Changing
+ * cny_per_usd needs a restart and a new `version` (recorded on every top-up).
+ */
+export interface CnyPricing {
+  /** Yuan the customer pays for 1 USD worth of generation quota (sale rate, not a bank rate). */
+  cny_per_usd: number;
+  /** Label of this rate card, copied into every top-up record. */
+  version: string;
+}
+export const DEFAULT_CNY: CnyPricing = { cny_per_usd: 7.2, version: 'placeholder-2026-12-22' };
+
 export interface Pricing {
   quota_per_usd: number;
+  cny: CnyPricing;
   default_markup: number;
   /** keyed by "<supplier>/<model>" */
   models: Record<string, PricingEntry>;
@@ -93,6 +118,8 @@ export interface Config {
   spendCapUsd?: number;
   /** Lifetime of a customer session token from POST /api/session. */
   sessionTtlMs: number;
+  /** Redeem-code guessing limits. Optional: defaults in redeem.ts. */
+  redeem?: Partial<RedeemLimits>;
 }
 
 export interface RelayConfig {
@@ -131,7 +158,9 @@ export function loadPricing(path: string): Pricing {
     if (b.failure_billing !== undefined && !FAILURE_MODES.has(b.failure_billing)) throw new Error(`${path}: suppliers.${id}.failure_billing must be refund_all or follow_upstream`);
     if (b.failure_charge_unreported !== undefined && !UNREPORTED_MODES.has(b.failure_charge_unreported)) throw new Error(`${path}: suppliers.${id}.failure_charge_unreported must be refund_all or review`);
   }
-  return { quota_per_usd: raw.quota_per_usd, default_markup: raw.default_markup ?? 1, models: raw.models, suppliers };
+  const cny = { ...DEFAULT_CNY, ...(raw.cny ?? {}) };
+  if (!(cny.cny_per_usd > 0) || cny.cny_per_usd > 1000 || !cny.version || typeof cny.version !== 'string') throw new Error(`${path}: cny needs cny_per_usd (0..1000) and a version label`);
+  return { quota_per_usd: raw.quota_per_usd, cny, default_markup: raw.default_markup ?? 1, models: raw.models, suppliers };
 }
 
 export function failureRule(p: Pricing, supplier: string): Required<SupplierBilling> {
@@ -165,6 +194,7 @@ export class LivePricing {
     try {
       const next = loadPricing(this.path);
       if (next.quota_per_usd !== this.current.quota_per_usd) throw new Error('quota_per_usd cannot change while running; restart the service');
+      if (next.cny.cny_per_usd !== this.current.cny.cny_per_usd || next.cny.version !== this.current.cny.version) throw new Error('cny (sale rate / version) cannot change while running; restart the service');
       this.current = next;
       this.lastError = null;
     } catch (err) {
@@ -233,5 +263,11 @@ export function loadConfig(env: Env): Config {
     videoRetentionMs: num(env.RTV_VIDEO_RETENTION_MS, 72 * 60 * 60_000),
     spendCapUsd: env.RTV_SPEND_CAP_USD ? num(env.RTV_SPEND_CAP_USD, 0) : undefined,
     sessionTtlMs: num(env.RTV_SESSION_TTL_MS, 30 * 24 * 60 * 60_000),
+    redeem: {
+      maxFailsPerAccount: num(env.RTV_REDEEM_MAX_FAILS, 5),
+      maxFailsPerSource: num(env.RTV_REDEEM_MAX_FAILS_PER_SOURCE, 20),
+      windowMs: num(env.RTV_REDEEM_WINDOW_MS, 10 * 60_000),
+      trustProxy: env.RTV_TRUST_PROXY === '1',
+    },
   };
 }

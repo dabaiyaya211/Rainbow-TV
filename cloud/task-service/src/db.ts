@@ -200,6 +200,62 @@ CREATE TABLE IF NOT EXISTS sessions (
   revoked_at INTEGER
 );
 
+-- Redeem codes (M4-A). Only the SHA-256 of a code is stored; the code itself is shown once, when the batch is made.
+CREATE TABLE IF NOT EXISTS redeem_batches (
+  id TEXT PRIMARY KEY,
+  note TEXT,
+  face_cny_fen INTEGER NOT NULL,
+  count INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS redeem_codes (
+  id TEXT PRIMARY KEY,
+  batch_id TEXT NOT NULL REFERENCES redeem_batches(id),
+  code_sha256 TEXT NOT NULL UNIQUE,
+  code_hint TEXT NOT NULL,
+  face_cny_fen INTEGER NOT NULL CHECK (face_cny_fen > 0),
+  expires_at INTEGER NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('unused','redeemed','void')),
+  account_id TEXT,
+  redeemed_at INTEGER,
+  topup_id INTEGER,
+  void_reason TEXT,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS redeem_codes_batch ON redeem_codes (batch_id);
+CREATE INDEX IF NOT EXISTS redeem_codes_account ON redeem_codes (account_id);
+
+-- Every top-up of a customer balance: one row per redemption, with the rate it was converted at.
+CREATE TABLE IF NOT EXISTS topups (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  account_id TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('redeem')),
+  code_id TEXT REFERENCES redeem_codes(id),
+  face_cny_fen INTEGER NOT NULL CHECK (face_cny_fen > 0),
+  amount_quota INTEGER NOT NULL CHECK (amount_quota > 0),
+  quota_per_usd INTEGER NOT NULL,
+  cny_per_usd_micros INTEGER NOT NULL,
+  pricing_version TEXT NOT NULL,
+  wallet_status TEXT NOT NULL,
+  wallet_error TEXT,
+  note TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS topups_account ON topups (account_id);
+
+-- Failed redeem attempts, for rate limiting (kept in the database so a restart does not reset the limit).
+CREATE TABLE IF NOT EXISTS redeem_attempts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at INTEGER NOT NULL,
+  account_id TEXT NOT NULL,
+  source TEXT NOT NULL,
+  result TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS redeem_attempts_account ON redeem_attempts (account_id, at);
+CREATE INDEX IF NOT EXISTS redeem_attempts_source ON redeem_attempts (source, at);
+
 CREATE TABLE IF NOT EXISTS local_wallets (
   account_id TEXT PRIMARY KEY,
   balance_quota INTEGER NOT NULL

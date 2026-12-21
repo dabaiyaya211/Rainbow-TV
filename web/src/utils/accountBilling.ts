@@ -5,6 +5,20 @@ export function formatUsd(value: number | undefined | null, decimals = 4): strin
   return `$${value.toFixed(decimals)}`;
 }
 
+/** Rainbow beta: balances are shown in yuan. 1234 fen -> "¥12.34". */
+export function formatCnyFen(fen: number | undefined | null): string {
+  if (typeof fen !== 'number' || !Number.isFinite(fen)) return '—';
+  const neg = fen < 0 ? '-' : '';
+  const a = Math.abs(Math.trunc(fen));
+  return `${neg}¥${Math.floor(a / 100)}.${String(a % 100).padStart(2, '0')}`;
+}
+
+/** The balance as the customer should see it: yuan when the backend reports it (Rainbow), dollars otherwise. */
+export function formatBalance(billing: { balanceUsd: number; balanceCnyFen?: number } | undefined | null): string {
+  if (!billing) return '—';
+  return typeof billing.balanceCnyFen === 'number' ? formatCnyFen(billing.balanceCnyFen) : formatUsd(billing.balanceUsd);
+}
+
 export function formatCompactUsd(value: number | undefined | null): string {
   if (typeof value !== 'number' || !Number.isFinite(value)) return '—';
   if (value === 0) return '$0.0000';
