@@ -73,6 +73,9 @@ import type {
   UserSettingsConfig,
 } from '../../shared/types.ts';
 import { rainbowModeEnabled } from '../../shared/rainbow-config.ts';
+// Rainbow M10: the customer's own Jimeng account, through the official `dreamina` tool (see docs/rainbow/M10.md).
+import { JIMENG_PROVIDER_ID, JimengError, isJimengModelId } from '../../shared/jimeng.ts';
+import { generateJimengImage, generateJimengVideo, getJimengStatusCached, listJimengModels } from './jimeng-cli.ts';
 import {
   DEFAULT_ATLASCLOUD_BASE_URL,
   downloadMediaOutput,
@@ -606,6 +609,14 @@ function buildDefaultProviders(): ProviderConfig[] {
 
   const now = new Date().toISOString();
   const list: ProviderConfig[] = [
+    ...(rainbowModeEnabled() ? [{
+      id: JIMENG_PROVIDER_ID,
+      kind: 'jimeng-cli' as const,
+      name: '即梦（我的即梦账号）',
+      enabled: true,
+      notes: 'Your own Jimeng account through the official dreamina tool. Spends Jimeng points, not Rainbow quota.',
+      updatedAt: now,
+    }] : []),
     {
       id: 'opendesign-account',
       kind: 'opendesign-account',
@@ -745,7 +756,9 @@ const MODEL_CATALOG_CACHE_TTL_MS = 30_000;
 // Known incompatibilities are preflight failures. Marking a request as dispatched
 // before these checks would leave the node waiting for a job that never existed.
 function checkProviderSupport(provider: ProviderConfig, modality: ModelModality, modelId = '') {
-  const unsupported = provider.kind === 'local-video'
+  const unsupported = provider.kind === 'jimeng-cli'
+    ? modality === 'audio' || modality === 'text'
+    : provider.kind === 'local-video'
     ? modality === 'audio' || modality === 'text' || (modality === 'image' && detectLocalVideoEngine(provider) === 'h3c')
     : provider.kind === 'openai-compatible' && modality === 'video'
       && !isArkVideoModel(provider.id, provider.baseUrl ?? '', modelId);
@@ -855,7 +868,7 @@ export class ProviderService {
       if (p.kind === 'opendesign-account') {
         return { ...p, enabled: true, name: 'Rainbow', notes: 'Rainbow account · sign in with your Rainbow username and password.' };
       }
-      return p.kind === 'local-video' || p.kind === 'local-agent' ? p : { ...p, enabled: false };
+      return p.kind === 'local-video' || p.kind === 'local-agent' || p.kind === 'jimeng-cli' ? p : { ...p, enabled: false };
     });
   }
 
@@ -1610,6 +1623,12 @@ export class ProviderService {
           if (opts.modality === 'text' || opts.modality === 'audio') return [];
           return listLocalVideoModels(p);
         }
+        if (p.kind === 'jimeng-cli') {
+          // Only after the customer has signed in to Jimeng on this computer.
+          if (opts.modality === 'text' || opts.modality === 'audio') return [];
+          if ((await getJimengStatusCached(undefined, opts.signal)).state !== 'logged_in') return [];
+          return listJimengModels();
+        }
         return [];
       }),
     );
@@ -1880,6 +1899,14 @@ export class ProviderService {
         const provider = pickProvider(exact.providerId, exact.providerKind);
         if (provider && !providerNeedsApiKey(provider)) return { model: exact, provider };
       }
+    }
+
+    // Rainbow M10: a Jimeng model that is not offered means the customer is not ready on this computer.
+    // Say which step is missing, in Chinese, instead of the generic "configure a provider" message.
+    if (pinned?.kind === 'jimeng-cli' || (!pinned && isJimengModelId(resolvedId) && providers.some(p => p.kind === 'jimeng-cli'))) {
+      const status = await getJimengStatusCached(undefined, signal);
+      throw new JimengError(status.state === 'not_installed' ? 'not_installed'
+        : status.state === 'logged_out' ? 'not_logged_in' : status.error ?? 'tool_error');
     }
 
     // Session history must never follow a synthetic model or a provider default
@@ -3005,6 +3032,20 @@ export class ProviderService {
       };
     }
 
+    if (provider.kind === 'jimeng-cli') {
+      const res = await generateJimengImage({
+        model: model.id,
+        prompt: req.prompt,
+        aspectRatio: req.aspectRatio,
+        resolution: req.resolution,
+        signal: req.signal,
+        onProgress: req.onProgress,
+      });
+      const outputs = await saveOutputIfRequested(res.outputs, req.saveToPath);
+      // Jimeng points are the customer's own: no Rainbow cost, nothing to estimate or charge here.
+      return { modelId: model.id, providerId: provider.id, predictionId: res.predictionId, estimatedCostUsd: 0, outputs };
+    }
+
     throw new Error(`Provider "${provider.id}" does not support image generation.`);
   }
 
@@ -3224,6 +3265,24 @@ export class ProviderService {
         estimatedCostUsd: 0,
         outputs,
       };
+    }
+
+    if (provider.kind === 'jimeng-cli') {
+      const res = await generateJimengVideo({
+        model: model.id,
+        prompt: req.prompt,
+        aspectRatio: req.aspectRatio,
+        image,
+        lastImage: req.lastImage,
+        referenceImages: req.referenceImages,
+        video: req.video,
+        audio: req.audio,
+        duration: req.duration,
+        signal: req.signal,
+        onProgress: req.onProgress,
+      });
+      const outputs = await saveOutputIfRequested(res.outputs, req.saveToPath);
+      return { modelId: model.id, providerId: provider.id, predictionId: res.predictionId, estimatedCostUsd: 0, outputs };
     }
 
     throw new Error(`Provider "${provider.id}" does not support video generation.`);
