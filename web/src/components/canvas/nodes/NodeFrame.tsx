@@ -1,5 +1,6 @@
 import { BRAND } from '../../../../../shared/brand.ts';
 import { mediaLimitMessage, sanitizeUserErrorMessage } from '@shared/media-limit';
+import { SHOW_ONLINE_BILLING } from '@shared/rainbow-config';
 import { displayNodeLabel } from '@/utils/nodeVisuals';
 import { animateSpinner } from '@/utils/animateSpinner';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -149,7 +150,7 @@ export const NodeFrame: React.FC<NodeFrameProps> = ({
   );
   const tierFailure = data.errorCode === 'tier_limit_exceeded';
   const currentPlan = useAppStore(s => tierFailure && s.accountStatus?.signedIn ? planLabel(s) : undefined);
-  const showTierUpgrade = currentPlan && !isPaidMultimodalPlan(currentPlan);
+  const showTierUpgrade = SHOW_ONLINE_BILLING && currentPlan && !isPaidMultimodalPlan(currentPlan);
   const errorMessage = tierFailure
     ? membership[locale].tierFailure
     : mediaLimitMessage(data.errorCode, isZh) ?? sanitizeUserErrorMessage(data.errorMessage, isZh);
@@ -524,7 +525,13 @@ export const NodeFrame: React.FC<NodeFrameProps> = ({
                 style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--od-space-6)' }}
                 data-testid={`node-error-cta-${data.errorCode}`}
               >
-                {data.errorCode === 'insufficient_balance' && (
+                {data.errorCode === 'insufficient_balance' && !SHOW_ONLINE_BILLING && (
+                  // Rainbow (RAI-18): no online top-up until M4.
+                  <span data-testid="node-error-contact-support">
+                    {isZh ? '余额不足，请联系客服充值。' : 'Insufficient balance. Please contact support to top up.'}
+                  </span>
+                )}
+                {data.errorCode === 'insufficient_balance' && SHOW_ONLINE_BILLING && (
                   <AttributedOutboundLink
                     targetKind="billing_recharge"
                     hookId="node_402_topup"

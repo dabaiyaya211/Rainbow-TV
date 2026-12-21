@@ -23,7 +23,6 @@
     "pack:mac": "npm run build && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac --publish never",
     "pack:win": "npm run build && electron-builder --win nsis --x64 --publish never",
     "pack:linux": "npm run build && electron-builder --linux AppImage --x64 --publish never",
-    "prebuild": "node scripts/check-vela.mjs",
     "build": "npm --prefix .. run build && node scripts/build.mjs && node scripts/smoke-main.mjs",
     "smoke:linux": "node scripts/smoke-linux.mjs",
     "test:e2e": "playwright test -c e2e/playwright.config.ts"

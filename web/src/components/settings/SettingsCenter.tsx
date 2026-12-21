@@ -313,9 +313,6 @@ export function SettingsCenter() {
                       {accountStatus?.signedIn
                         ? [
                             accountStatus.email,
-                            accountStatus.connectorVersion
-                              ? `vela CLI ${accountStatus.connectorVersion}`
-                              : undefined,
                           ]
                             .filter(Boolean)
                             .join(' · ')

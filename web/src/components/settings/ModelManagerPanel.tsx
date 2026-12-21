@@ -234,7 +234,7 @@ export function ModelManagerPanel() {
                 ? `${t.app.signedIn}: ${accountStatus.email ?? accountStatus.userId ?? BRAND.accountName}`
                 : locale === 'zh-CN'
                   ? '未登录时自动使用下方 BYOK (AtlasCloud / 自定义供应商) 密钥运行'
-                  : `Runs in BYOK mode below when signed out; sign in via vela CLI to unlock ${BRAND.accountName} models`}
+                  : 'Runs in BYOK mode below when signed out; sign in to unlock account models'}
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--od-space-8)' }}>
@@ -275,9 +275,6 @@ export function ModelManagerPanel() {
             {accountStatus?.signedIn ? `${BRAND.accountName} Connected` : t.app.byokMode}
           </span>
           {plan && <span className="otv-badge">{plan}</span>}
-          <span className="otv-badge">
-            vela CLI: {accountStatus?.connectorInstalled ? accountStatus.connectorVersion ?? 'Ready' : 'Not detected'}
-          </span>
         </div>
       </div>
 

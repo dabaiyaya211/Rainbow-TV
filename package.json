@@ -81,8 +81,6 @@
     "@opendesignai/contracts": "0.1.0-alpha.4",
     "@opendesignai/shell-sdk": "0.1.0-alpha.4",
     "@powerformer/lens": "^0.1.7",
-    "@powerformer/prism-client": "^1.0.1",
-    "@powerformer/vela-cli": "0.1.14",
     "@xyflow/react": "^12.10.2",
     "busboy": "^1.6.0",
     "eventsource-parser": "3.1.1",

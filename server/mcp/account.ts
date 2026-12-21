@@ -49,31 +49,31 @@ export async function accountResult(deps: McpDeps, login: boolean) {
   ]).catch(error => {
     if (error instanceof KeychainUnavailableError) throw error;
     throw new Error(zh
-      ? `本地 OpenDesign 账号服务不可用，请检查 vela 和 ${BRAND.displayName} 配置后重试。`
-      : `Local OpenDesign account service unavailable. Check vela and your ${BRAND.displayName} configuration, then retry.`);
+      ? `本地账号服务不可用，请检查 ${BRAND.displayName} 配置后重试。`
+      : `Local account service unavailable. Check your ${BRAND.displayName} configuration, then retry.`);
   });
 
   if (account.credentialError) throw new KeychainUnavailableError();
   const summary = accountSummary(account.signedIn, configured);
   if (!login) return summary;
   if (summary.signedIn) {
-    return { ...summary, message: zh ? '已登录 OpenDesign。' : 'Already signed in to OpenDesign.' };
+    return { ...summary, message: zh ? '已登录。' : 'Already signed in.' };
   }
   if (account.connectorInstalled === false) {
     throw new Error(zh
-      ? '未找到本地 vela。请安装 @powerformer/vela-cli 后重试。'
-      : 'Local vela was not found. Install @powerformer/vela-cli and retry.');
+      ? '本地登录组件不可用。请在客户端内使用账户登录，或重新安装客户端后重试。'
+      : 'The local sign-in component is unavailable. Sign in inside the app, or reinstall the app and retry.');
   }
   if (account.error === 'timeout') {
     throw new Error(zh
-      ? '等待 vela 授权链接超时，请重试 opentv_account_login。'
-      : 'Timed out waiting for the vela authorization link. Retry opentv_account_login.');
+      ? '等待授权链接超时，请重试 opentv_account_login。'
+      : 'Timed out waiting for the authorization link. Retry opentv_account_login.');
   }
   const authUrl = authorizationUrl(account.authUrl);
   if (!summary.pending || !authUrl) {
     throw new Error(zh
-      ? '本地 vela 未返回可用的授权链接。请检查 @powerformer/vela-cli 和网络，再调用 opentv_account_login。'
-      : 'Local vela did not provide a usable authorization link. Check @powerformer/vela-cli and your connection, then retry opentv_account_login.');
+      ? '未获得可用的授权链接。请检查网络后，再调用 opentv_account_login。'
+      : 'No usable authorization link was returned. Check your connection, then retry opentv_account_login.');
   }
   return {
     ...summary,

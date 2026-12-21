@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Button } from 'open-design-ui/button';
 import { showPricing, useAppStore } from '../../store/useAppStore';
 import { safeRechargeUrl, type LinkBilling } from '@shared/link-billing';
+import { SHOW_ONLINE_BILLING } from '@shared/rainbow-config';
 import { AttributedOutboundLink } from './AttributedOutboundLink';
 import { createTrackingEntryId } from '../../tracking/tracert';
 import { useElementViewed } from '../../tracking/useElementViewed';
@@ -45,6 +46,16 @@ export function BillingNotice({
     variant: 'plain' as const,
     size: 'xs' as const,
   };
+  // Rainbow (RAI-18): no online top-up or plan page until M4. Tell the customer to contact support.
+  if (!SHOW_ONLINE_BILLING) {
+    return (
+      <span>
+        {tier ? (zh ? '已达到套餐限额，请联系客服。' : 'Plan limit reached. Please contact support.')
+          : (zh ? 'Rainbow 账户余额不足，请联系客服充值。' : 'Insufficient Rainbow account balance. Please contact support to top up.')}
+        {resetLabel && (zh ? ` 额度将于 ${resetLabel} 重置。` : ` Allowance resets at ${resetLabel}.`)}
+      </span>
+    );
+  }
   return (
     <span>
       {tier ? (zh ? `已达到 ${BRAND.accountName} 套餐限额。` : `${BRAND.accountName} plan limit reached. `)

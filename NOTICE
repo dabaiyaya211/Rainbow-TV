@@ -53,13 +53,7 @@ Separately licensed programs retain their own terms.
    - Permissive licenses including MIT, ISC, Apache-2.0, BSD-2-Clause,
      BSD-3-Clause, 0BSD, CC-BY-4.0, and MIT/Zlib.
 
-3. Proprietary account connector (desktop packages):
-   - @powerformer/vela-cli 0.1.14 (UNLICENSED), provided by OpenDesign.
-     The desktop package includes its platform-specific native vela executable
-     for optional OpenDesign Cloud sign-in. The Apache-2.0 license for OpenTV
-     does not grant rights to this executable. Local BYOK needs no sign-in.
-
-4. Standalone media programs (desktop packages):
+3. Standalone media programs (desktop packages):
    - FFmpeg and ffprobe 8.1.4 (LGPL-2.1-or-later), built with OpenH264
      2.7.0 (BSD-2-Clause) and zlib 1.4 (Zlib). For license texts, sources
      and build instructions see app-server/media in the app resources.

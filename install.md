@@ -7,7 +7,7 @@ Follow this guide to install **OpenTV** (`nexu-io/opentv`) locally and connect i
 
 - **Node.js `>= 22.19.0`**, **npm**, and **Git**
 - **FFmpeg & FFprobe** (required for video stitching and media probing; e.g. `brew install ffmpeg`)
-- Model credentials via **[OpenDesign Go](https://go.open-design.ai/?utm_source=github&utm_medium=referral&utm_campaign=opentv&utm_content=install_md)** (`vela login`) or login-free **BYOK** (`.env.local` / **Settings → Model Manager**)
+- Model credentials via **[OpenDesign Go](https://go.open-design.ai/?utm_source=github&utm_medium=referral&utm_campaign=opentv&utm_content=install_md)** or login-free **BYOK** (`.env.local` / **Settings → Model Manager**)
 
 ## 1. Clone, install, and build
 
