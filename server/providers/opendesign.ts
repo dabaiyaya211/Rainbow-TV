@@ -1,3 +1,4 @@
+import { BRAND } from '../../shared/brand.ts';
 import { draftScope } from '../../shared/canvas-drafts.ts';
 import { currentGeneration } from '../generation-tracking.ts';
 import type { OpenDesignVideoOptions } from './opendesign-video-options.ts';
@@ -29,7 +30,6 @@ import { rainbowModeEnabled } from '../../shared/rainbow-config.ts';
 import type { VideoSpec } from '../../shared/workflow-scope.ts';
 import { canUsePersonalSummary } from '../../shared/workspace-billing.ts';
 import { mediaLimitMessage, type MediaLimit } from '../../shared/media-limit.ts';
-import type { LinkBilling } from '../../shared/link-billing.ts';
 import {
   cleanOpenDesignOutboundUrl,
   parseOpenTvHookId,
@@ -65,7 +65,7 @@ import {
 import {
   AMR_PROFILE_ENDPOINTS,
   parseAmrProfileName,
-  type AmrProfileEndpoints,
+  type AmrProfileEndpoints, type LinkBilling,
 } from '../../shared/link-billing.ts';
 import { videoFrameReferenceError } from '../../shared/node-validation.ts';
 import { generateCompatibleText, type CompatibleTextOptions } from './compatible.ts';
@@ -819,7 +819,7 @@ export async function resolveVelaBinary(): Promise<string | null> {
 function isolatedVelaHome() {
   if (desktopEnvironment?.candidate) return desktopEnvironment.candidate.velaHome;
   const { profileName } = resolveAmrProfile();
-  if (profileName !== 'prod') return process.env.AMR_HOME || path.join(resolveHomeDir(), '.opentv', profileName, 'vela');
+  if (profileName !== 'prod') return process.env.AMR_HOME || path.join(resolveHomeDir(), BRAND.internal.homeDirName, profileName, 'vela');
   if (!desktopEnvironment && process.env.OPENTV_DESKTOP_APP === '1') return process.env.AMR_HOME;
 }
 

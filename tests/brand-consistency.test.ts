@@ -6,11 +6,26 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { brandEdits } from '../scripts/brand/sync-brand.ts';
+import { getTranslations } from '../web/src/i18n/index.ts';
+import { settingsNav } from '../web/src/i18n/settings-nav.ts';
 import {
   BRAND, CURRENT_MAC_HELPER, LEGACY_MAC_HELPERS, LEGACY_STORAGE_PREFIXES, brandViteDefine, resolveGitHubRepository,
 } from '../shared/brand.ts';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
+
+test('settings show the brand account and the correct offline vision directory', () => {
+  for (const locale of ['zh-CN', 'en-US'] as const) {
+    const copy = getTranslations(locale);
+    assert.equal(settingsNav[locale].nav.items.openskydive, copy.voiceSettingsTitle);
+    assert.ok(copy.voiceSettingsTitle.includes(BRAND.accountName));
+    assert.ok(copy.offlineVisionSetup.includes(`~/${BRAND.internal.homeDirName}/openskydive/mlx-vlm/.venv`));
+    const labels = [copy.accountIntro, copy.accountSignedOut, copy.accountAuthorization, copy.defaultsIntro,
+      copy.voiceSettingsTitle, copy.cloudVisionIntro, copy.visionOptions, copy.openskydive.modelsGuide,
+      copy.openskydive.modelsGroupVoiceHint, copy.openskydive.modelsGroupVisionHint, copy.openskydive.modelsDescQwenVl];
+    assert.doesNotMatch(labels.join(' '), /OpenSkydive|BYOK|API key/i);
+  }
+});
 
 test('committed manifests, NSIS include and README match shared/brand.json', () => {
   const edits = brandEdits(root);
@@ -50,6 +65,7 @@ test('a rename updates only managed fields and can be round-tripped without refo
   ]);
   assert.deepEqual([...edits.keys()].sort(), files.sort());
   assert.equal(JSON.parse(edits.get('desktop/package.json')!).author, 'Example Ltd');
+  assert.equal(JSON.parse(edits.get('desktop/package.json')!).description, `Example Studio ${config.brand.desktopDescriptionSuffix}`);
   assert.equal(edits.get('NOTICE'), 'Example Studio — Copyright © Example Ltd' + read('NOTICE').slice(read('NOTICE').indexOf('\n')));
   assert.equal(JSON.parse(edits.get('desktop/package.json')!).productName, 'Separate Bundle');
   assert.match(edits.get('desktop/build/brand.nsh')!, /!define BRAND_DISPLAY_NAME "Example Studio"/);

@@ -54,7 +54,7 @@ export function brandEdits(root: string) {
     [['author'], brand.maintainer],
     [['name'], '@' + brand.slug + '/desktop'],
     [['desktopName'], brand.slug + '.desktop'],
-    [['description'], replaceName(/^.+?(?= cross-platform Electron )/)],
+    [['description'], `${displayName} ${brand.desktopDescriptionSuffix}`],
     [['homepage'], github],
   ]);
   manifest('packages/opentv/open-design.json', [

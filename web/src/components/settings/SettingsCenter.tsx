@@ -262,9 +262,7 @@ export function SettingsCenter() {
             <div className="otv-sc-page-header">
               <h1 className="otv-sc-page-title">{isZh ? '账号' : 'Account'}</h1>
               <p className="otv-sc-page-desc">
-                {isZh
-                  ? `登录 ${BRAND.accountName} 账户后，可一键使用所有内置 Agent 与多模态模型，并同步个人或团队工作区余额；不登录也可完全使用本地 BYOK 供应商。`
-                  : `Sign in with ${BRAND.accountName} to unlock cloud Agents, multimodal models, and personal or team workspace balances, or stay local with your own API keys.`}
+                {t.accountIntro}
               </p>
             </div>
 
@@ -303,9 +301,7 @@ export function SettingsCenter() {
                           ? isZh
                             ? '已连接'
                             : 'Connected'
-                          : isZh
-                            ? '本地 BYOK 模式'
-                            : 'Local BYOK'}
+                          : t.accountSignedOut}
                       </span>
                       {plan && <span className="otv-sc-pill">{plan}</span>}
                     </div>
@@ -318,9 +314,7 @@ export function SettingsCenter() {
                             .join(' · ')
                         : loginIncomplete
                           ? (isZh ? '登录未完成，请重试。' : 'Sign-in incomplete. Please try again.')
-                          : isZh
-                            ? `使用 ${BRAND.accountName} 浏览器授权（无需手动复制 API Key）`
-                            : `Authorize in your browser via ${BRAND.accountName} OAuth without managing API keys.`}
+                          : t.accountAuthorization}
                     </div>
                   </div>
                 </div>
@@ -584,9 +578,7 @@ export function SettingsCenter() {
           : isZh
             ? `已连接 ${accountStatus.email ?? BRAND.accountName}（${scope.kindLabel}），点击下方刷新同步最新云端余额。`
             : `Connected as ${accountStatus.email ?? BRAND.accountName} (${scope.kindLabel}). Refresh below to sync cloud balance.`
-        : isZh
-          ? `本地无限画布、MCP 与 BYOK 永久免费；升级 ${BRAND.accountName} 会员可享 365 天无限额度与高速队列。`
-          : `Local canvas, MCP, and BYOK are free forever. Upgrade to ${BRAND.accountName} for unlimited flagship quotas.`;
+        : null;
 
       return (
         <div className="otv-sc-page">
@@ -607,7 +599,9 @@ export function SettingsCenter() {
                   <div className="otv-sc-row-label" data-testid="settings-usage-plan-label">
                     {standalone ? usageHeadline : plan || t.app.memberCenter}
                   </div>
-                  <div className="otv-sc-row-desc">{standalone ? accountStatus && usageSubdesc : `${t.app.balance} · ${summary.balance || '—'}`}</div>
+                  {(!standalone || usageSubdesc) && (
+                    <div className="otv-sc-row-desc">{standalone ? usageSubdesc : `${t.app.balance} · ${summary.balance || '—'}`}</div>
+                  )}
                 </div>
                 <div className="otv-sc-row-actions">
                   <Button
@@ -709,9 +703,7 @@ export function SettingsCenter() {
                 {isZh ? '默认 Agent 与模型' : 'Default Agent & models'}
               </h1>
               <p className="otv-sc-page-desc">
-                {isZh
-                  ? '为各项能力选择默认供应商与模型。账号模型与本地 BYOK 密钥可以协同工作。'
-                  : 'Choose a default Agent and model for each capability. Account models and BYOK keys work together.'}
+                {t.defaultsIntro}
               </p>
             </div>
 

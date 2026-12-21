@@ -1,4 +1,5 @@
 import { BRAND, DISPLAY_NAMES } from '../../../shared/brand.ts';
+import { enAccountChannel, zhAccountChannel } from './account-channel.ts';
 export type SettingsNavLocale = 'zh-CN' | 'en-US';
 
 export const settingsNav = {
@@ -22,7 +23,7 @@ export const settingsNav = {
         usage: '订阅与用量',
         providers: '模型供应商',
         'local-h3': '本地视频 H3',
-        openskydive: 'OpenSkydive',
+        openskydive: zhAccountChannel.voiceSettingsTitle,
         defaults: '默认 Agent 与模型',
         local: '本机 Agent',
         mcp: 'MCP · 连接 Agent',
@@ -69,7 +70,7 @@ export const settingsNav = {
         usage: 'Subscription & usage',
         providers: 'Model providers',
         'local-h3': 'Local MiniMax H3',
-        openskydive: 'OpenSkydive',
+        openskydive: enAccountChannel.voiceSettingsTitle,
         defaults: 'Default Agent & models',
         local: 'Local Agents',
         mcp: 'MCP · Connect Agent',

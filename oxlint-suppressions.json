@@ -3538,10 +3538,10 @@
       "count": 9
     },
     "od/no-cjk-literal": {
-      "count": 85
+      "count": 74
     },
     "od/no-locale-branch": {
-      "count": 85
+      "count": 74
     },
     "od/no-raw-fetch": {
       "count": 9
@@ -3558,10 +3558,10 @@
       "count": 2
     },
     "od/no-cjk-literal": {
-      "count": 166
+      "count": 161
     },
     "od/no-locale-branch": {
-      "count": 152
+      "count": 147
     },
     "od/no-swallowed-catch": {
       "count": 1
