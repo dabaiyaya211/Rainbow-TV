@@ -129,7 +129,12 @@ describe('OpenDesign TV v2 Reference Scenarios (SC-01..SC-12)', () => {
     assert.equal(aligned[2].volume, 0.25);
   });
 
-  it('SC-02, SC-06 & SC-07: entity extraction, consistency lock, take history, SRT stitch, extended modes & cancelJob', async () => {
+  it('SC-02, SC-06 & SC-07: entity extraction, consistency lock, take history, SRT stitch, extended modes & cancelJob', async (t) => {
+    const requests: string[] = [];
+    t.mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
+      requests.push(`${init?.method ?? 'GET'} ${url}`);
+      return Response.json({ data: [] });
+    });
     const projectsDir = await makeTempDir('opentv-sc-exec-proj-');
     const store = new ProjectStore(projectsDir);
     const { project } = await store.createProject({
@@ -202,6 +207,7 @@ describe('OpenDesign TV v2 Reference Scenarios (SC-01..SC-12)', () => {
     const pngBytes = await readFile(png1);
     const vidBytes = await readFile(vid1);
 
+    const waitingForAbort = Promise.withResolvers<void>();
     const mockGateway: ProviderGatewayLike = {
       async generateText(input) {
         recordedCalls.push({ op: 'text', payload: { ...input } });
@@ -220,8 +226,10 @@ describe('OpenDesign TV v2 Reference Scenarios (SC-01..SC-12)', () => {
         if (input.prompt.includes('WAIT_ABORT')) {
           await new Promise((_, reject) => {
             const onAbort = () => reject(new Error('Job aborted by AbortSignal'));
-            if (input.signal?.aborted) return onAbort();
-            input.signal?.addEventListener('abort', onAbort, { once: true });
+            assert.ok(input.signal);
+            if (input.signal.aborted) return onAbort();
+            input.signal.addEventListener('abort', onAbort, { once: true });
+            waitingForAbort.resolve();
           });
         }
         return {
@@ -328,7 +336,9 @@ describe('OpenDesign TV v2 Reference Scenarios (SC-01..SC-12)', () => {
 
     // ProviderService.resolveModel selects mode-specific AtlasCloud defaults when AtlasCloud BYOK is configured
     const modeProviders = new ProviderService(path.join(tmp, 'mode-providers.json'));
-    await modeProviders.upsertProvider({ id: 'atlascloud', kind: 'atlascloud', enabled: true, apiKey: 'test-atlas-key' });
+    await modeProviders.upsertProvider({
+      id: 'atlascloud', kind: 'atlascloud', enabled: true, apiKey: 'test-atlas-key', baseUrl: 'https://catalog.invalid',
+    });
     assert.equal((await modeProviders.resolveModel(undefined, 'video', undefined, undefined, { mode: 'lipsync' })).model.id, 'veed/lipsync');
     assert.equal((await modeProviders.resolveModel(undefined, 'image', undefined, undefined, { mode: 'upscale' })).model.id, 'atlascloud/image-upscaler');
     assert.equal((await modeProviders.resolveModel(undefined, 'video', undefined, undefined, { mode: 'extend' })).model.id, 'alibaba/happywan/video-extend');
@@ -341,7 +351,7 @@ describe('OpenDesign TV v2 Reference Scenarios (SC-01..SC-12)', () => {
     });
     const jobId = 'job-cancel-test';
     const runPromise = executor.runNode(project.id, 'canvas-1', cancelNode.id, { jobId });
-    await new Promise((r) => setTimeout(r, 60));
+    await Promise.race([waitingForAbort.promise, runPromise]);
     assert.equal(executor.cancelJob(jobId), true);
     await assert.rejects(() => runPromise, /Abort|cancel/i);
 
@@ -362,6 +372,20 @@ describe('OpenDesign TV v2 Reference Scenarios (SC-01..SC-12)', () => {
     assert.ok(st.srtPath && existsSync(st.srtPath));
     const stStreams = await probeStreams(ffprobe, srtOut);
     assert.ok(stStreams.some((s) => s.codec_type === 'subtitle'));
+    const loopOut = path.join(tmp, 'loop.mp4');
+    await stitchClips({
+      clips: [{ path: vid1 }],
+      audioTracks: [{ path: wav1, role: 'bgm', loop: true, trimStartSec: 0.7 }],
+      outputPath: loopOut,
+      width: 256,
+      height: 256,
+    });
+    const { stdout: tail } = await execFileAsync(ffmpeg, [
+      '-v', 'error', '-ss', '0.75', '-i', loopOut, '-map', '0:a', '-t', '0.1', '-f', 's16le', '-',
+    ], { encoding: 'buffer' });
+    assert.ok(tail.some((_, index) => index % 2 === 0 && Math.abs(tail.readInt16LE(index)) > 100),
+      'Looped BGM must remain audible past the first pass');
+    assert.deepEqual(requests, ['GET https://catalog.invalid/api/v1/models']);
 
     // Verify new presets exist in CURATED_MODELS
     const curatedIds = new Set(CURATED_MODELS.map((m) => m.id));

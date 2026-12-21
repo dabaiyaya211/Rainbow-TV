@@ -16,6 +16,7 @@ import {
 } from '../web/src/i18n/local-h3.ts';
 import { storageText } from '../shared/storage.ts';
 import { settingsNav } from '../web/src/i18n/settings-nav.ts';
+import { formatUserError } from '../web/src/utils/errorDisplay.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -374,19 +375,24 @@ describe('OPEND-7329 & OPEND-7330: Settings nav empty state & Local H3 i18n', ()
 
       const consoleErrors: string[] = [];
       const pageErrors: string[] = [];
+      const statusUrl = baseUrl + '/api/local-h3/status';
+      let checkingLiveProbe = true;
       page.on('console', (msg) => {
+        if (checkingLiveProbe && msg.location().url?.startsWith(statusUrl) &&
+            msg.text().startsWith('Failed to load resource: the server responded with a status of 500')) return;
         if (msg.type() === 'error') consoleErrors.push(msg.text());
       });
       page.on('pageerror', (err) => {
         pageErrors.push(err instanceof Error ? err.message : String(err));
       });
 
-      let mockedDoctorReport: LocalH3DoctorReport | null = null;
+      const timeoutError = { error: 'Command timed out' };
+      let mockedDoctorReport: LocalH3DoctorReport | typeof timeoutError | null = null;
       await page.setRequestInterception(true);
       page.on('request', (req) => {
-        if (mockedDoctorReport && req.url().includes('/api/local-h3/status')) {
+        if (mockedDoctorReport && req.url().startsWith(statusUrl)) {
           void req.respond({
-            status: 200,
+            status: 'error' in mockedDoctorReport ? 500 : 200,
             contentType: 'application/json',
             body: JSON.stringify(mockedDoctorReport),
           });
@@ -428,9 +434,10 @@ describe('OPEND-7329 & OPEND-7330: Settings nav empty state & Local H3 i18n', ()
         const expected = LOCALE_EXPECTATIONS[locale === 'zh-CN' ? 'zh-CN' : 'en-US'];
         await switchThemeAndLocale(locale, theme);
 
-        // Verify OPEND-7330 on live or mocked report
         const summaryText = await page.$eval('[data-testid="local-h3-summary"]', (el) => el.textContent || '');
         const gpuBadgeText = await page.$eval('[data-testid="local-h3-gpu-badge"]', (el) => el.textContent || '');
+        assert.equal(gpuBadgeText, expected.localeValue === 'zh-CN'
+          ? 'Apple M5 Pro · 48 GB 统一内存' : 'Apple M5 Pro · 48 GB Unified RAM');
         assert.ok(summaryText.length > 15, `Expected non-empty summary, got: ${summaryText}`);
         if (expected.forbidUntranslatedEnglish) {
           assert.ok(
@@ -562,21 +569,32 @@ describe('OPEND-7329 & OPEND-7330: Settings nav empty state & Local H3 i18n', ()
         );
       };
 
-      // Live doctor report on host machine (zh-CN light & en-US dark)
-      await runCase('zh-CN', 'light');
-      await runCase('en-US', 'dark');
-      // Settings navigation and H3 use English until their translations are available.
-      await runCase('ja-JP', 'light');
-      await runCase('ko-KR', 'dark');
+      const [live] = await Promise.all([
+        page.waitForResponse(response => response.url().startsWith(statusUrl), { timeout: 15_000 }),
+        switchThemeAndLocale('en-US', 'dark'),
+      ]);
+      const badge = '[data-testid="local-h3-gpu-badge"]';
+      if (live.ok()) {
+        const report = await live.json() as LocalH3DoctorReport;
+        assert.equal(await page.$eval(badge, el => el.textContent), formatLocalH3HardwareBadge(report.hardware, 'en-US'));
+        mockedDoctorReport = timeoutError;
+        await switchThemeAndLocale('en-US', 'light');
+      } else {
+        assert.equal(live.status(), 500);
+        assert.deepEqual(await live.json(), timeoutError);
+      }
+      assert.equal(await page.$eval('[data-testid="local-h3-summary"]', el => el.textContent),
+        formatUserError(timeoutError.error, 'en-US'));
+      assert.equal(await page.$(badge), null);
+      checkingLiveProbe = false;
 
-      // Also verify mocked Apple Silicon low-disk report explicitly in zh-CN dark mode
       mockedDoctorReport = makeReport(
         {
           platform: 'darwin',
           arch: 'arm64',
           cpuModel: 'Apple M5 Pro',
           totalRamGb: 48,
-          freeDiskGb: 70.7,
+          freeDiskGb: 65.5,
           gpuVendor: 'apple',
           gpuName: 'Apple M5 Pro',
           appleSilicon: true,
@@ -587,7 +605,12 @@ describe('OPEND-7329 & OPEND-7330: Settings nav empty state & Local H3 i18n', ()
           canRunLocally: true,
         },
       );
+      await runCase('zh-CN', 'light');
+      await runCase('en-US', 'dark');
+      await runCase('ja-JP', 'light');
+      await runCase('ko-KR', 'dark');
       await switchThemeAndLocale('zh-CN', 'dark');
+      mockedDoctorReport = { ...mockedDoctorReport, hardware: { ...mockedDoctorReport.hardware, freeDiskGb: 70.7 } };
       await page.click('[data-testid="local-h3-rescan-btn"]');
       await page.waitForFunction(
         () => Boolean(document.querySelector('[data-testid="local-h3-summary"]')?.textContent?.includes('70.7 GB')),
