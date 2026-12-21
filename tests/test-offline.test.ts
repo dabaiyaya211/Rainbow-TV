@@ -39,6 +39,35 @@ function sandbox(t: TestContext) {
   };
 }
 
+test('Rainbow Chrome rejects empty or skipped runs and selects only the offline media case', t => {
+  const { cwd, env, summary } = sandbox(t);
+  mkdirSync(join(cwd, 'web/dist'), { recursive: true });
+  writeFileSync(join(cwd, 'web/dist/index.html'), '<!doctype html>');
+  writeFileSync(join(cwd, 'tests/rainbow-test-mode.mjs'), '');
+  const run = (group: string) => spawnSync(process.execPath, [resolve('scripts/rainbow/chrome.mjs'), group, summary],
+    { cwd, env, encoding: 'utf8' });
+  const reference = join(cwd, 'tests/reference-scenarios.test.ts');
+  writeFileSync(reference, `
+    import { describe, it } from 'node:test';
+    describe('CHROME_PATH', () => {
+      it('SC-02, SC-06 & SC-07: offline', () => {});
+      it('another scenario', () => { throw new Error('unexpected scenario'); });
+    });
+  `);
+  const media = run('media');
+  assert.equal(media.status, 0, media.stdout + media.stderr);
+  assert.match(readFileSync(summary, 'utf8'), /media: 1 passed/);
+  assert.match(run('regular').stderr, /Empty Chrome group/);
+  writeFileSync(reference, `import { test } from 'node:test'; test('renamed', () => {});`);
+  assert.equal(run('media').status, 1);
+  writeFileSync(join(cwd, 'tests/example.test.ts'), `
+    import { test } from 'node:test';
+    test('CHROME_PATH', () => {});
+    test.skip('unexpected', () => {});
+  `);
+  assert.match(run('regular').stderr, /1 skipped/);
+});
+
 test('browser files are excluded from Node and partitioned exactly once, including fixture launches', t => {
   const box = sandbox(t);
   box.fixture('node', '');

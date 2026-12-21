@@ -1,0 +1,65 @@
+name: Rainbow Chrome
+
+on:
+  schedule:
+    - cron: '17 18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  chrome:
+    name: Chrome (${{ matrix.group }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [regular, agent, 3d, rainbow]
+    env:
+      RAINBOW_API_URL: http://127.0.0.1:9
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Prepare full Chrome and media tools
+        run: |
+          chrome=$(command -v google-chrome || true)
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          if [[ -z "$chrome" ]]; then
+            curl -fsSL --retry 3 https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.112/linux64/chrome-linux64.zip -o "$RUNNER_TEMP/chrome.zip"
+            echo "6b10f4a9d82f26bff4c2ad4884f3ff955245de7cd8c9ec0745eee485fdd2f4eb  $RUNNER_TEMP/chrome.zip" | sha256sum -c -
+            unzip -q "$RUNNER_TEMP/chrome.zip" -d "$RUNNER_TEMP"
+            chrome="$RUNNER_TEMP/chrome-linux64/chrome"
+            sudo apt-get satisfy -y "$(paste -sd, "$RUNNER_TEMP/chrome-linux64/deb.deps")"
+          fi
+          test -x "$chrome"
+          "$chrome" --version
+          echo "CHROME_PATH=$chrome" >> "$GITHUB_ENV"
+      - name: Build compatibility UI
+        if: matrix.group != 'rainbow'
+        run: VITE_RAINBOW_MODE=off npm run build
+      - name: Build default Rainbow UI
+        if: matrix.group == 'rainbow'
+        run: npm run build
+      - name: Isolate test directories
+        run: |
+          test -s web/dist/index.html
+          test -x "$CHROME_PATH"
+          echo "HOME=$(mktemp -d /tmp/home.XXXXXXXX)" >> "$GITHUB_ENV"
+          echo "TMPDIR=$(mktemp -d /tmp/tmp.XXXXXXXX)" >> "$GITHUB_ENV"
+          echo "RAINBOW_MODE=${{ matrix.group == 'rainbow' && 'on' || 'off' }}" >> "$GITHUB_ENV"
+          echo 'OPENTV_TEST_MODE=1' >> "$GITHUB_ENV"
+      - name: Run Chrome tests
+        id: browser
+        run: node scripts/rainbow/chrome.mjs ${{ matrix.group }} "$GITHUB_STEP_SUMMARY"
+      - name: Run offline SC-02, SC-06 and SC-07 only
+        if: ${{ !cancelled() && matrix.group == 'regular' && steps.browser.outcome != 'skipped' }}
+        run: node scripts/rainbow/chrome.mjs media "$GITHUB_STEP_SUMMARY"
