@@ -867,9 +867,6 @@ export async function stitchClips(options: StitchOptions): Promise<StitchResult>
       for (let idx = 0; idx < audioTracks.length; idx++) {
         const track = audioTracks[idx];
         const inputIndex = idx + 1;
-        if (track.loop) {
-          mixArgs.push('-stream_loop', '-1');
-        }
         mixArgs.push('-i', path.resolve(track.path));
 
         const defaultVol = track.role === 'bgm' ? 0.25 : 1.0;
@@ -877,9 +874,12 @@ export async function stitchClips(options: StitchOptions): Promise<StitchResult>
         const delayMs = Math.max(0, Math.round((track.startSec ?? 0) * 1000));
         const label = `[a${inputIndex}]`;
 
-        const chain: string[] = [
-          'aformat=sample_rates=44100:channel_layouts=stereo',
-        ];
+        const chain = ['aformat=sample_rates=44100:channel_layouts=stereo'];
+        if (track.loop) {
+          const inputDuration = totalVideoDur + Math.max(0, track.trimStartSec ?? 0);
+          const samples = Math.min(2_147_483_647, Math.ceil(inputDuration * 44100));
+          chain.push(`aloop=loop=-1:size=${samples}`);
+        }
         const hasTrimStart = track.trimStartSec !== undefined && track.trimStartSec > 0;
         const hasTrimDur = track.durationSec !== undefined && track.durationSec > 0;
         if (hasTrimStart || hasTrimDur) {
