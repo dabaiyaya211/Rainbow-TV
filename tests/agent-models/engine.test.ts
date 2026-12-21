@@ -166,7 +166,7 @@ test('MCP host setup waits for the agent transaction in another process', async 
   assert.equal((await exited.done)[0], 0);
   const text = await readFile(file, 'utf8');
   assert.match(text, /model = "keep"/);
-  assert.match(text, /\[mcp_servers.opentv\]/);
+  assert.match(text, /\[mcp_servers\.rainbowtv\]/);
 });
 
 test('Windows permissions use the current SID and pass paths as literal arguments', async () => {

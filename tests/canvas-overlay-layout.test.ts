@@ -120,7 +120,7 @@ test('canvas errors, notifications and navigation leave adjacent controls clear'
         upper: upper.id,
         lower: lower.id,
         title: type === 'image' ? message : '当前工作区额度不足，本次未扣费。',
-        summary: errorCode === 'auth_expired' ? 'OpenDesign 登录已过期，提示词已保留' : undefined,
+        summary: errorCode === 'auth_expired' ? 'Rainbow 登录已过期，提示词已保留' : undefined,
       });
     }
 

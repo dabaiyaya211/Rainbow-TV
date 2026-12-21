@@ -187,7 +187,7 @@ for (const file of [current, legacy]) {
       async () => (await adapter.verify(ctx, target)).ok);
     const active = join(ctx.home, file);
     assert.deepEqual(JSON.parse(await readFile(active, 'utf8')).plugins, original.plugins);
-    const state = await readFile(join(ctx.home, '.opentv/agent-models/state.json'), 'utf8');
+    const state = await readFile(join(ctx.home, '.rainbowtv/agent-models/state.json'), 'utf8');
     assert.ok(![target.apiKey, old].some(value => state.includes(value)));
     const changed = JSON.parse(await readFile(active, 'utf8'));
     assert.ok(!('customHeaders' in changed.gateway));

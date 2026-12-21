@@ -671,9 +671,9 @@ describe('OpenDesign TV Tracert Tracking Integration Tests', () => {
     }
   });
 
-  it('enforces canonical GitHub referral UTM params on OpenDesign Go links in README and install.md', async () => {
+  it('keeps the Rainbow README free of Go referrals and checks upstream referral tags', async () => {
+    assert.doesNotMatch(await readFile(path.join(REPO_ROOT, 'README.md'), 'utf8'), /go\.open-design\.ai/i);
     const cases: Array<{ file: string; expectedContent: string }> = [
-      { file: 'README.md', expectedContent: 'readme_en' },
       { file: 'README.zh-CN.md', expectedContent: 'readme_zh' },
       { file: 'README.ja.md', expectedContent: 'readme_ja' },
       { file: 'README.ko.md', expectedContent: 'readme_ko' },
@@ -2069,16 +2069,16 @@ exec sleep 30`);
         await unconfPage.click('[data-testid="sidebar-user-btn"]');
         await unconfPage.waitForSelector('[data-testid="sidebar-settings-btn"]', { timeout: 10_000 });
         await unconfPage.click('[data-testid="sidebar-settings-btn"]');
-        await unconfPage.waitForSelector('[data-testid="settings-nav-account"]', { timeout: 10_000 });
-        await unconfPage.click('[data-testid="settings-nav-account"]');
-        await unconfPage.waitForSelector('[data-testid="settings-opendesign-go-link"]', { timeout: 10_000 });
+        await unconfPage.waitForSelector('[data-testid="settings-nav-usage"]', { timeout: 10_000 });
+        await unconfPage.click('[data-testid="settings-nav-usage"]');
+        await unconfPage.waitForSelector('[data-testid="settings-subscription-plans-link"]', { timeout: 10_000 });
         const unconfLinkState = await unconfPage.evaluate(() => {
-          const el = document.querySelector<HTMLAnchorElement>('[data-testid="settings-opendesign-go-link"]');
+          const el = document.querySelector<HTMLAnchorElement>('[data-testid="settings-subscription-plans-link"]');
           return el
             ? { href: el.href, attributed: el.getAttribute('data-attributed') }
             : null;
         });
-        assert.ok(unconfLinkState, 'Expected outbound link in Settings Account');
+        assert.ok(unconfLinkState, 'Expected outbound link in Settings Usage');
         assert.equal(unconfLinkState.attributed, 'false');
         assert.equal(new URL(unconfLinkState.href).searchParams.get('od_entry_id'), null);
         assert.equal(new URL(unconfLinkState.href).searchParams.get('utm_source'), null);
@@ -2310,15 +2310,15 @@ exec sleep 30`);
       assert.equal(browserPageView.properties?.first_utm_campaign, 'launch_20261216');
       assert.equal(browserPageView.properties?.session_utm_source, 'reddit');
 
-      // 3. Outbound Settings Account CTA shares exact entry_id between clicked URL and element_clicked, then rotates
+      // 3. Outbound Settings Usage CTA shares exact entry_id between clicked URL and element_clicked, then rotates
       await page.click('[data-testid="sidebar-user-btn"]');
       await page.waitForSelector('[data-testid="sidebar-settings-btn"]', { timeout: 10_000 });
       await page.click('[data-testid="sidebar-settings-btn"]');
-      await page.waitForSelector('[data-testid="settings-nav-account"]', { timeout: 10_000 });
-      await page.click('[data-testid="settings-nav-account"]');
-      await page.waitForSelector('[data-testid="settings-opendesign-go-link"]', { timeout: 10_000 });
+      await page.waitForSelector('[data-testid="settings-nav-usage"]', { timeout: 10_000 });
+      await page.click('[data-testid="settings-nav-usage"]');
+      await page.waitForSelector('[data-testid="settings-subscription-plans-link"]', { timeout: 10_000 });
       const clickedOutbound = await page.evaluate(() => {
-        const selector = '[data-testid="settings-opendesign-go-link"]';
+        const selector = '[data-testid="settings-subscription-plans-link"]';
         const anchor = document.querySelector<HTMLAnchorElement>(selector);
         if (!anchor) return null;
         const preventExternal = (ev: MouseEvent) => {
@@ -2337,7 +2337,7 @@ exec sleep 30`);
           attributed: anchor.getAttribute('data-attributed'),
         };
       });
-      assert.ok(clickedOutbound, 'Expected attributed OpenDesign CTA inside Settings Account');
+      assert.ok(clickedOutbound, 'Expected attributed OpenDesign CTA inside Settings Usage');
       assert.equal(clickedOutbound.attributed, 'true');
       const clickedUrl = new URL(clickedOutbound.href);
       const clickedEntryId = clickedUrl.searchParams.get('od_entry_id');
@@ -2349,7 +2349,7 @@ exec sleep 30`);
       );
       assert.equal(clickedUrl.searchParams.get('hook_id'), clickedOutbound.hookId);
       assert.equal(clickedUrl.searchParams.get('utm_source'), 'opentv');
-      assert.equal(clickedUrl.searchParams.get('utm_medium'), 'settings_account');
+      assert.equal(clickedUrl.searchParams.get('utm_medium'), 'settings_usage');
       assert.equal(clickedUrl.searchParams.get('utm_content'), clickedOutbound.hookId);
 
       await waitForCondition(
@@ -2357,7 +2357,7 @@ exec sleep 30`);
           collector.events.some(
             (e) =>
               e.event === 'element_clicked' &&
-              e.properties?.area === 'settings_account' &&
+              e.properties?.area === 'settings_usage' &&
               e.properties?.entry_id === clickedEntryId,
           ),
         10_000,
@@ -2365,7 +2365,7 @@ exec sleep 30`);
       const outboundClickEvt = collector.events.find(
         (e) =>
           e.event === 'element_clicked' &&
-          e.properties?.area === 'settings_account' &&
+          e.properties?.area === 'settings_usage' &&
           e.properties?.entry_id === clickedEntryId,
       );
       assert.ok(outboundClickEvt);
@@ -2377,14 +2377,13 @@ exec sleep 30`);
 
       await new Promise((resolve) => setTimeout(resolve, 60));
       const rotatedEntryId = await page.evaluate(() => {
-        const anchor = document.querySelector<HTMLAnchorElement>('[data-testid="settings-opendesign-go-link"]');
+        const anchor = document.querySelector<HTMLAnchorElement>('[data-testid="settings-subscription-plans-link"]');
         return anchor ? new URL(anchor.href).searchParams.get('od_entry_id') : null;
       });
       assert.ok(rotatedEntryId);
       assert.notEqual(rotatedEntryId, clickedEntryId, 'Expected fresh od_entry_id after click');
 
       // 3b. Open PricingModal from Settings usage plan action -> element_viewed.entry_id matches outbound CTA & Escape emits dismiss
-      await page.click('[data-testid="settings-nav-usage"]');
       await page.waitForSelector('[data-testid="settings-usage-plan-label"]', { timeout: 10_000 });
       await page.click('.otv-sc-row:has([data-testid="settings-usage-plan-label"]) button');
       await page.waitForSelector('[data-testid="pricing-modal"]', { timeout: 10_000 });
@@ -2745,18 +2744,18 @@ exec sleep 30`);
       assert.equal(storageAfterOptOut.firstTouch, null, 'Opt-out must purge first_touch');
       assert.equal(storageAfterOptOut.sessionUtm, null, 'Opt-out must purge session_utm');
 
-      await page.click('[data-testid="settings-nav-account"]');
-      await page.waitForSelector('[data-testid="settings-opendesign-go-link"]', { timeout: 10_000 });
-      const optOutAccountLink = await page.$eval(
-        '[data-testid="settings-opendesign-go-link"]',
+      await page.click('[data-testid="settings-nav-usage"]');
+      await page.waitForSelector('[data-testid="settings-subscription-plans-link"]', { timeout: 10_000 });
+      const optOutUsageLink = await page.$eval(
+        '[data-testid="settings-subscription-plans-link"]',
         (el) => ({
           href: (el as HTMLAnchorElement).href,
           attributed: el.getAttribute('data-attributed'),
         }),
       );
-      assert.equal(optOutAccountLink.attributed, 'false');
-      assert.equal(new URL(optOutAccountLink.href).searchParams.get('od_entry_id'), null);
-      assert.equal(new URL(optOutAccountLink.href).searchParams.get('utm_source'), null);
+      assert.equal(optOutUsageLink.attributed, 'false');
+      assert.equal(new URL(optOutUsageLink.href).searchParams.get('od_entry_id'), null);
+      assert.equal(new URL(optOutUsageLink.href).searchParams.get('utm_source'), null);
 
       collector.reset();
 
@@ -3501,7 +3500,7 @@ it('desktop crash reports honor opt-out, retry offline, correlate symbols, and c
   await next.flush();
   const payloads = bodies.map(body => JSON.parse(body.split('\n')[2]));
   const event = payloads.find(payload => payload.event_id);
-  assert.equal(event.release, 'opendesign-tv-desktop@1.2.3');
+  assert.equal(event.release, 'rainbowtv-desktop@1.2.3');
   assert.equal(event.tags.incident_id, 'ABCD-EFGH');
   assert.equal(event.debug_meta.images[0].debug_id, 'debug-id');
   assert.equal(payloads.find(payload => payload.status === 'crashed').attrs.release, event.release);

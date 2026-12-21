@@ -21,7 +21,7 @@ import {
 async function fixture(t: TestContext) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'local integrations-'));
   t.after(() => rm(root, { recursive: true, force: true }));
-  const home = path.join(root, '.opentv');
+  const home = path.join(root, '.rainbowtv');
   const env = { HERMES_HOME: path.join(root, '.hermes'), HOME: root, USERPROFILE: root, PATH: '', OPENTV_HOME: home };
   return { root, home, env, platform: process.platform };
 }
@@ -50,7 +50,7 @@ test('one-shot agents shed desktop environment while keeping the explicit MCP UR
 test('ownership ignores comments, substrings and unrelated environment values', () => {
   const launcher = '/home/me/run-mcp.mjs';
   for (const entry of [{ args: [launcher + '.other'] }, { env: { OTHER: launcher } },
-    '[mcp_servers.opentv]\ncommand = "custom" # "' + launcher + '"']) {
+    '[mcp_servers.rainbowtv]\ncommand = "custom" # "' + launcher + '"']) {
     assert.equal(isOwnedEntry(entry, undefined, launcher, 'http://localhost/mcp', '/repo'), false);
   }
 });
@@ -58,11 +58,11 @@ test('ownership ignores comments, substrings and unrelated environment values', 
 test('Codex preserves multiline strings and inline tables across setup and removal', async t => {
   const opts = await fixture(t);
   const configFile = path.join(opts.root, 'config.toml');
-  const before = 'description = """\n[mcp_servers.opentv]\nkeep this\n"""\nmcp_servers = { sibling = { command = "mine" } } # keep\n';
+  const before = 'description = """\n[mcp_servers.rainbowtv]\nkeep this\n"""\nmcp_servers = { sibling = { command = "mine" } } # keep\n';
   await writeFile(configFile, before);
   await setupMcpHost({ ...opts, host: 'codex', configFile });
   const text = await readFile(configFile, 'utf8');
-  assert.equal(lookup(parseConfig('toml', text), ['description']), '[mcp_servers.opentv]\nkeep this\n');
+  assert.equal(lookup(parseConfig('toml', text), ['description']), '[mcp_servers.rainbowtv]\nkeep this\n');
   assert.match(text, /# keep/);
   await uninstallMcpHost({ ...opts, host: 'codex' });
   assert.equal(await readFile(configFile, 'utf8'), before);
@@ -97,7 +97,7 @@ test('Hermes uses the active YAML profile', async t => {
   assert.equal(result.configFile, file);
   const after = await readFile(file, 'utf8');
   assert.match(after, /# keep/);
-  assert.deepEqual(lookup(parseConfig('yaml', after), ['mcp_servers', 'opentv', 'args']), [result.launcherPath]);
+  assert.deepEqual(lookup(parseConfig('yaml', after), ['mcp_servers', 'rainbowtv', 'args']), [result.launcherPath]);
 });
 
 test('official npx.cmd bypasses cmd.exe and only the Electron fallback re-enables Node', async t => {
@@ -244,7 +244,7 @@ test('cleanup preserves a customized entry, reports its host and allows retry', 
   const { configFile, launcherPath } = await setupMcpHost({ ...opts, host: 'cursor' });
   const managed = await readFile(configFile!, 'utf8');
   const json = JSON.parse(managed);
-  json.mcpServers.opentv.args.push('--custom');
+  json.mcpServers.rainbowtv.args.push('--custom');
   await writeFile(configFile!, JSON.stringify(json));
   assert.deepEqual(await cleanupLocalIntegrations(opts.env), { ok: false, failedHosts: ['cursor'] });
   assert.deepEqual(JSON.parse(await readFile(configFile!, 'utf8')), json);
@@ -260,13 +260,13 @@ test('runtime repair preserves flags and reports invalid host documents', async 
   const a = await setupMcpHost({ ...opts, host: 'cursor', nodeBinary: old });
   const b = await setupMcpHost({ ...opts, host: 'codex', nodeBinary: old });
   const config = JSON.parse(await readFile(a.configFile!, 'utf8'));
-  config.mcpServers.opentv.args.unshift('--no-warnings');
-  config.mcpServers.opentv.env.USER_OPTION = 'keep';
+  config.mcpServers.rainbowtv.args.unshift('--no-warnings');
+  config.mcpServers.rainbowtv.env.USER_OPTION = 'keep';
   await writeFile(a.configFile!, JSON.stringify(config));
   await writeFile(b.configFile!, 'bad = [');
   const result = await syncInstalledMcpHosts({ ...opts, nodeBinary: process.execPath });
   assert.deepEqual(result.failedHosts, ['codex']);
-  const entry = JSON.parse(await readFile(a.configFile!, 'utf8')).mcpServers.opentv;
+  const entry = JSON.parse(await readFile(a.configFile!, 'utf8')).mcpServers.rainbowtv;
   assert.deepEqual(entry.args, ['--no-warnings', a.launcherPath]);
   assert.deepEqual(entry.env, { USER_OPTION: 'keep' });
   assert.equal(entry.command, process.execPath);
@@ -274,7 +274,7 @@ test('runtime repair preserves flags and reports invalid host documents', async 
   await assert.rejects(setupMcpHost({ ...opts, host: 'cursor' }), conflict);
   await assert.rejects(uninstallMcpHost({ ...opts, host: 'cursor' }), conflict);
   assert.ok((await cleanupLocalIntegrations(opts.env)).failedHosts.includes('cursor'));
-  assert.deepEqual(JSON.parse(await readFile(a.configFile!, 'utf8')).mcpServers.opentv, entry);
+  assert.deepEqual(JSON.parse(await readFile(a.configFile!, 'utf8')).mcpServers.rainbowtv, entry);
   assert.ok(existsSync(a.launcherPath));
 });
 
@@ -282,14 +282,14 @@ test('forced replacement restores the previous entry without undoing subsequent 
   const opts = await fixture(t);
   const configFile = path.join(opts.root, 'managed.jsonc');
   const original = { type: 'remote', url: 'https://user.invalid/mcp' };
-  await writeFile(configFile, JSON.stringify({ mcp: { opentv: original }, theme: 'old' }));
+  await writeFile(configFile, JSON.stringify({ mcp: { rainbowtv: original }, theme: 'old' }));
   await setupMcpHost({ ...opts, host: 'opencode', configFile, force: true });
   const current = JSON.parse(await readFile(configFile, 'utf8'));
   current.theme = 'new';
   await writeFile(configFile, JSON.stringify(current));
   await setupMcpHost({ ...opts, host: 'opencode', transport: 'http' });
   assert.equal((await cleanupLocalIntegrations(opts.env)).ok, true);
-  assert.deepEqual(JSON.parse(await readFile(configFile, 'utf8')), { mcp: { opentv: original }, theme: 'new' });
+  assert.deepEqual(JSON.parse(await readFile(configFile, 'utf8')), { mcp: { rainbowtv: original }, theme: 'new' });
 });
 
 test('cleanup leaves a foreign installation and a modified launcher untouched', async t => {
@@ -297,7 +297,7 @@ test('cleanup leaves a foreign installation and a modified launcher untouched', 
   const { launcherPath, configFile } = await setupMcpHost({ ...opts, host: 'cursor' });
   const statePath = path.join(opts.home, 'install-state.json');
   const state = await readFile(statePath, 'utf8');
-  await writeFile(statePath, state.replace('@opentv/installer', 'other'));
+  await writeFile(statePath, state.replace('@rainbowtv/installer', 'other'));
   assert.equal((await cleanupLocalIntegrations(opts.env)).ok, false);
   assert.ok(existsSync(configFile!));
   await writeFile(statePath, state);
@@ -310,14 +310,14 @@ test('repair matches alternate launcher separators and keeps custom environment 
   const opts = await fixture(t);
   const { configFile, launcherPath } = await setupMcpHost({ ...opts, host: 'cursor', nodeBinary: path.join(opts.root, 'gone') });
   const config = JSON.parse(await readFile(configFile!, 'utf8'));
-  const entry = config.mcpServers.opentv;
+  const entry = config.mcpServers.rainbowtv;
   entry.env.USER_OPTION = 'keep';
   entry.args[0] = process.platform === 'win32' ? launcherPath.replaceAll('\\', '/').toUpperCase() : launcherPath.replaceAll('/', '\\');
   await writeFile(configFile!, JSON.stringify(config));
   assert.deepEqual((await syncInstalledMcpHosts({ ...opts, nodeBinary: process.execPath })).updatedHosts, ['cursor']);
   assert.equal((await inspectMcpHostStatuses(opts)).hosts.cursor.status, 'external_conflict');
   assert.deepEqual(await cleanupLocalIntegrations(opts.env), { ok: false, failedHosts: ['cursor'] });
-  assert.deepEqual(JSON.parse(await readFile(configFile!, 'utf8')).mcpServers.opentv,
+  assert.deepEqual(JSON.parse(await readFile(configFile!, 'utf8')).mcpServers.rainbowtv,
     { command: process.execPath, args: [launcherPath], env: { USER_OPTION: 'keep' } });
 });
 
@@ -345,7 +345,7 @@ test('Hermes accepts comment-only YAML and empty sections but rejects non-mappin
     const result = await setupMcpHost(setup);
     const after = await readFile(configFile, 'utf8');
     assert.match(after, /# keep/);
-    assert.deepEqual(lookup(parseConfig('yaml', after), ['mcp_servers', 'opentv', 'args']), [result.launcherPath]);
+    assert.deepEqual(lookup(parseConfig('yaml', after), ['mcp_servers', 'rainbowtv', 'args']), [result.launcherPath]);
     await uninstallMcpHost(setup);
     assert.equal(await readFile(configFile, 'utf8'), before);
   }
@@ -373,7 +373,7 @@ test('missing snapshot permits removing a managed addition without losing siblin
 test('damaged replacement snapshot requires explicit force before deleting the managed entry', async t => {
   const opts = await fixture(t);
   const configFile = path.join(opts.root, 'mcp.json');
-  await writeFile(configFile, '{"mcpServers":{"opentv":{"command":"user"}}}');
+  await writeFile(configFile, '{"mcpServers":{"rainbowtv":{"command":"user"}}}');
   const setup = { ...opts, host: 'cursor', configFile };
   await setupMcpHost({ ...setup, force: true });
   const state = JSON.parse(await readFile(path.join(opts.home, 'install-state.json'), 'utf8'));
@@ -475,7 +475,7 @@ test('OpenCode removes the final server without a trailing comma after a sibling
   await writeFile(configFile, '{"mcp":{"other":{"enabled":true}}}');
   await setupMcpHost({ ...opts, host: 'opencode', configFile });
   const { mcp } = JSON.parse(await readFile(configFile, 'utf8'));
-  await writeFile(configFile, '{"mcp":{"other":{"enabled":false}, /* keep */ "opentv":' + JSON.stringify(mcp.opentv) + '}}');
+  await writeFile(configFile, '{"mcp":{"other":{"enabled":false}, /* keep */ "rainbowtv":' + JSON.stringify(mcp.rainbowtv) + '}}');
   await uninstallMcpHost({ ...opts, host: 'opencode' });
   const after = await readFile(configFile, 'utf8');
   assert.match(after, /keep/);
@@ -486,7 +486,7 @@ test('cleanup protects a restored launcher reference in a non-default host file'
   const opts = await fixture(t);
   const configFile = path.join(opts.root, 'custom-cursor.json');
   const launcherPath = path.join(opts.home, 'run-mcp.mjs');
-  const original = JSON.stringify({ mcpServers: { opentv: { command: 'node', args: ['--no-warnings', launcherPath] } } });
+  const original = JSON.stringify({ mcpServers: { rainbowtv: { command: 'node', args: ['--no-warnings', launcherPath] } } });
   await writeFile(configFile, original);
   await setupMcpHost({ ...opts, host: 'cursor', configFile, force: true });
   for (let i = 0; i < 2; i++) {

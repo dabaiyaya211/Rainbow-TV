@@ -14,7 +14,7 @@ const model = 'provider/go-model';
 async function fixture(t: TestContext) {
   const home = await mkdtemp(path.join(tmpdir(), 'opentv-cli-'));
   t.after(() => rm(home, { recursive: true, force: true }));
-  const file = path.join(home, '.opentv', 'agent-models', 'state.json');
+  const file = path.join(home, '.rainbowtv', 'agent-models', 'state.json');
   await mkdir(path.dirname(file), { recursive: true });
   const invoke = async (agentId: string, modelId = 'local', mode: 'auto' | 'plan' = 'auto') =>
     buildLocalCliInvocation({

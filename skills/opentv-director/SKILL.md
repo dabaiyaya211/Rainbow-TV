@@ -1,15 +1,15 @@
 ---
 name: opentv-director
-description: Use when a coding agent operates an OpenTV project folder or OpenTV MCP server to plan, build, wire, run, and stitch an infinite-canvas AI video workflow from natural language.
+description: Use when a coding agent operates a RainbowTV project folder or RainbowTV MCP server to plan, build, wire, run, and stitch an infinite-canvas AI video workflow from natural language.
 ---
 
-# OpenTV Director Skill
+# RainbowTV Director Skill
 
-Operate an OpenTV local-first video studio project from natural language using the OpenTV Headless MCP tools (Stdio `~/.opentv/run-mcp.mjs` / `npm run mcp` or Streamable HTTP `/mcp`) and/or direct local project folder inspection.
+Operate a RainbowTV local-first video studio project from natural language using the RainbowTV Headless MCP tools (Stdio `~/.rainbowtv/run-mcp.mjs` / `npm run mcp` or Streamable HTTP `/mcp`) and/or direct local project folder inspection.
 
 ## 1. Local Project Structure
 
-Every OpenTV project lives in a self-contained directory (default `~/OpenTVProjects/<projectId>`, or any folder linked via "连接本地文件夹"):
+Every RainbowTV project lives in a self-contained directory (default `~/RainbowTVProjects/<projectId>`, or any folder linked via "连接本地文件夹"):
 
 ```text
 <projectRoot>/
@@ -27,7 +27,7 @@ Every OpenTV project lives in a self-contained directory (default `~/OpenTVProje
     └── <sessionId>.json          # AgentSession history
 ```
 
-OpenTV watches the project directory with `fs.watch` and emits SSE `canvas:updated` / `assets:updated` events, so external edits or MCP calls sync live to the UI.
+RainbowTV watches the project directory with `fs.watch` and emits SSE `canvas:updated` / `assets:updated` events, so external edits or MCP calls sync live to the UI.
 
 ## 2. Headless MCP Tools
 
@@ -38,7 +38,7 @@ OpenTV watches the project directory with `fs.watch` and emits SSE `canvas:updat
 - `opentv_list_projects` — List all local/linked projects.
 - `opentv_create_project` — Create a new project (`name`, `kind`: `'short-drama' | 'comic-drama' | 'video' | 'custom'`, `aspectRatio`: `'9:16' | '16:9' | '1:1' | '4:3' | '3:4'`, optional `rootDir`).
 - `opentv_open_project` — Open a project by `projectId` or bind an existing folder by `rootDir`.
-- `opentv_export_project` — Export project as portable `.opentv.zip`.
+- `opentv_export_project` — Export project as portable `.rainbowtv.zip`.
 - `opentv_list_templates` — List built-in and user-saved `WorkflowTemplate`s (`short-drama`, `comic-drama`, `lipsync`, `commercial`, `custom`).
 - `opentv_instantiate_template` — Create a new project or a new canvas tab inside an existing project from a `templateId`.
 - `opentv_list_canvases` — List canvases in a project.
@@ -78,7 +78,7 @@ OpenTV watches the project directory with `fs.watch` and emits SSE `canvas:updat
 
 1. **Check Available Channel & Models First (Critical)**:
    - Call `opentv_list_models` before choosing any `model` ID and **only select models with `available: true`** (unconfigured BYOK models such as keyless AtlasCloud presets are marked `available: false` with `unavailableReason`).
-   - **OpenDesign account (no BYOK keys)**: prefer `opendesign:*` models listed as `available: true` (e.g. `opendesign:nano-banana-3`, `opendesign:happywan`, `opendesign:magi-2`), or **omit `model`** in `opentv_add_node` / `opentv_batch_build_workflow` so OpenTV automatically binds the signed-in OpenDesign channel and best compatible model per modality/mode. Do NOT hardcode unconfigured AtlasCloud model IDs.
+   - **OpenDesign account (no BYOK keys)**: prefer `opendesign:*` models listed as `available: true` (e.g. `opendesign:nano-banana-3`, `opendesign:happywan`, `opendesign:magi-2`), or **omit `model`** in `opentv_add_node` / `opentv_batch_build_workflow` so RainbowTV automatically binds the signed-in OpenDesign channel and best compatible model per modality/mode. Do NOT hardcode unconfigured AtlasCloud model IDs.
    - **AtlasCloud / BYOK configured (`available: true`)**: you may explicitly pick `budget-10x` BYOK models (`minimax/h3-developer`, `alibaba/happywan`, `google/nano-banana-3`, etc.).
    - For realistic faces, check the video model's portrait restrictions before producing images. Review the actual frames connected to the video node. An edited frame can lose the original's eligibility. A candidate is unverified. In automatic mode choose a compatible route preserving references and budget. Confirm alternatives before changing a pinned model. Verify a representative planned shot before batching.
 2. **Bootstrap from Template or Scratch**: Call `opentv_list_templates` to check if a built-in workflow template fits (`opentv_instantiate_template`), or call `opentv_create_project`.

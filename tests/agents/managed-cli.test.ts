@@ -10,7 +10,7 @@ import { test, type TestContext } from 'node:test';
 async function fixture(t: TestContext) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'local integrations-'));
   t.after(() => rm(root, { recursive: true, force: true }));
-  const home = path.join(root, '.opentv');
+  const home = path.join(root, '.rainbowtv');
   const env = { HERMES_HOME: path.join(root, '.hermes'), HOME: root, USERPROFILE: root, PATH: '', OPENTV_HOME: home };
   return { root, home, env, platform: process.platform };
 }
@@ -27,7 +27,7 @@ for (const platform of ['linux', 'win32'] as const) {
     await writeFile(other, 'keep');
     assert.deepEqual(await cleanupLocalIntegrations(opts.env), { ok: true, failedHosts: [] });
     assert.ok(!existsSync(shim.shimPath));
-    assert.ok(!existsSync(path.join(shim.binDir, 'opentv')));
+    assert.ok(!existsSync(path.join(shim.binDir, 'rainbowtv')));
     assert.ok(!existsSync(path.join(opts.home, 'cli-state.json')));
     assert.equal(await readFile(other, 'utf8'), 'keep');
     assert.equal(shouldSyncCliShimOnStartup(opts), false);
@@ -81,7 +81,7 @@ test('cleanup disables startup sync even if CLI state was lost and leaves unknow
 test('source checkout cleanup also recognizes packaged launchers for both shells', async t => {
   const opts = await fixture(t);
   const shim = await installManagedCliShim({ ...opts, platform: 'win32' });
-  for (const file of [path.join(shim.binDir, 'opentv'), shim.shimPath]) {
+  for (const file of [path.join(shim.binDir, 'rainbowtv'), shim.shimPath]) {
     const source = await readFile(file, 'utf8');
     const packaged = source.replace(/['"]--experimental-strip-types['"] /, '').replace('index.ts', 'index.mjs');
     assert.notEqual(source, packaged);
@@ -104,7 +104,7 @@ test('cleanup unlinks only installer-created PATH links that still target the ma
   await fs.symlink('other', changed.linkedPath!);
   await rm(replacement.linkedPath!);
   await writeFile(replacement.linkedPath!, 'mine');
-  const ownLink = path.join(opts.root, 'mine', 'opentv');
+  const ownLink = path.join(opts.root, 'mine', 'rainbowtv');
   await fs.mkdir(path.dirname(ownLink));
   await fs.symlink(shimPath, ownLink);
   await install('mine');
@@ -171,7 +171,7 @@ for (const platform of ['linux', 'win32'] as const) {
   test('cleanup recognizes the original 0.1.3 POSIX shim before startup refresh on ' + platform, async t => {
     const opts = await fixture(t);
     const shim = await installManagedCliShim({ ...opts, platform, appVersion: '0.1.3', nodeBinary: process.execPath });
-    const file = path.join(shim.binDir, 'opentv');
+    const file = path.join(shim.binDir, 'rainbowtv');
     const old = (await readFile(file, 'utf8')).replace(/^# Managed by .* —/m, '# Managed by OpenDesign TV —');
     await writeFile(file, old + 'echo custom\n');
     assert.deepEqual((await cleanupLocalIntegrations(opts.env)).failedHosts, ['cli']);

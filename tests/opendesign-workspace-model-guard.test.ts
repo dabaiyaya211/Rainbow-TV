@@ -1173,8 +1173,7 @@ test('OPEND-7358: billing follows the selected role, including shared personal w
   if (!executablePath || !existsSync(path.join(WEB_DIST_DIR, 'index.html'))) return t.skip('Requires build and Chrome');
   const { runtime, studio, url, workspaces } = await createTv104Fixture(t);
   const shared = workspaces.find(w => w.workspaceId === 'ws_go')!;
-  shared.role = 'member';
-  shared.workspaceName = 'Shared Studio';
+  Object.assign(shared, { role: 'member', workspaceName: 'Shared Studio' });
   await studio.providers.setActiveOpenDesignWorkspace(shared.workspaceId);
   const browser = await runtime.launchBrowser({ executablePath, headless: true, args: ['--no-sandbox', '--disable-gpu'] });
   const page = await browser.newPage();
@@ -1217,14 +1216,13 @@ test('OPEND-7358: billing follows the selected role, including shared personal w
   await page.click('[data-testid="settings-nav-account"]');
   await page.waitForSelector('[data-testid="account-workspace-select"]');
   assert.equal(await page.$('a[data-testid="settings-opendesign-go-link"]'), null);
-  assert.match(await text(notice) ?? '', /请联系工作区所有者/);
+  assert.equal(await page.$(notice), null);
 });
 
 test('OPEND-7210: pricing links follow the verified workspace from canvas and settings', async t => {
   const executablePath = resolveChromePath();
   if (!executablePath || !existsSync(path.join(WEB_DIST_DIR, 'index.html'))) return t.skip('Requires build and Chrome');
   const { runtime, studio, url, workspaces } = await createTv104Fixture(t);
-  // Exercise the destinations for users who can manage all three plans.
   workspaces.find(w => w.workspaceId === 'ws_free')!.role = 'owner';
   const { project, canvas } = await studio.store.createProject({ name: 'Billing' });
   const browser = await runtime.launchBrowser({ executablePath, headless: true, args: ['--no-sandbox', '--disable-gpu'] });
@@ -1240,7 +1238,8 @@ test('OPEND-7210: pricing links follow the verified workspace from canvas and se
       const href = new URL(await link!.evaluate(el => (el as HTMLAnchorElement).href));
       assert.deepEqual(Object.fromEntries(href.searchParams), { billing, workspaceId });
     };
-    await check('settings-opendesign-go-link', 'plan');
+    await page.waitForSelector('[data-testid="account-workspace-row"]');
+    assert.equal(await page.$('[data-testid="settings-opendesign-go-link"]'), null);
     await page.locator('[data-testid="settings-nav-usage"]').click();
     await check('settings-subscription-plans-link', 'plan');
     await check('settings-subscription-recharge-link', 'recharge');
@@ -1412,10 +1411,11 @@ test('OPEND-7210/7211: after team revocation confirm the only remaining workspac
   const page = await browser.newPage();
   page.setDefaultTimeout(12000);
   await page.goto(url + '/settings/account');
-  await page.waitForSelector('[data-testid="settings-opendesign-go-link"][disabled]');
-  const confirm = page.locator('[data-testid="confirm-billing-workspace"]');
-  await confirm.click();
-  await page.waitForSelector('a[data-testid="settings-opendesign-go-link"][href*="workspaceId=ws_plus"]');
+  await page.waitForSelector('[data-testid="confirm-billing-workspace"]');
+  assert.equal(await page.$('[data-testid="settings-opendesign-go-link"]'), null);
+  await page.click('[data-testid="confirm-billing-workspace"]');
+  await page.waitForSelector('[data-testid="confirm-billing-workspace"]', { hidden: true });
+  assert.equal(await page.$('[data-testid="settings-opendesign-go-link"]'), null);
   assert.equal((await run()).status, 200);
   assert.deepEqual(state.chatRequests.map(r => r.workspaceId), ['ws_plus']);
 });

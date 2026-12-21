@@ -9,7 +9,7 @@ import { bootstrapDetectedMcpHosts, inspectMcpHostStatuses, syncInstalledMcpHost
 async function fixture(t: TestContext) {
   const root = await mkdtemp(path.join(os.tmpdir(), '技能 auto '));
   t.after(() => rm(root, { recursive: true, force: true }));
-  const home = path.join(root, '.opentv');
+  const home = path.join(root, '.rainbowtv');
   const env = { HOME: root, USERPROFILE: root, PATH: '', OPENTV_HOME: home, OPENTV_DESKTOP_APP: '1' };
   const repoRoot = path.join(root, 'app');
   const agents = path.join(root, '.agents', 'skills');
@@ -61,7 +61,7 @@ for (const kind of ['symlink', 'file', 'directory', 'empty', 'dangling']) {
     assert.equal(hosts.codex.status, 'connected');
     assert.equal(hosts.claude.status, 'connected');
     assert.equal(hosts.codex.installedSkills.includes('opentv-director'), kind === 'symlink' || kind === 'directory');
-    assert.match(await readFile(config, 'utf8'), /mcp_servers.opentv/);
+    assert.match(await readFile(config, 'utf8'), /mcp_servers\.rainbowtv/);
     assert.equal(await readFile(other, 'utf8'), 'bundled');
     assert.ok(log.mock.calls.some(call => call.arguments.join(' ').includes('opentv-director')));
     assert.ok(log.mock.calls.every(call => !call.arguments.join(' ').includes(root)));
