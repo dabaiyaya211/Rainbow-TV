@@ -97,6 +97,12 @@ if ($DirOnly) {
   Invoke-Checked 'npm.cmd' @('--prefix', 'desktop', 'run', 'pack:dir')
 } else {
   Invoke-Checked 'npm.cmd' @('--prefix', 'desktop', 'run', 'pack:win')
+  Step 'Generate and verify release files'
+  $prefix = (Get-Content -Raw -Encoding UTF8 (Join-Path $Repo 'shared\brand.json') | ConvertFrom-Json).brand.artifactPrefix
+  $version = (Get-Content -Raw -Encoding UTF8 (Join-Path $Repo 'desktop\package.json') | ConvertFrom-Json).version
+  $installer = Join-Path $Repo "desktop\release\$prefix-$version-win-x64-setup.exe"
+  $status = (Get-AuthenticodeSignature -LiteralPath $installer).Status.ToString()
+  Invoke-Checked 'node' @('scripts/rainbow/release-manifest.mjs', $installer, $status)
 }
 
 Step 'Done'

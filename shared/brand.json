@@ -10,6 +10,7 @@
     "copyright": "Copyright © RainbowTV",
     "maintainer": "RainbowTV"
   },
+  "download": { "websiteUrl": "", "supportUrl": "" },
   "repository": {
     "id": "",
     "defaultSlug": "dabaiyaya211/Rainbow-TV"

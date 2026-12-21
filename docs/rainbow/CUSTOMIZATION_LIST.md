@@ -298,3 +298,7 @@ git diff v0.1.4 <新版本标签> -- shared/brand.json shared/api-environment.ts
 
 **测试改动**：`tests/go-pricing.test.ts`、`tests/pricing-cms.test.ts` 里测 SDK 远程取价的用例改成"只用内置默认值、零网络请求"；`tests/supply-chain.test.ts` 的 SBOM 用例不再拿 vela 平台包当例子，改成断言私有包不在 SBOM 里；`tests/mcp-agent.test.ts` 的账户报错断言去掉 vela 字样；`desktop/scripts/*.test.mjs` 的签名文件列表和许可证断言去掉 vela/prism。
 **构建产物里还会看到的字样**：`opentv-vela`（内部模型来源编号）、`x-vela-workspace-id`（发给模型网关的请求头名）、`vela_binary_missing`（内部错误代码）、`velaHome`（目录变量名）、`resolveVelaBinary` 里的文件名 `vela.exe`——都只是名字或不可达代码，不是私有程序；检查脚本查的是包名和文件。`skills/opentv-cli/SKILL.md` 里仍有一句"vela login"介绍文字，因其内容哈希写在技能目录 `skills/catalog.json` 里，改它要重签目录，留到后续。
+
+## 12. 阶段 1（M1-D，RAI-15）：Windows 发布清单
+
+保留 `scripts/rainbow/build-windows.ps1` 的打包后步骤、`release-manifest.mjs`、`site/download/render.mjs` 及 `shared/brand.json` 的 `download` 配置。升级时核对安装包命名、签名状态和二次校验，见 [发布流程](RELEASE.md) 与 `tests/rainbow-release.test.ts`。
