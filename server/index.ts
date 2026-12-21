@@ -183,7 +183,7 @@ import { injectUiPreferencesIntoHtml, parseUiPreferenceSource } from '../shared/
 import { lazyRemake, mountLazyRemake } from './remake/lazy.ts';
 import { lazyInteractive, mountLazyInteractive } from './interactive/lazy.ts';
 import { startRainbowRecovery } from './rainbow-recovery.ts'; // Rainbow
-import { isRainbowAccountEnabled, RainbowLoginError, signInRainbowWithPassword } from './providers/rainbow-account.ts'; // Rainbow
+import { isRainbowAccountEnabled, RainbowLoginError, RainbowRedeemError, redeemRainbowCode, signInRainbowWithPassword } from './providers/rainbow-account.ts'; // Rainbow
 import { HttpJobs, archiveDisposition, operationFailure, type JobLimits } from './workflows/http-jobs.ts';
 import { editorDimensions, editorRenderSettings } from './workflows/editor-render.ts';
 import { NodeValidationError, WorkflowExecutor } from './workflows/executor.ts';
@@ -2547,6 +2547,22 @@ export async function createServer(
         return c.json({ error: { code: error.code, message: error.message } }, error.status as 400 | 401 | 403 | 500 | 503);
       }
       return c.json({ error: { code: 'login_unavailable', message: '服务暂时不可用，请稍后再试。' } }, 503);
+    }
+  });
+
+  // Rainbow: top up with a redeem code (docs/cloud/M4-A.md). The code goes to the Rainbow backend only.
+  api.post('/account/rainbow/redeem', async (c) => {
+    c.header('Cache-Control', 'no-store');
+    if (!isRainbowAccountEnabled()) return c.json({ error: { code: 'rainbow_disabled', message: 'Rainbow account is not enabled.' } }, 404);
+    const body = (await c.req.json().catch(() => ({}))) as { code?: unknown };
+    try {
+      const result = await redeemRainbowCode(typeof body.code === 'string' ? body.code : '');
+      return c.json(result);
+    } catch (error) {
+      if (error instanceof RainbowRedeemError) {
+        return c.json({ error: { code: error.code, message: error.message, ...(error.retryAfterMs ? { retryAfterMs: error.retryAfterMs } : {}) } }, error.status as 400 | 401 | 404 | 409 | 410 | 429 | 503);
+      }
+      return c.json({ error: { code: 'backend_unreachable', message: '连不上 Rainbow 后台，请检查网络后再试。' } }, 503);
     }
   });
 

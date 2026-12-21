@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { AssetService, HttpError, readBody } from './assets.ts';
 import { Sessions } from './auth.ts';
+import { RedeemService } from './redeem.ts';
 import { S3BlobStore } from './storage.ts';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -21,12 +22,13 @@ export interface App {
   wallet: Wallet;
   assets: AssetService;
   sessions: Sessions;
+  redeem: RedeemService;
   stop(): Promise<void>;
 }
 
-function send(res: ServerResponse, status: number, body: unknown): void {
+function send(res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}): void {
   const text = JSON.stringify(body, null, 2);
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers });
   res.end(text);
 }
 
@@ -71,6 +73,7 @@ export async function startApp(cfg: Config, opts: StartOptions = {}): Promise<Ap
   const sessions = new Sessions(store, cfg.sessionTtlMs, cfg.wallet.kind === 'newapi' ? cfg.wallet.url : undefined);
   const tasks = new TaskService(store, wallet, suppliers, catalog, cfg, assets);
   tasks.recoverOnStartup();
+  const redeem = new RedeemService(store, wallet, cfg);
 
   /** Customer view of a catalog entry (only on-sale models reach this). */
   const modelView = (m: CatalogModel): Record<string, unknown> => ({
@@ -78,7 +81,7 @@ export async function startApp(cfg: Config, opts: StartOptions = {}): Promise<Ap
     durations: { min: m.minSeconds ?? null, max: m.maxSeconds ?? null, ...(m.allowedSeconds ? { allowed: m.allowedSeconds } : {}) },
     resolutions: m.resolutions ?? [], qualities: m.qualities, ratios: m.ratios ?? null, inputs: m.inputs,
     defaults: m.defaults,
-    price_per_second: { quota: m.priceQuotaPerSecond, usd: m.priceUsdPerSecond },
+    price_per_second: { quota: m.priceQuotaPerSecond, usd: m.priceUsdPerSecond, cny: Math.round(m.priceUsdPerSecond * cfg.pricing.cny.cny_per_usd * 10_000) / 10_000 },
     // kept for M0-B clients
     min_seconds: m.minSeconds ?? null, max_seconds: m.maxSeconds ?? null,
   });
@@ -109,7 +112,31 @@ export async function startApp(cfg: Config, opts: StartOptions = {}): Promise<Ap
 
     if (path.startsWith('/admin/')) {
       if (!bearerMatches(req, cfg.adminKey)) return send(res, 401, { error: { code: 'unauthorized' } });
-      if (method === 'GET' && path === '/admin/reconcile') return send(res, 200, tasks.reconcile());
+      if (method === 'GET' && path === '/admin/reconcile') {
+        const base = tasks.reconcile() as { ok: boolean; problems: unknown[] };
+        const rr = redeem.reconcile();
+        return send(res, 200, { ...base, ok: base.ok && rr.ok, topups: rr.totals, problems: [...base.problems, ...rr.problems] });
+      }
+      if (path.startsWith('/admin/redeem') || path.startsWith('/admin/topups')) {
+        if (method === 'POST' && path === '/admin/redeem/batches') return send(res, 201, redeem.createBatch(await readJson(req)));
+        if (method === 'GET' && path === '/admin/redeem/batches') return send(res, 200, { data: redeem.listBatches() });
+        if (method === 'GET' && path === '/admin/redeem/codes') {
+          const q = url.searchParams;
+          return send(res, 200, { data: redeem.listCodes({ status: q.get('status') ?? undefined, batch_id: q.get('batch_id') ?? undefined, account_id: q.get('account_id') ?? undefined, limit: Number(q.get('limit')) || undefined }) });
+        }
+        // Look up one code by what a person sends you (the full code), without putting it in a URL.
+        if (method === 'POST' && path === '/admin/redeem/lookup') {
+          const row = redeem.findCode(String(((await readJson(req)) as { code?: unknown } | undefined)?.code ?? ''));
+          return row ? send(res, 200, redeem.codeDetail(row)) : send(res, 404, { error: { code: 'not_found', message: 'no such code' } });
+        }
+        const cm = /^\/admin\/redeem\/codes\/(rc_[0-9a-f]{12})(\/void)?$/.exec(path);
+        if (cm && method === 'GET' && !cm[2]) { const row = redeem.findCode(cm[1]); return row ? send(res, 200, redeem.codeDetail(row)) : send(res, 404, { error: { code: 'not_found' } }); }
+        if (cm && method === 'POST' && cm[2]) return send(res, 200, redeem.voidCode(cm[1], ((await readJson(req)) as { reason?: unknown } | undefined)?.reason));
+        if (method === 'GET' && path === '/admin/topups') return send(res, 200, { data: redeem.listTopups() });
+        const tm = /^\/admin\/topups\/(\d+)\/resolve$/.exec(path);
+        if (tm && method === 'POST') return send(res, 200, await redeem.resolveTopup(Number(tm[1]), await readJson(req)));
+        return send(res, 404, { error: { code: 'not_found' } });
+      }
       if (method === 'GET' && path === '/admin/generations') {
         const status = url.searchParams.get('status');
         const rows = status ? store.tasksWithStatus(status.split(',') as never) : store.listTasks(200);
@@ -169,7 +196,14 @@ export async function startApp(cfg: Config, opts: StartOptions = {}): Promise<Ap
       if (method === 'GET' && path === '/api/account') {
         const balance = await wallet.balance(account);
         const q = cfg.pricing.quota_per_usd;
-        return send(res, 200, { account_id: account, balance: { quota: balance, usd: balance / q }, quota_per_usd: q, balance_quota: balance, balance_usd: balance / q });
+        return send(res, 200, { account_id: account, balance: redeem.balanceView(balance), quota_per_usd: q, balance_quota: balance, balance_usd: balance / q });
+      }
+      if (method === 'POST' && path === '/api/redeem') {
+        const xff = redeem.trustProxy ? String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim() : '';
+        return send(res, 200, await redeem.redeem(account, xff || req.socket.remoteAddress || 'unknown', await readJson(req)));
+      }
+      if (method === 'GET' && path === '/api/topups') {
+        return send(res, 200, { object: 'list', data: redeem.topupsForAccount(account) });
       }
       if (method === 'POST' && path === '/api/assets') {
         const body = await readBody(req, assets.maxBytes);
@@ -228,7 +262,7 @@ export async function startApp(cfg: Config, opts: StartOptions = {}): Promise<Ap
 
   const server = createServer((req, res) => {
     handle(req, res).catch((err: Error & { status?: number; code?: string }) => {
-      if (err instanceof HttpError) { if (!res.headersSent) send(res, err.status, { error: { code: err.code, message: err.message } }); return; }
+      if (err instanceof HttpError) { if (!res.headersSent) send(res, err.status, { error: { code: err.code, message: err.message, ...err.extra } }, err.extra.retry_after_ms ? { 'retry-after': String(Math.ceil(Number(err.extra.retry_after_ms) / 1000)) } : undefined); return; }
       if (!res.headersSent) send(res, err.status ?? 500, { error: { code: err.status ? 'bad_request' : 'internal_error', message: err.status ? err.message : 'internal error' } });
       if (!err.status) console.error('[task-service] request failed:', err.message);
     });
@@ -242,7 +276,7 @@ export async function startApp(cfg: Config, opts: StartOptions = {}): Promise<Ap
   }
 
   return {
-    server, store, tasks, wallet, assets, sessions,
+    server, store, tasks, wallet, assets, sessions, redeem,
     url: `http://${addr.address}:${addr.port}`,
     async stop() {
       if (timer) clearInterval(timer);

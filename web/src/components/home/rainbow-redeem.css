@@ -1,0 +1,36 @@
+.otv-rainbow-redeem {
+  display: grid;
+  gap: var(--od-space-8);
+  margin-top: var(--od-space-16);
+  padding-top: var(--od-space-16);
+  border-top: 1px solid var(--od-border-subtle);
+}
+
+.otv-rainbow-redeem-title {
+  margin: 0;
+  font-size: var(--od-text-md);
+  font-weight: 600;
+}
+
+.otv-rainbow-redeem-row {
+  display: flex;
+  gap: var(--od-space-8);
+  align-items: center;
+  max-width: 520px;
+}
+
+.otv-rainbow-redeem-row .otv-input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--od-font-mono, ui-monospace, monospace);
+  letter-spacing: 0.04em;
+}
+
+.otv-rainbow-redeem-ok,
+.otv-rainbow-redeem-error {
+  margin: 0;
+  font-size: var(--od-text-sm);
+}
+
+.otv-rainbow-redeem-ok { color: var(--od-success); }
+.otv-rainbow-redeem-error { color: var(--od-danger); }

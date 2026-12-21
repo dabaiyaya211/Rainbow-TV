@@ -44,7 +44,45 @@
 ```json
 {"account_id": "2", "balance": {"quota": 4987500, "usd": 9.975}, "quota_per_usd": 500000}
 ```
-（兼容字段 `balance_quota` / `balance_usd` 会保留一段时间。）充值、兑换码在 New API 页面完成，阶段 0 客户端只显示余额。
+（兼容字段 `balance_quota` / `balance_usd` 会保留一段时间。）
+
+M4-A 起余额同时带人民币显示值（客户端内测期显示人民币）：
+
+```json
+{"account_id": "2", "balance": {"quota": 6944445, "usd": 13.88889, "cny_fen": 10000, "cny": "100.00", "currency": "CNY", "pricing_version": "placeholder-2026-12-22"}, "quota_per_usd": 500000}
+```
+
+`cny_fen` 是整数"分"，`cny` 是同一个数的文字形式（向下取整，显示值不会比实际余额多）。换算用的售价（元/美元）是可配置的占位值，见 [M4-A.md](M4-A.md)。
+
+### `POST /api/redeem`（兑换码充值）
+
+请求：`{"code": "RB-XXXX-XXXX-XXXX-XXXX-XX"}`。码不区分大小写，短横线和空格可有可无。需要登录令牌。
+
+成功（200）：
+```json
+{"object": "redemption",
+ "redeemed": {"topup_id": 7, "code_hint": "…AB12", "face_value": {"cny_fen": 10000, "cny": "100.00", "currency": "CNY"},
+              "credited_quota": 6944445, "credited_usd": 13.88889, "pricing_version": "placeholder-2026-12-22"},
+ "balance": {"quota": 6944445, "usd": 13.88889, "cny_fen": 10000, "cny": "100.00", "currency": "CNY"}}
+```
+余额立刻增加。`balance` 在极少数情况下可能为 `null`（到账成功但立刻读余额失败），此时再调 `GET /api/account`。
+
+| 结果 `error.code` | HTTP | 说明 / 客户端怎么做 |
+|---|---|---|
+| `invalid_request` | 400 | 没传 `code` |
+| `redeem_code_invalid_format` | 400 | 格式或校验位不对（输错了）。提示检查输入 |
+| `redeem_code_not_found` | 404 | 格式对但没有这个码 |
+| `redeem_code_used` | 409 | 已经被使用（包括自己用过） |
+| `redeem_code_expired` | 410 | 已过期 |
+| `redeem_code_void` | 410 | 已被管理员作废 |
+| `redeem_rate_limited` | 429 | 同一账号或同一来源地址短时间内输错太多次（默认 10 分钟内账号 5 次、来源地址 20 次）。带 `error.retry_after_ms` 和 `Retry-After` 头；限制期间**连正确的码也不处理** |
+| `wallet_unavailable` | 503 | 余额服务暂时不可用，**没有充值、码仍然有效**，可稍后重试 |
+| `redeem_pending_review` | 503 | 余额服务没确认到账结果。**码已被占用，不要重复输入**，让客户联系客服（带 `topup_id`），管理员核对后处理 |
+
+一个码只能成功一次：并发提交同一个码，只有一个请求成功，其余返回 `redeem_code_used`。所有"输错"类结果（格式、不存在、已使用、已过期、已作废）都计入限流。
+
+### `GET /api/topups`
+本账号的充值记录（新的在前，最多 50 条）：`{"object": "list", "data": [{"id", "kind": "redeem", "status": "applied", "face_value": {...}, "amount_quota", "amount_usd", "code_hint", "pricing_version", "created_at"}]}`。
 
 ## 3. 模型目录
 
@@ -239,6 +277,13 @@
 | `GET /admin/spend` | 采购花费汇总和测试上限剩余额度 |
 | `GET /admin/assets` | 素材列表、中转链接地址、被供应商下载的次数 |
 | `POST /admin/accounts/{id}/sessions` | 给测试账户直接发会话令牌 |
+| `POST /admin/redeem/batches` | 批量生成兑换码：`{"face_value_cny": 100, "count": 10, "valid_days": 30 或 "expires_at": 毫秒时间, "note": "批次备注"}`。返回的 `codes` 是**唯一一次**能看到的明文码（后台只存哈希）。命令行工具：`scripts/redeem-batch.ts` 直接存成 CSV |
+| `GET /admin/redeem/batches` | 批次列表（面额、数量、有效期、已用/未用/作废数） |
+| `GET /admin/redeem/codes[?status=unused\|redeemed\|void&batch_id=…&account_id=…]` | 码列表（只显示后 4 位提示，不显示完整码）。未用且已过有效期的显示为 `expired` |
+| `POST /admin/redeem/lookup` | 用完整的码查状态和谁用了：`{"code": "…"}`（不放进网址，避免进日志）。返回状态、使用账号、使用时间、充值流水 |
+| `GET /admin/redeem/codes/{id}` / `POST /admin/redeem/codes/{id}/void` | 按编号查 / 作废一个**未使用**的码（`{"reason": "…"}`） |
+| `GET /admin/topups` | 全部充值流水（账号、面额、到账额度、当时的换算汇率和定价版本、状态） |
+| `POST /admin/topups/{id}/resolve` | 处理"结果待核对"的充值：`{"outcome": "applied"}`（确认钱已到账）或 `{"outcome": "not_applied"}`（确认没到账，码恢复可用） |
 
 ## 8. 错误码总表
 
@@ -261,6 +306,13 @@
 | `payload_too_large` | 413 | 上传太大 |
 | `unsupported_media_type` | 415 | 上传格式不对 |
 | `wallet_unavailable` | 503 | 余额服务不可用，未扣费 |
+| `redeem_code_invalid_format` | 400 | 兑换码格式或校验位不对 |
+| `redeem_code_not_found` | 404 | 兑换码不存在 |
+| `redeem_code_used` | 409 | 兑换码已被使用 |
+| `redeem_code_expired` | 410 | 兑换码已过期 |
+| `redeem_code_void` | 410 | 兑换码已作废 |
+| `redeem_rate_limited` | 429 | 输错次数太多，暂时限制（带 `retry_after_ms`） |
+| `redeem_pending_review` | 503 | 充值结果待人工核对，不要重复输入 |
 | `hold_outcome_unknown` | 503 | 余额服务没确认预扣结果，后台人工核对；任务处于 `attention` |
 | `asset_relay_unavailable` | 503 | 带参考图的生成暂不可用，未扣费 |
 | `spend_cap_reached` | 503 | 测试花费上限已到，未扣费 |

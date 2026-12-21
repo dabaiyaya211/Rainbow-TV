@@ -39,7 +39,7 @@ import { useI18n } from '../../store/useI18n';
 import { trackUiClick } from '../../tracking/tracert';
 import { canOpenPricingPage, useDisplayedWallet } from '../billing/Billing';
 import { isHostChromeMode } from '../../utils/hostChrome';
-import { formatUsd, formatWorkspaceScope } from '../../utils/accountBilling';
+import { formatBalance, formatCnyFen, formatUsd, formatWorkspaceScope } from '../../utils/accountBilling';
 import { LazyBoundary } from '../common/RouteBoundary';
 import { LazyStyle } from '../common/LazyStyle';
 import homeToastCss from '@/components/home/homeToastStyles';
@@ -53,13 +53,13 @@ function sidebarPlanLabel(plan: string | undefined, isZh: boolean) {
   return isZh ? `${name} 套餐` : `${name} plan`;
 }
 
-function SidebarUsage({ balance }: { balance?: number }) {
+function SidebarUsage({ balance, balanceCnyFen }: { balance?: number; balanceCnyFen?: number }) {
   const standalone = useAppStore(s => s.standalone);
   const syncFailed = useAppStore(s => s.standalone && s.accountStatus?.signedIn && !!s.accountStatus.billingSyncWarning);
   const hostBalance = useAppStore(s => s.billing.available ? s.billing.balance : null);
   const t = useI18n();
   const locale = useAppStore(s => s.locale);
-  const amount = !standalone ? hostBalance : balance == null ? null : '$' + balance.toLocaleString(locale, {
+  const amount = !standalone ? hostBalance : balanceCnyFen != null ? formatCnyFen(balanceCnyFen) : balance == null ? null : '$' + balance.toLocaleString(locale, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 4,
   });
@@ -297,7 +297,7 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
                       </span>
                       {accountPlan && <span className="otv-sidebar-plan" title={accountPlan}>{accountPlan}</span>}
                     </span>
-                    <SidebarUsage balance={accountStatus?.signedIn ? accountStatus.billing?.balanceUsd : undefined} />
+                    <SidebarUsage balance={accountStatus?.signedIn ? accountStatus.billing?.balanceUsd : undefined} balanceCnyFen={accountStatus?.signedIn ? accountStatus.billing?.balanceCnyFen : undefined} />
                   </Button>
                 }
               />
@@ -324,7 +324,7 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
                   {showWallet && (
                     <dl className="otv-user-balances">
                       <dt>{t.app.cloudBalanceLabel}</dt>
-                      <dd data-testid="account-cloud-balance">{formatUsd(accountStatus.billing?.balanceUsd)}</dd>
+                      <dd data-testid="account-cloud-balance">{formatBalance(accountStatus.billing)}</dd>
                       <dt>{t.app.apiBalanceLabel}</dt>
                       <dd data-testid="account-api-balance">{wallet ? formatUsd(wallet.balanceCents / 100, 2) : '—'}</dd>
                     </dl>

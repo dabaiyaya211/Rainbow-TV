@@ -19,6 +19,15 @@
 - 只保存后台返回的令牌：桌面版经 Electron `safeStorage` 加密，放在 `…\rainbow-account\config.json`（`server/providers/rainbow-session.ts`，复用官方的 `desktop-account.ts`）。开发服务器没有 `safeStorage`，令牌只放内存，关掉就没了。无法加密保存时登录失败，并让这个新令牌作废。
 - 错误提示：账号或密码错误（`invalid_credentials`）、账号开了二次验证请联系客服（`login_verification_required`）、服务暂不可用（`login_unavailable`，包括连不上后台）。手机验证码登录是以后的 M3。
 
+## 兑换码充值与人民币显示（M4-A，RAI-32）
+
+内测阶段客户用**兑换码**充值，不接在线支付。入口在"用量与费用"页的余额卡片下方（"兑换码充值"）：输入码 → 成功显示"到账 ¥100.00，当前余额 ¥100.00"；失败显示中文原因（格式不对、不存在、已使用、已过期、已作废、输错太多暂时限制、余额服务暂不可用、结果待核对、登录失效、连不上后台）。
+
+- 客户端本机服务新增 `POST /api/account/rainbow/redeem`（`server/index.ts`），转给后台 `POST /api/redeem`；兑换码只发给后台一次，不保存、不写日志。
+- 后台的 `GET /api/account` 现在带人民币余额（`balance.cny_fen`、`balance.cny`）。客户端有它就**显示 ¥**（侧边栏、用量页、账户菜单），没有就仍显示 $。
+- 余额不足的提示改为"请在「用量与费用」页用兑换码充值，或联系客服"。
+- 后台接口、换算规则和验收见 [`docs/cloud/M4-A.md`](../cloud/M4-A.md)。
+
 ## 开发用：启动脚本（Windows，仍保留）
 
 1. 按 [BUILD_WINDOWS.md](BUILD_WINDOWS.md) 打出免安装版：`scripts\rainbow\build-windows.ps1 -DirOnly`。
