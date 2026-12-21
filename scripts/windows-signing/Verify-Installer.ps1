@@ -57,7 +57,7 @@ if ($entries.Count -ne 1 -or $entries[0].Publisher -cne $publisher) {
 }
 
 foreach ($file in 'OpenTV.exe', 'Uninstall OpenTV.exe', 'resources/app-server/media/ffmpeg.exe',
-                  'resources/app-server/media/ffprobe.exe', 'resources/app-server/connector/vela.exe') {
+                  'resources/app-server/media/ffprobe.exe') {
     if (!(Test-Path -LiteralPath (Join-Path $root $file) -PathType Leaf)) { throw "Missing installed $file" }
 }
 Get-ChildItem -LiteralPath $root -File -Recurse -Force |

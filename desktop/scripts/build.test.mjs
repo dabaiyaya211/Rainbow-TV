@@ -411,9 +411,9 @@ test('desktop notices cover both production locks and embedded license texts', (
   assert.ok(text.includes('remix-icon-LICENSE.txt\n\n'));
   assert.ok(text.includes('dist/fonts/Albert-Sans-OFL.txt\n\n'));
   assert.ok(text.includes('dist/fonts/IBM-Plex-Mono-OFL.txt\n\n'));
-  assert.ok(text.includes('专有，经授权再分发'));
-  assert.ok(text.includes(`@powerformer/vela-cli-${process.platform}-${process.arch}@`));
-  assert.ok(text.includes('@powerformer/prism-client@1.0.1 (UNLICENSED)\n\nProprietary.'));
+  // Rainbow (RAI-18): the private vela-cli and prism-client packages are gone from the product.
+  assert.ok(!text.includes('专有，经授权再分发'));
+  assert.ok(!/@powerformer\/(vela-cli|prism-client)/.test(text));
   assert.ok(!text.includes('\nelectron-builder@'));
 });
 

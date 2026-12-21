@@ -166,27 +166,13 @@ the scheme with `opendesign-tv-candidate` for QA. IDs allow ASCII letters,
 digits, underscores and hyphens, up to 128 characters. Other parameters,
 paths and fragments are rejected.
 
-## OpenDesign Cloud connector
+## Account sign-in (Rainbow-TV)
 
-Keep npm optional dependencies enabled. The root lock pins
-`@powerformer/vela-cli` 0.1.14. Native builds for macOS arm64/x64, Windows
-x64 and Linux x64 copy its platform-specific vela executable into
-`resources/app-server/connector`. The prebuild check fails before Vite if a native package is missing.
-To recover from `npm ci --omit=optional`, run `npm ci --include=optional`
-in the repository root. Account commands use the binary directly, without a Node shim or
-the unrelated OpenCode payload. OPENTV_VELA_BIN and VELA_BIN still take
-precedence.
-
-The desktop server also bundles `@powerformer/prism-client` for Pricing.
-Its npm metadata declares `UNLICENSED`. The notices generator records the
-reviewed version separately and rejects unknown private dependencies.
-Confirm redistribution permission for both Prism and the connector before
-distributing a release.
-
-The Linux smoke test checks the real local account status and connector
-version with a temporary home and empty PATH. It holds the settings login
-POST at the renderer boundary, checks the busy state and responds locally.
-It does not authorize an account or exercise live OAuth.
+Rainbow-TV does not ship or require the private `@powerformer/vela-cli` login program or the private
+`@powerformer/prism-client` pricing SDK (both UNLICENSED, removed in RAI-18). The installer contains no
+`connector/` directory; customers sign in with their Rainbow account inside the app. The notices
+generator (`desktop/scripts/licenses.mjs`) rejects any UNLICENSED dependency, so a private package cannot slip
+back in. Check a build with `scripts/rainbow/check-no-private-deps.sh`.
 
 ## Media tools
 

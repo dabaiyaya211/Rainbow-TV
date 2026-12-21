@@ -1,5 +1,4 @@
 import { stageMacLocalizations } from './mac-localizations.mjs';
-import { resourceDeliveryOrigin } from '@powerformer/prism-client/contract';
 import { testEndpointDefine } from '../../shared/test-endpoints.ts';
 import assert from 'node:assert/strict';
 import { endpoints } from '../src/sentry.ts';
@@ -11,9 +10,8 @@ import { createPublicKey } from 'node:crypto';
 import roots from '../config/runtime-config-roots.json' with { type: 'json' };
 import { build } from 'esbuild';
 import { mainBrand } from './main-brand.mjs';
-import { access, chmod, copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, copyFile, mkdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { vela } from './check-vela.mjs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 process.chdir(fileURLToPath(new URL('..', import.meta.url)));
@@ -135,23 +133,6 @@ await build({
 const { metafile } = await build({
   ...common,
   metafile: true,
-  // The SDK embeds its own dev and internal CDN origins. Replace only those
-  // literals in the dependency, keeping the production public CDN untouched.
-  plugins: [{
-    name: 'prism-origins',
-    setup(builder) {
-      const { prism } = JSON.parse(testDefines.__OPENTV_TEST_ENDPOINTS__);
-      const dev = resourceDeliveryOrigin('dev');
-      const internal = resourceDeliveryOrigin('prod', 'internal');
-      if ([dev, internal].includes(resourceDeliveryOrigin('prod'))) throw new Error('Unexpected Prism SDK origins');
-      builder.onLoad({ filter: /[\\/]@powerformer[\\/]prism-client[\\/].*\.js$/ }, async ({ path }) => ({
-        contents: (await readFile(path, 'utf8'))
-          .replaceAll(dev, prism)
-          .replaceAll(internal, 'https://internal.example.invalid'),
-        loader: 'js',
-      }));
-    },
-  }],
   entryPoints: ['../server/index.ts', '../mcp/index.ts', '../cli/index.ts', '../server/agents/pi-smoke.ts', '../server/mcp/cleanup-cli.ts'],
   outbase: '..',
   outdir: '.stage',
@@ -213,13 +194,6 @@ await mkdir(join('.stage', photon), { recursive: true });
 for (const file of ['package.json', 'photon_rs.js', 'photon_rs_bg.wasm', 'LICENSE.md']) {
   await copyFile(join('..', photon, file), join('.stage', photon, file));
 }
-
-// Resolve the locked platform dependency, not the npm shim (which needs
-// node on PATH). The account commands do not require the OpenCode payload.
-const target = '.stage/connector/' + (process.platform === 'win32' ? 'vela.exe' : 'vela');
-await mkdir('.stage/connector');
-await copyFile(vela, target);
-await chmod(target, 0o755);
 
 await stageMacLocalizations();
 if (process.platform === 'win32') buildWindowsTools('.stage');
