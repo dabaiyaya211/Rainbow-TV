@@ -360,3 +360,7 @@ git diff v0.1.4 <新版本标签> -- shared/brand.json shared/api-environment.ts
 | 14.7 | `tests/rainbow-login.test.ts` | "只有 Rainbow 通道启用"的断言改为允许 `jimeng-cli` |
 
 **不做**：不打包/不下载官方 dreamina；不读、不存、不转发即梦登录凭据；不做账号池；不对即梦生成计费。
+
+**已知限制（Windows）**：`resolveDreamina` 优先找 `dreamina.exe`；如果客户机器上只有 `dreamina.cmd` 形式的启动器，新版 Node 不开 shell 无法启动 `.cmd`，界面会提示"即梦官方工具出错"。官方安装页给的是 exe 的话不受影响；真实实测（M10.md 第 B 部分）时请确认一下。
+
+**路由快照**：`tests/http-contract.test.ts.snapshot` 新增 8 条（`/api/jimeng/*` 和 `/api/opentv/jimeng/*` 各 4 条）。
