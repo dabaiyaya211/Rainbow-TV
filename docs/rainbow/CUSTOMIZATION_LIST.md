@@ -277,7 +277,7 @@ git diff v0.1.4 <新版本标签> -- shared/brand.json shared/api-environment.ts
 
 ## 11. 阶段 1（M1-B3，RAI-18）：移除 vela 私有登录程序和 prism-client，价格页/充值入口隐藏
 
-> 编写：客户端工程师，2026-12-21。PR：PR_URL_PLACEHOLDER。自动测试：`tests/rainbow-no-private-deps.test.ts`（4 项）。
+> 编写：客户端工程师，2026-12-21。PR：https://github.com/dabaiyaya211/Rainbow-TV/pull/18。自动测试：`tests/rainbow-no-private-deps.test.ts`（4 项）。
 > **检查命令**（任何构建产物都可以查）：`bash scripts/rainbow/check-no-private-deps.sh desktop/.stage desktop/dist web/dist`；Windows 安装包解包后的目录（如 `win-unpacked`）也能作为参数。退出码 0 = 找不到；脚本检查：依赖清单、源码引用、`node_modules`、产物里名字叫 vela / prism-client 的文件、`app-server/connector` 目录、以及文件内容里的包名。
 
 | 清单编号 | 改了什么 | 位置 | 状态 |
