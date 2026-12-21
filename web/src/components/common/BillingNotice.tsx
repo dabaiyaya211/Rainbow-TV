@@ -1,4 +1,4 @@
-import { BRAND } from '../../../../shared/brand.ts';
+import { useI18n } from '../../store/useI18n';
 import { useState } from 'react';
 import { Button } from 'open-design-ui/button';
 import { showPricing, useAppStore } from '../../store/useAppStore';
@@ -21,7 +21,8 @@ export function BillingNotice({
   const pricing = useAppStore(showPricing);
   const openModal = useAppStore(s => s.openModal);
   const activeProjectId = useAppStore(s => s.activeProjectId);
-  const action = zh ? '充值或升级套餐' : 'Top up or upgrade';
+  const t = useI18n();
+  const action = t.topUpOrUpgrade;
   const tier = billing.code === 'tier_limit_exceeded';
   const area = surface === 'toast' ? 'billing_toast' : 'agent_error';
   const hookId = surface === 'toast'
@@ -50,17 +51,15 @@ export function BillingNotice({
   if (!SHOW_ONLINE_BILLING) {
     return (
       <span>
-        {tier ? (zh ? '已达到套餐限额，请联系客服。' : 'Plan limit reached. Please contact support.')
-          : (zh ? 'Rainbow 账户余额不足，请联系客服充值。' : 'Insufficient Rainbow account balance. Please contact support to top up.')}
-        {resetLabel && (zh ? ` 额度将于 ${resetLabel} 重置。` : ` Allowance resets at ${resetLabel}.`)}
+        {tier ? t.supportPlanLimit : t.supportBalanceLow}
+        {resetLabel && t.supportReset(resetLabel)}
       </span>
     );
   }
   return (
     <span>
-      {tier ? (zh ? `已达到 ${BRAND.accountName} 套餐限额。` : `${BRAND.accountName} plan limit reached. `)
-        : (zh ? `${BRAND.accountName} 余额或套餐额度不足。` : `Insufficient ${BRAND.accountName} credits or plan allowance. `)}
-      {resetLabel && (zh ? `套餐额度将于 ${resetLabel} 重置。` : `Plan allowance resets at ${resetLabel}. `)}
+      {tier ? t.accountPlanLimit : t.accountAllowanceLow}
+      {resetLabel && t.planReset(resetLabel)}
       {standalone ? (
         surface === 'toast' ? (
           <AttributedOutboundLink
