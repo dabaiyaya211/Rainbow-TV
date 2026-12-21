@@ -35,6 +35,9 @@
 | `server/rainbow-recovery.ts` | 新增 | 启动后自动恢复未完成订单、存好后删除后台副本 | 原型完成（RAI-4） |
 | `server/providers/opendesign.ts` | **官方文件** | +28 行：13 个入口各一行委托给 Rainbow（每行上方有 `// Rainbow` 注释）+ 1 行 import。入口：`withWorkflowAccount`、`clearOpenDesignCaches`、`getAgentLinkProfile`、`getAgentSessionIdentity`、`getOpenDesignBearer`、`getAccountStatus`、`startLogin`、`logoutOpenDesign`、`listOpenDesignModelsWithWarnings`、`listOpenDesignMediaModelsDetailed`、`recoverOpenDesignVideo`、`generateOpenDesignVideo` | 原型完成（RAI-4） |
 | `server/index.ts` | **官方文件** | +4 行：import、启动和停止自动恢复（带 `// Rainbow` 注释） | 原型完成（RAI-4） |
+| `server/index.ts`（兑换码入口） | **官方文件** | M4-A（RAI-32）再加一个路由 `POST /account/rainbow/redeem`（带 `// Rainbow` 注释）和 1 处 import；逻辑在 `server/providers/rainbow-account.ts` 末尾的 `redeemRainbowCode` | M4-A |
+| `web/src/components/home/RainbowRedeemCard.tsx`、`rainbow-redeem.css`、`web/src/i18n/rainbow-redeem.ts` | 新增 | "兑换码充值"卡片（用量与费用页），中英文案和错误码对应 | M4-A |
+| `web/src/utils/accountBilling.ts`（`formatBalance`、`formatCnyFen`）、`UsageView.tsx`、`HomeShell.tsx`、`GlobalAccountMenu.tsx` | **官方文件** | 余额有 `balanceCnyFen` 时显示人民币（¥）；`UsageView.tsx` 里加一行 `<RainbowRedeemCard />`；`NodeFrame.tsx`、`i18n/account-channel.ts` 的"余额不足"提示改为指向兑换码 | M4-A |
 | `scripts/rainbow/start-rainbow-client.ps1` | 新增 | Windows 启动脚本：向 Rainbow 后台登录、隔离设置和项目目录 | 原型完成（RAI-4） |
 | `scripts/rainbow/client-e2e.ts` | 新增 | 连真实 Rainbow 后台的端到端检查，生成验收记录 | 原型完成（RAI-4） |
 | `tests/rainbow-account.test.ts`、`tests/fixtures/rainbow-backend.ts` | 新增 | 自动化测试 15 项 | 原型完成（RAI-4） |

@@ -735,6 +735,8 @@ export interface OpenDesignWorkspaceSummary {
 
 export interface OpenDesignBillingOverview {
   balanceUsd: number;
+  /** Rainbow beta: the balance in fen (1/100 yuan). When present, the client shows yuan instead of dollars. */
+  balanceCnyFen?: number;
   subscriptionCreditsUsd?: number;
   rechargeCreditsUsd?: number;
   planTier?: string;
