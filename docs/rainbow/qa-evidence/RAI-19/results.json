@@ -1,0 +1,37 @@
+[
+  {
+    "step": "1 首次启动显示登录页",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "step": "2 错误账号显示中文提示",
+    "ok": true,
+    "detail": "账号或密码错误，或账号已停用。"
+  },
+  {
+    "step": "3 登录后显示余额",
+    "ok": true,
+    "detail": "余额 $3.375"
+  },
+  {
+    "step": "4 设置里看不到第三方密钥入口（按钮/输入框）",
+    "ok": false,
+    "detail": "仍出现：OpenSkydive: 按钮/入口「配置供应商 / API Key」 | OpenSkydive: 按钮/入口「去添加 API Key」"
+  },
+  {
+    "step": "4b 设置页文案里没有 OpenDesign / BYOK / API Key 字样（品牌与文案，M1-A/RAI-17/RAI-14 范围，仅记录）",
+    "ok": false,
+    "detail": "账号: 登录 OpenDesign 账号后，可一键使用所有内置 Agent 与多模态模型，并同步个人或团队工作区余额；不登录也可完全使用本地 BYOK 供应商。 | 账号: OpenDesign 云端余额 | 订阅与用量: OpenDesign 云端工作区与余额 | 订阅与用量: OpenDesign 云端实时可用余额（独立于本地估算） | 订阅与用量: 个人账号 · OpenDesign | OpenSkydive: 实时语音与操控屏幕配置。直接复用软件内已登录的 OpenDesign 账号或自定义 BYOK 供应商，也支持一键下载内置纯离线视觉模型（免装 Ollama）。 | OpenSkydive: 优先复用你在「模型供应商」中配置的账号与 API Key，无需重复填写；没有云端订阅时可直接启用内置离线模型。 | OpenSkydive: 配置供应商 / API Key | OpenSkydive: OpenDesign 云端账号 | OpenSkydive: 自有 API Key（复用模型供应商） | OpenSkydive: 去添加 API Key | OpenSkydive: 无需全下：有 OpenDesign 账号或 API Key 时均为按需选装，语音识别从第 1 组挑 1 个即可。 | OpenSkydive: 已登录 OpenDesign 账号或配置 BYOK 时已可直接看屏，仅需完全离线时再下载。 | OpenSkydive: 纯离线本地看屏大脑（Apple Silicon MLX）；已有云端账号或 BYOK 可不下载。 | 默认 Agent 与模型: 为各项能力选择默认供应商与模型。账号模型与本地 BYOK 密钥可以协同工作。 | 默认 Agent 与模型: Muse Video 2.0 (OpenDesign)"
+  },
+  {
+    "step": "5 模拟上游生成一次并存回本机",
+    "ok": true,
+    "detail": "余额 $3.375 → $3.125；成片 node-video-mxwf00pj-66in-1-84a1e1.mp4 68000 字节"
+  },
+  {
+    "step": "6 退出登录回到登录页",
+    "ok": true,
+    "detail": ""
+  }
+]
