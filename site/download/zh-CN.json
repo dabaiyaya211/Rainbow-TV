@@ -1,0 +1,9 @@
+{
+  "title": "Windows 下载",
+  "setup": "直装版",
+  "portable": "免安装版",
+  "signed": "已签名",
+  "unsigned": "未签名",
+  "website": "官网",
+  "support": "联系客服"
+}

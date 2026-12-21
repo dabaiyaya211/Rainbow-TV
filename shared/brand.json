@@ -11,6 +11,7 @@
     "copyright": "Copyright © Rainbow Ai",
     "maintainer": "Rainbow Ai"
   },
+  "download": { "websiteUrl": "", "supportUrl": "" },
   "repository": {
     "id": "",
     "defaultSlug": "dabaiyaya211/Rainbow-TV"
