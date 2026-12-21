@@ -1,8 +1,8 @@
 name: Rainbow CI
 
 # The official OpenTV workflows (the other files in this folder) are disabled in the repository's
-# Actions settings and kept unchanged so upstream versions can still be merged. This is the only
-# workflow Rainbow-TV runs. No secrets are used and nothing is published.
+# Actions settings and kept unchanged so upstream versions can still be merged. The separate
+# Rainbow Chrome workflow is not a PR check. No secrets are used and nothing is published.
 
 on:
   pull_request:
