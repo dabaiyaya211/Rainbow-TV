@@ -170,7 +170,8 @@ test('Local Agents previews the selected model, requires confirmation and restor
   await page.waitForSelector('dialog select:enabled');
   assert.equal(await page.$eval('dialog select', (el) => el.value), 'model-b');
   assert.ok(await page.$eval('dialog select', el => parseFloat(getComputedStyle(el).borderRadius) > 0));
-  assert.match(await text(), /OpenDesign GO 模型/);
+  assert.match(await text(), /Rainbow 模型/);
+  assert.doesNotMatch(await text(), /OpenDesign GO/);
   await page.$eval('dialog', dialog => dialog.close());
   await page.waitForSelector('dialog', { hidden: true });
   await page.click(action);
@@ -184,7 +185,7 @@ test('Local Agents previews the selected model, requires confirmation and restor
   await page.select('dialog select', 'model-a');
   await doubleClick(next);
   await page.waitForSelector('.otv-go-file');
-  assert.match(await text(), /使用 OpenDesign GO 期间，Antigravity 无法使用 Google 登录/);
+  assert.match(await text(), /使用 Rainbow 期间，Antigravity 无法使用 Google 登录/);
   assert.doesNotMatch(await text(), /hidden-value/);
   assert.match(await text(), /钱包按量扣费/);
   assert.match(await text(), /终端里也会生效/);
@@ -210,7 +211,7 @@ test('Local Agents previews the selected model, requires confirmation and restor
 
   assert.equal(posts.length, 5);
   await page.click('.otv-sc-list-scroll .otv-sc-list-item');
-  await page.waitForFunction(() => document.body.innerText.includes('已切到 OpenDesign GO，模型跟随 GO 设置'));
+  await page.waitForFunction(() => document.body.innerText.includes('已切到 Rainbow，模型跟随 GO 设置'));
   await page.evaluate(() => {
     localStorage.setItem('opentv.locale', 'en-US');
     localStorage.setItem('opentv.theme', 'light');
@@ -293,7 +294,7 @@ test('Local Agents previews the selected model, requires confirmation and restor
     await page.waitForSelector('[data-agent="codex"] button');
     const panel = '[data-testid="settings-agents-panel"]';
     const panelText = () => page.$eval(panel, el => (el as HTMLElement).innerText);
-    assert.doesNotMatch(await panelText(), /OpenDesign GO|Restore all|gpt-5.4/);
+    assert.doesNotMatch(await panelText(), /OpenDesign GO|Use Rainbow|Restore all|gpt-5.4/);
     assert.deepEqual(await page.$$eval('[data-agent] button', buttons => buttons.map(b => b.textContent?.trim())),
       ['Restore original', 'Restore original']);
     for (const agent of ['codex', 'claude']) {
@@ -308,6 +309,6 @@ test('Local Agents previews the selected model, requires confirmation and restor
     await page.waitForSelector('.otv-sc-list-scroll [data-active="true"]');
     assert.ok(await page.$('.otv-sc-detail-header'));
     assert.equal(await page.$('.otv-go, [data-agent]'), null);
-    assert.doesNotMatch(await panelText(), /OpenDesign GO|Restore original|Restore all/);
+    assert.doesNotMatch(await panelText(), /OpenDesign GO|Use Rainbow|Restore original|Restore all/);
   });
 });

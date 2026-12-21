@@ -9,6 +9,7 @@ import { createServer } from './fixtures/server.ts';
 import { canonicalJson, canonicalJsonBytes } from '../server/signed-config/canonical.ts';
 import { desktopRuntimeConfig, RuntimeConfigStore } from '../server/signed-config/store.ts';
 import { defaultRuntimeConfig } from '../shared/runtime-config.ts';
+import { rainbowModeEnabled } from '../shared/rainbow-config.ts';
 import { manageOpenDesignFixture } from './opendesign-fixture.ts';
 
 // Ephemeral fixtures only. The OpenMotion v1 signer signs these three bodies independently.
@@ -338,13 +339,14 @@ test('desktop hides direct pricing before page load, renders notices as text, an
   await page.evaluateOnNewDocument(() => {
     Object.assign(window, { __OPENTV_DESKTOP__: { platform: 'darwin', insetLeft: 76 } });
   });
-  let signedIn = false;
+  const rainbow = rainbowModeEnabled();
+  let signedIn = rainbow;
   await page.setRequestInterception(true);
   page.on('request', req => {
     requests.push(req.url());
     if (signedIn && new URL(req.url()).pathname === '/api/account/status') {
       return void req.respond({ contentType: 'application/json', body: JSON.stringify({
-        account: { signedIn: true, userId: 'mock-user', personalWithoutWorkspace: true },
+        account: { signedIn: true, rainbow, userId: 'mock-user', personalWithoutWorkspace: true },
       }) });
     }
     if (req.url().startsWith(url) || req.url().startsWith('data:')) void req.continue();
@@ -376,8 +378,15 @@ test('desktop hides direct pricing before page load, renders notices as text, an
   assert.ok(!requests.some(p => p.includes('PricingPage') || p.includes('/api/pricing/')));
   f.advance(envelope(2, { featureFlags: {}, notices: [] }));
   await wake();
-  await page.waitForSelector('.tv-pricing');
-  assert.ok(await page.$('[data-testid="nav-pricing"]'));
+  if (rainbow) {
+    await page.waitForSelector(notice, { hidden: true });
+    assert.ok(await page.$('[data-testid="not-found-page"]'));
+    assert.equal(await page.$('.tv-pricing, [data-testid="nav-pricing"], [data-testid="dismiss-banner"]'), null);
+    assert.ok(!requests.some(p => p.includes('PricingPage') || p.includes('/api/pricing/')));
+  } else {
+    await page.waitForSelector('.tv-pricing');
+    assert.ok(await page.$('[data-testid="nav-pricing"]'));
+  }
   assert.equal(await page.$(notice), null);
   assert.equal(await page.$eval('.otv-app', el => getComputedStyle(el).getPropertyValue('--otv-notice-height')), '');
   f.advance(envelope(3));
@@ -387,20 +396,29 @@ test('desktop hides direct pricing before page load, renders notices as text, an
   assert.equal(await page.$('.tv-pricing'), null);
   assert.equal(f.urls.length, 3);
   await page.goto(url + '/academy?lang=zh', { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('[data-testid="academy-view"]');
+  await page.waitForSelector(rainbow ? '[data-testid="not-found-page"]' : '[data-testid="academy-view"]');
   assert.equal(await page.$('[data-testid="academy-coming-soon"]'), null);
   assert.equal(await page.$eval(notice, el => el.textContent), payload.notices[0]!.zh);
   f.advance(envelope(4, { featureFlags: {}, notices: [] }));
   await wake();
-  await page.waitForSelector('[data-testid="academy-coming-soon"]');
-  await page.click('[data-testid="dismiss-banner"]');
+  if (rainbow) {
+    await page.waitForSelector(notice, { hidden: true });
+    assert.ok(await page.$('[data-testid="not-found-page"]'));
+    assert.equal(await page.$('[data-testid="academy-view"], [data-testid="dismiss-banner"]'), null);
+  } else {
+    await page.waitForSelector('[data-testid="academy-coming-soon"]');
+    await page.click('[data-testid="dismiss-banner"]');
+  }
   await page.waitForSelector('.otv-row1-start[data-window-inset]');
   assert.equal(await page.$eval('.otv-row1-start', el => (el as HTMLElement).style.paddingLeft), '76px');
 
   signedIn = true;
   await page.goto(url + '/settings/account?lang=en', { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('[data-testid="account-workspace-row"]');
-  await page.waitForSelector('[data-testid="settings-opendesign-go-link"]');
+  assert.equal(await page.$('[data-testid="settings-opendesign-go-link"]'), null);
+  if (rainbow) {
+    assert.equal(await page.$('[data-testid="nav-academy"], [data-testid="nav-challenge"], a[href*="go.open-design.ai"]'), null);
+  }
   const voiceNav = '[data-testid="settings-nav-openskydive"]';
   await page.waitForSelector(voiceNav);
   // Exercise real display tracks without OS permissions or a desktop session.

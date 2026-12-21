@@ -265,7 +265,7 @@ test('Agent composer streams accepted turns, asks in order and recovers after di
     const charge = id === 'two' ? { workspace: 'Team B', changed: true, videoAudio: [{ id: 'clip', enabled: true }] } : undefined;
     snapshot({ state: 'waiting', approvals: [{ id, target: 'opentv_run_node', title: 'Generate ' + id, detail: 'Test', charge }] });
     await visible('Generate node output');
-    await visible(charge ? 'OpenDesign charges may apply to Team B' : 'This action may use credits.');
+    await visible(charge ? 'Rainbow charges may apply to Team B' : 'This action may use credits.');
     if (charge) {
       await visible('Account, workspace or settings changed. Confirm again.');
       await visible('clip · Audio generation on');
@@ -341,7 +341,7 @@ test('Agent composer streams accepted turns, asks in order and recovers after di
   await visible('Stopped');
   await send('Login');
   await finish('login error', 'not_signed_in');
-  await visible('Sign in to OpenDesign');
+  await visible('Sign in to Rainbow');
   await visible('Sign-in required');
   await send('Unavailable');
   await finish('No such model', 'model_unavailable');

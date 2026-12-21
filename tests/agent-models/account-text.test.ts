@@ -539,6 +539,14 @@ test('Link billing details survive extraction while invalid fields and oversized
 
 const chromePath = process.env.CHROME_PATH;
 
+async function signInFromSidebar(page: Page) {
+  await page.click('[data-testid="sidebar-user-btn"]');
+  const login = await page.waitForSelector('button[data-testid="sidebar-menu-signin-btn"]', { visible: true });
+  assert.ok(login);
+  assert.match(await login.evaluate(button => button.innerText.trim()), /^(登录 Rainbow 账户|Sign in with Rainbow)$/);
+  await login.click();
+}
+
 test('browser login selects Link for the agent and canvas and both billing errors offer plans', async t => {
   const executablePath = chromePath;
   const screenshots = process.env.OPENTV_SCREENSHOTS;
@@ -614,13 +622,7 @@ test('browser login selects Link for the agent and canvas and both billing error
   const homeTasks = page.waitForRequest(request => request.url().endsWith('/api/agent/tasks'));
   eventBus.emit({ type: 'connected' });
   await homeTasks;
-  await page.click('[data-testid="sidebar-user-btn"]');
-  await page.waitForFunction(() => {
-    const login = [...document.querySelectorAll<HTMLButtonElement>('button.otv-nav-item')]
-      .find(button => /登录 OpenDesign|Sign in with OpenDesign/.test(button.innerText));
-    login?.click();
-    return !!login;
-  });
+  await signInFromSidebar(page);
   await page.waitForFunction(() => document.querySelector('[data-testid="home-agent-picker"]')?.textContent?.includes('Model One'));
   const chooseAgentModel = async (agentId: string, modelId?: string) => {
     await page.locator('[data-testid="home-agent-picker"]').click();
@@ -839,14 +841,7 @@ test('a live BYOK choice stays selected when login adds an account default', asy
   const selected = '[data-testid="home-agent-picker"][data-value="byok:studio:studio-text"]';
   await page.waitForSelector(selected);
   const refreshed = page.waitForResponse(res => res.url().endsWith(apiUrl('/models?refresh=true')));
-  await page.click('[data-testid="sidebar-user-btn"]');
-  await page.waitForFunction(() => {
-    const login = [...document.querySelectorAll<HTMLButtonElement>('button.otv-nav-item')]
-      .find(button => /登录 OpenDesign|Sign in with OpenDesign/.test(button.innerText));
-    login?.click();
-    return !!login;
-  });
-  await refreshed;
+  await Promise.all([refreshed, signInFromSidebar(page)]);
   await page.click('[data-testid="home-agent-picker"]');
   const option = '.otv-picker-popover [data-picker-model="opendesign:one"]';
   await page.waitForSelector(option);
