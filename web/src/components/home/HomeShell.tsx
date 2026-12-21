@@ -488,10 +488,6 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
         style={hostChrome ? { padding: 'var(--od-space-16) var(--od-space-20)' } : undefined}
       >
         <div className="otv-home-container">
-          {hostChrome && matchedTab === 'home' && (
-            <div style={{ alignSelf: 'flex-end' }}>
-            </div>
-          )}
           {hostChrome && (matchedTab === 'academy' || matchedTab === 'featured' || matchedTab === 'challenge') && (
             <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--od-space-6)', marginBottom: 'var(--od-space-14)' }}>
               {communityNav.map((item) => {
@@ -518,8 +514,6 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
                   </Button>
                 );
               })}
-              <div style={{ marginInlineStart: 'auto' }}>
-              </div>
             </div>
           )}
           <LazyBoundary

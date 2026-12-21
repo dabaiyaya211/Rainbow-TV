@@ -1,14 +1,15 @@
 {
   "brand": {
     "displayName": "RainbowTV",
+    "desktopDescriptionSuffix": "AI 视频创作桌面端",
     "candidateDisplayName": "RainbowTV Candidate",
     "accountName": "Rainbow",
     "shortName": "RainbowTV",
     "slug": "rainbowtv",
     "artifactPrefix": "RainbowTV",
     "websiteUrl": "https://rainbowtv.invalid",
-    "copyright": "Copyright © RainbowTV",
-    "maintainer": "RainbowTV"
+    "copyright": "Copyright © Rainbow Ai",
+    "maintainer": "Rainbow Ai"
   },
   "repository": {
     "id": "",

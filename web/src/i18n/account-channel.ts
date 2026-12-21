@@ -1,6 +1,20 @@
 import { BRAND } from '../../../shared/brand.ts';
 
+const visionEnv = `~/${BRAND.internal.homeDirName}/openskydive/mlx-vlm/.venv`;
+
 export const enAccountChannel = {
+  accountIntro: `Sign in with ${BRAND.accountName} to use cloud models and check your workspace balance.`,
+  accountSignedOut: 'Signed out',
+  accountAuthorization: `Authorize ${BRAND.accountName} in your browser.`,
+  defaultsIntro: 'Choose a default Agent and model for each capability.',
+  voiceSettingsTitle: `${BRAND.accountName} Voice Assistant`,
+  visionModelChanged: (label: string) => `Vision model switched to ${label}`,
+  visionOptions: `Use your ${BRAND.accountName} account or the built-in offline model.`,
+  manageProviders: 'Manage providers',
+  configuredProviders: 'Configured providers',
+  addProvider: 'Add provider',
+  offlineVisionDescription: 'Qwen2.5-VL-7B-Instruct (MLX 4-bit) runs locally without Ollama.',
+  offlineVisionSetup: `(First launch sets up mlx-vlm in ${visionEnv}. Requires an Apple Silicon Mac and Python 3.)`,
   expiredSessionSummary: `${BRAND.accountName} session expired (prompt preserved)`,
   accountPlanLimit: `${BRAND.accountName} plan limit reached. `,
   accountAllowanceLow: `Insufficient ${BRAND.accountName} credits or plan allowance. `,
@@ -12,12 +26,24 @@ export const enAccountChannel = {
   accountBalanceTitle: `${BRAND.accountName} account balance`,
   cloudWorkspaceTitle: `${BRAND.accountName} Cloud Workspace & Balance`,
   rainbowVisionIntro: `Real-time voice and screen control. Uses your signed-in ${BRAND.accountName} account, or the built-in offline vision model.`,
-  cloudVisionIntro: `Real-time voice and screen control. Reuse your ${BRAND.accountName} account or configured BYOK providers, or run the built-in offline MLX vision model with zero Ollama dependency.`,
+  cloudVisionIntro: `Control your screen by voice with your ${BRAND.accountName} account or the offline MLX vision model.`,
   visionBalance: `Uses your ${BRAND.accountName} account balance.`,
   visionSignIn: `Sign in with your ${BRAND.accountName} account to use cloud vision models.`,
 };
 
 export const zhAccountChannel = {
+  accountIntro: `登录 ${BRAND.accountName} 账户后，可使用云端模型并查看工作区余额。`,
+  accountSignedOut: '未登录',
+  accountAuthorization: `请在浏览器中完成 ${BRAND.accountName} 账户授权。`,
+  defaultsIntro: '为各项能力选择默认 Agent 与模型。',
+  voiceSettingsTitle: `${BRAND.accountName} 语音助手`,
+  visionModelChanged: (label: string) => `看屏模型已切换为 ${label}`,
+  visionOptions: `使用 ${BRAND.accountName} 账户或内置离线模型。`,
+  manageProviders: '管理供应商',
+  configuredProviders: '已配置的供应商',
+  addProvider: '添加供应商',
+  offlineVisionDescription: 'Qwen2.5-VL-7B-Instruct（MLX 4-bit）可在本机离线运行，无需安装 Ollama。',
+  offlineVisionSetup: `（首次启动时将在 ${visionEnv} 初始化 mlx-vlm 环境，需 Apple Silicon Mac 与 Python 3。）`,
   expiredSessionSummary: `${BRAND.accountName} 登录已过期，提示词已保留`,
   accountPlanLimit: `已达到 ${BRAND.accountName} 套餐限额。`,
   accountAllowanceLow: `${BRAND.accountName} 余额或套餐额度不足。`,
@@ -29,7 +55,7 @@ export const zhAccountChannel = {
   accountBalanceTitle: `${BRAND.accountName} 账户余额`,
   cloudWorkspaceTitle: `${BRAND.accountName} 云端工作区与余额`,
   rainbowVisionIntro: `实时语音与操控屏幕配置。直接使用已登录的 ${BRAND.accountName} 账户，也支持一键下载内置纯离线视觉模型。`,
-  cloudVisionIntro: `实时语音与操控屏幕配置。直接复用软件内已登录的 ${BRAND.accountName} 账户或自定义 BYOK 供应商，也支持一键下载内置纯离线视觉模型（免装 Ollama）。`,
+  cloudVisionIntro: `使用 ${BRAND.accountName} 账户或离线 MLX 视觉模型，通过语音操控屏幕。`,
   visionBalance: `使用你的 ${BRAND.accountName} 账户额度。`,
   visionSignIn: `登录 ${BRAND.accountName} 账户后即可使用云端视觉模型。`,
 };

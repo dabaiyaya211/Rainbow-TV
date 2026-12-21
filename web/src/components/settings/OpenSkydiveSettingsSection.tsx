@@ -191,7 +191,7 @@ export function OpenSkydiveSettingsSection() {
     writeOpenSkydivePrefs({ visionModelSpec: spec });
     const chosen = visionModels.find((m) => m.spec === spec);
     if (chosen) {
-      pushToast(isZh ? `OpenSkydive 看屏模型已切换为 ${chosen.label}` : `Switched OpenSkydive vision model to ${chosen.label}`, 'success');
+      pushToast(t.visionModelChanged(chosen.label), 'success');
     }
   };
 
@@ -335,7 +335,7 @@ export function OpenSkydiveSettingsSection() {
               <RiMicLine size={16} />
             </span>
             <div>
-              <h1 className="otv-sc-page-title">OpenSkydive</h1>
+              <h1 className="otv-sc-page-title">{t.voiceSettingsTitle}</h1>
               <p className="otv-sc-page-desc">
                 {rainbowModeEnabled() ? t.rainbowVisionIntro : t.cloudVisionIntro}
               </p>
@@ -426,11 +426,7 @@ export function OpenSkydiveSettingsSection() {
             <div>
               <h2 className="otv-sc-card-title">{isZh ? '看屏视觉大脑' : 'Vision Brain'}</h2>
               <p className="otv-sc-row-desc otv-sk-set-subdesc">
-                {rainbowModeEnabled()
-                  ? (isZh ? '使用已登录的 Rainbow 账户；也可直接启用内置离线模型。' : 'Uses your signed-in Rainbow account, or runs fully offline locally.')
-                  : isZh
-                  ? '优先复用你在「模型供应商」中配置的账号与 API Key，无需重复填写；没有云端订阅时可直接启用内置离线模型。'
-                  : `Reuses your ${BRAND.accountName} account and BYOK API keys automatically, or runs fully offline locally.`}
+                {t.visionOptions}
               </p>
             </div>
             <div className="otv-sk-set-actions">
@@ -439,7 +435,7 @@ export function OpenSkydiveSettingsSection() {
               </Button>
               {SHOW_THIRD_PARTY_KEY_ENTRIES && (
                 <Button type="button" variant="secondary" size="sm" icon={<RiArrowRightUpLine size={13} />} onClick={() => setSettingsSection('providers')}>
-                  {isZh ? '配置供应商 / API Key' : 'Manage Providers'}
+                  {t.manageProviders}
                 </Button>
               )}
             </div>
@@ -491,9 +487,7 @@ export function OpenSkydiveSettingsSection() {
                   ? isZh
                     ? '已自动同步账号下的 DeepSeek V4 Vision / Gemini / GPT / Claude 多模态模型，共享工作区额度。'
                     : `Automatically synced multimodal models from your ${BRAND.accountName} workspace.`
-                  : isZh
-                    ? `登录 ${BRAND.accountName} 账户即可零配置使用云端多模态视觉模型，无需手动申请 API Key。`
-                    : `Sign in with ${BRAND.accountName} to unlock cloud vision models with zero configuration.`}
+                  : t.visionSignIn}
               </div>
             </div>
             {!accountStatus?.signedIn && (
@@ -507,7 +501,7 @@ export function OpenSkydiveSettingsSection() {
           <div className="otv-sc-row">
             <div className="otv-sc-row-info">
               <div className="otv-sk-set-inline">
-                <span className="otv-sc-row-label">{isZh ? '自有 API Key（复用模型供应商）' : 'BYOK Providers'}</span>
+                <span className="otv-sc-row-label">{t.configuredProviders}</span>
                 <span className={`otv-sc-pill ${byokCount > 0 ? 'otv-sc-pill--success' : ''}`}>
                   {byokCount > 0
                     ? isZh
@@ -525,7 +519,7 @@ export function OpenSkydiveSettingsSection() {
               </div>
             </div>
             <Button type="button" variant="secondary" size="sm" onClick={() => setSettingsSection('providers')}>
-              {byokCount > 0 ? (isZh ? '管理 Key' : 'Manage') : (isZh ? '去添加 API Key' : 'Add API Key')}
+              {byokCount > 0 ? t.manageProviders : t.addProvider}
             </Button>
           </div>
           )}
@@ -550,16 +544,9 @@ export function OpenSkydiveSettingsSection() {
                 )}
               </div>
               <div className="otv-sc-row-desc">
-                {isZh
-                  ? 'Qwen2.5-VL-7B-Instruct (MLX 4-bit)：完全内置启动，不依赖 Ollama。无云端额度或断网时也能完整看屏操作。'
-                  : 'Qwen2.5-VL-7B-Instruct (MLX 4-bit): managed directly by OpenSkydive with zero Ollama dependency.'}
+                {t.offlineVisionDescription}
                 {localVlmEntry && !localVlmEntry.runtimeReady && (
-                  <>
-                    {' '}
-                    {isZh
-                      ? '（首次启动将自动在 ~/.opentv/openskydive/mlx-vlm/.venv 初始化本机 Python + mlx-vlm 环境，需 Apple Silicon Mac 与 Python 3）'
-                      : '(First start auto-provisions ~/.opentv/openskydive/mlx-vlm/.venv with mlx-vlm; requires Apple Silicon Mac + Python 3.)'}
-                  </>
+                  <> {t.offlineVisionSetup}</>
                 )}
               </div>
             </div>

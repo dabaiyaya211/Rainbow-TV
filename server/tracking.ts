@@ -1,3 +1,4 @@
+import { BRAND } from '../shared/brand.ts';
 import type { TrackingIdentity, SaveInstallationAttributionOptions, RequestTrackingContext, BrowserRuntimeConfigOptions, OpenTvTrackerOptions } from './tracking-inputs.ts';
 export type { TrackingIdentity, SaveInstallationAttributionOptions, RequestTrackingContext, BrowserRuntimeConfigOptions, OpenTvTrackerOptions } from './tracking-inputs.ts';
 import type { TurnFinished, ToolCallFinished, GenerationFinished, ExportFinished, WorkCreated, WorkflowRunFinished } from './tracking-inputs.ts';
@@ -99,14 +100,12 @@ function readPackageVersion(): string {
     : '0.1.0';
 }
 
-function defaultTrackingConfigDir(
-  env: Readonly<Record<string, string | undefined>> = process.env,
-): string {
+function defaultTrackingConfigDir(env: Readonly<Record<string, string | undefined>> = process.env): string {
   const cfgPath = env.OPENTV_CONFIG_PATH?.trim();
   if (cfgPath) return path.dirname(path.resolve(cfgPath));
   const cfgDir = env.OPENTV_CONFIG_DIR?.trim();
   if (cfgDir) return path.resolve(cfgDir);
-  return path.join(os.homedir(), '.opentv');
+  return path.join(os.homedir(), BRAND.internal.homeDirName);
 }
 
 /**
