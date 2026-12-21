@@ -74,6 +74,8 @@ export async function startApp(cfg: Config, opts: StartOptions = {}): Promise<Ap
   const tasks = new TaskService(store, wallet, suppliers, catalog, cfg, assets);
   tasks.recoverOnStartup();
   const redeem = new RedeemService(store, wallet, cfg);
+  const stuckTopups = redeem.recoverOnStartup();
+  if (stuckTopups > 0) console.warn(`[task-service] ${stuckTopups} top-up(s) were in flight at the last stop; marked unknown for review (GET /admin/topups)`);
 
   /** Customer view of a catalog entry (only on-sale models reach this). */
   const modelView = (m: CatalogModel): Record<string, unknown> => ({

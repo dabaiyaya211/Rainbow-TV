@@ -19,7 +19,7 @@
 | 批量生成并导出 CSV 的命令 | `cloud/task-service/scripts/redeem-batch.ts` |
 | 对真实测试 New API 的验证脚本和记录 | `cloud/task-service/scripts/e2e-redeem-newapi.ts`、[M4-A-newapi-record.md](M4-A-newapi-record.md) |
 | 客户端："兑换码充值"卡片；余额显示人民币；"余额不足"提示指向兑换码 | `web/src/components/home/RainbowRedeemCard.tsx`、`server/providers/rainbow-account.ts` 等，见 [CUSTOMIZATION_LIST.md](../rainbow/CUSTOMIZATION_LIST.md) |
-| 自动化测试：后台 15 项（`test/redeem.test.ts`）、客户端 7 项（`tests/rainbow-redeem.test.ts`） | — |
+| 自动化测试：后台 16 项（`test/redeem.test.ts`）、客户端 7 项（`tests/rainbow-redeem.test.ts`） | — |
 | 客户端截图 | [M4-A-evidence/](M4-A-evidence/) |
 
 ## 兑换码长什么样
@@ -46,6 +46,7 @@
 2. **先记账再动钱**：占用码和写充值流水在同一个事务里完成，然后才调余额服务加钱。
 3. **余额服务明确没执行**（比如连不上）：码自动恢复未使用，流水标记失败（保留记录），客户可以稍后重试。
 4. **余额服务没确认结果**（超时、5xx）：**不自动重试**（那是重复入账的来源）。码保持"已使用"，流水标记"待核对"，客户看到"请不要重复输入，联系客服"，`GET /admin/reconcile` 会报出来；管理员查余额后用 `POST /admin/topups/{id}/resolve` 选"已到账"或"没到账"（没到账则码恢复可用）。
+   - 后台在客户占用码之后、余额服务回复之前**被重启或崩溃**，这笔充值也会按"结果不明"处理：后台下次启动时自动把这类"进行中"的充值改成"待核对"（并在日志里提示），管理员用同样的办法核对处理。
 5. **对账**：`GET /admin/reconcile` 现在也检查充值：待核对的流水、"码已用但没有成功流水"、"一个码入账多次"都会列为问题。
 
 ## 防乱猜
@@ -57,7 +58,7 @@
 ### 1. 自动化测试（不花钱，约 1 分钟）
 
 ```bash
-cd cloud/task-service && npm test          # 应显示 pass 58, fail 0（含新增 15 项兑换码测试）
+cd cloud/task-service && npm test          # 应显示 pass 59, fail 0（含新增 16 项兑换码测试）
 cd ../.. && node --experimental-strip-types --test tests/rainbow-redeem.test.ts   # 客户端 7 项，应全部通过
 ```
 覆盖：正常兑换、重复使用、过期、输错、不存在、作废、限流（账号、来源地址、重启后仍有效、限制期满后恢复）、12 个请求同时核销同一个码（只成功一次）、余额服务失败/结果不明的处理、批次参数检查、数据库里没有明文码。

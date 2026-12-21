@@ -312,6 +312,36 @@ describe('M4-A redeem codes', () => {
     });
   });
 
+  test('service stopped in the middle of a redemption: the top-up becomes "unknown" at start-up and an operator can settle it', async () => {
+    await withEnv(async (env) => {
+      const { codes } = await makeBatch(env, { count: 1 });
+      // What a crash between "code claimed" and "wallet answered" leaves behind.
+      const row = env.app.store.db.prepare('SELECT id, face_cny_fen FROM redeem_codes').get() as { id: string; face_cny_fen: number };
+      const now = Date.now();
+      env.app.store.db.prepare(`UPDATE redeem_codes SET status = 'redeemed', account_id = ?, redeemed_at = ? WHERE id = ?`).run(ACCOUNT, now, row.id);
+      const t = env.app.store.db.prepare(`INSERT INTO topups (account_id, kind, code_id, face_cny_fen, amount_quota, quota_per_usd, cny_per_usd_micros, pricing_version, wallet_status, created_at, updated_at)
+        VALUES (?, 'redeem', ?, ?, 6944445, ?, ?, 'placeholder-2026-12-22', 'in_flight', ?, ?)`).run(ACCOUNT, row.id, row.face_cny_fen, QUOTA_PER_USD, RATE_MICROS, now, now);
+      env.app.store.db.prepare('UPDATE redeem_codes SET topup_id = ? WHERE id = ?').run(Number(t.lastInsertRowid), row.id);
+      assert.equal((await redeem(env, codes[0])).body.error.code, 'redeem_code_used');
+
+      await env.restart(); // start-up recovery
+      const topups = (await env.admin('GET', '/admin/topups')).body.data;
+      assert.equal(topups.length, 1);
+      assert.equal(topups[0].status, 'unknown');
+      const rec = (await env.admin('GET', '/admin/reconcile')).body;
+      assert.equal(rec.ok, false);
+      assert.ok(rec.problems.some((p: any) => /unknown/.test(p.problem)));
+      assert.equal(await balanceQuota(env), 0);
+
+      // operator checked the wallet: nothing arrived -> code is released and works again
+      assert.equal((await env.admin('POST', `/admin/topups/${topups[0].id}/resolve`, { outcome: 'not_applied' })).status, 200);
+      assert.equal((await env.admin('POST', '/admin/redeem/lookup', { code: codes[0] })).body.status, 'unused');
+      assert.equal((await redeem(env, codes[0])).status, 200);
+      assert.equal(await balanceQuota(env), 6_944_445);
+      assert.equal((await env.admin('GET', '/admin/reconcile')).body.ok, true);
+    });
+  });
+
   test('model prices are also shown in yuan', async () => {
     await withEnv(async (env) => {
       const models = (await env.call('GET', '/api/models')).body.data as any[];

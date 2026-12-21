@@ -96,6 +96,17 @@ export class RedeemService {
     this.limits = { ...DEFAULT_LIMITS, ...(cfg.redeem ?? {}) };
   }
 
+  /**
+   * Called once when the service starts. A top-up still "in_flight" belongs to a process that died
+   * between claiming the code and hearing back from the wallet, so nobody knows whether the money
+   * moved. Mark it "unknown" (never retried automatically) so reconcile reports it and an
+   * administrator can settle it with POST /admin/topups/{id}/resolve.
+   */
+  recoverOnStartup(): number {
+    const r = this.store.db.prepare(`UPDATE topups SET wallet_status = 'unknown', wallet_error = 'service restarted while the top-up was in flight', updated_at = ? WHERE wallet_status = 'in_flight'`).run(Date.now());
+    return Number(r.changes);
+  }
+
   get trustProxy(): boolean { return this.limits.trustProxy; }
 
   // ---------- administrator: make codes ----------
