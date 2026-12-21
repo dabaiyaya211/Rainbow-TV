@@ -589,7 +589,8 @@ export type ProviderKind =
   | 'fal'
   | 'wavespeed'
   | 'local-video'
-  | 'local-agent';
+  | 'local-agent'
+  | 'jimeng-cli'; // Rainbow M10: the customer's own Jimeng account through the official `dreamina` tool
 
 export interface ProviderConfig {
   credentialError?: 'KEYCHAIN_UNAVAILABLE' | 'API_KEY_UNREADABLE';

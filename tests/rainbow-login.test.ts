@@ -160,5 +160,6 @@ test('bring-your-own-key providers are all switched off, so none is contacted (n
   const { studio } = await setup(t, { FAL_API_KEY: 'x', OPENAI_API_KEY: 'x' });
   const providers = await studio.providers.listProviders();
   const active = providers.filter(p => p.enabled).map(p => p.kind);
-  assert.deepEqual([...new Set(active)].sort(), ['opendesign-account']);
+  // M10: the customer's own Jimeng account (official local tool, nothing contacted by the server) is the only other entry.
+  assert.deepEqual([...new Set(active)].sort(), ['jimeng-cli', 'opendesign-account']);
 });

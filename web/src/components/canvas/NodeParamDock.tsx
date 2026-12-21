@@ -157,6 +157,7 @@ import { ImageSpecPopoverContent, VideoSpecPopoverContent } from './DockSpecCont
 import { DockPortraitHint } from './DockPortraitHint';
 import { RatioGlyph } from './RatioGlyph';
 import { useDockCostLabel } from './useDockCostLabel';
+import { SpendSourceChip } from '../jimeng/SpendSourceChip'; // Rainbow M10
 import {
   computeDockPopoverLayout,
   type DockPopoverAlign,
@@ -4136,6 +4137,7 @@ const StandardNodeParamDock: React.FC<NodeParamDockProps> = ({
                           : undefined)
               }
             >
+              {!isRunning && <SpendSourceChip model={effectiveModel} running={isRunning} />}
               {!isRunning && costLabel && <span id={costId} className="otv-dock-cost">{costLabel}</span>}
               {isQueued ? (
                 <Button

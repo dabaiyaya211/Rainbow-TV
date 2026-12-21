@@ -266,7 +266,7 @@ function hasConfiguredCompatibleTextProvider(providers: readonly ProviderConfig[
 
 function isByokProviderConfigured(provider: ProviderConfig | undefined): boolean {
   if (!provider || !provider.enabled || provider.kind === 'opendesign-account') return false;
-  if (provider.kind === 'local-video') return true;
+  if (provider.kind === 'local-video' || provider.kind === 'jimeng-cli') return true; // jimeng: models exist only when signed in (M10)
   if (provider.kind === 'openai-compatible') {
     if (!provider.baseUrl?.trim()) return false;
     if (requiresCompatibleKey(provider.id, provider.baseUrl) && !provider.hasApiKey && !provider.apiKey?.trim()) {
@@ -349,7 +349,7 @@ function resolveExplicitByokTarget(params: {
 
   if (rawProviderId) {
     const provider = providers.find((p) => p.id === rawProviderId);
-    if (provider?.kind === 'opendesign-account' || provider?.kind === 'local-video') {
+    if (provider?.kind === 'opendesign-account' || provider?.kind === 'local-video' || provider?.kind === 'jimeng-cli') {
       return undefined;
     }
     if (provider?.kind === 'atlascloud' || rawProviderId === 'atlascloud') {
@@ -842,6 +842,7 @@ function evaluateNodeModelAvailabilityRaw(
     currentModel &&
       currentModel.providerKind !== 'opendesign-account' &&
       currentModel.providerKind !== 'local-video' &&
+      currentModel.providerKind !== 'jimeng-cli' &&
       (['atlascloud', 'fal', 'wavespeed'].includes(currentModel.providerKind) ||
         (currentModel.providerKind === 'openai-compatible' &&
           (!currentModelDisabledReason || /API key/i.test(currentModelDisabledReason)) &&
@@ -866,7 +867,7 @@ function evaluateNodeModelAvailabilityRaw(
     (() => {
       const fallbackProviderId = currentModel?.providerId || 'atlascloud';
       const fallbackProvider = providers.find((p) => p.id === fallbackProviderId);
-      if (!fallbackProvider || fallbackProvider.kind === 'local-video' || fallbackProvider.kind === 'opendesign-account') {
+      if (!fallbackProvider || fallbackProvider.kind === 'local-video' || fallbackProvider.kind === 'jimeng-cli' || fallbackProvider.kind === 'opendesign-account') {
         return undefined;
       }
       if (fallbackProvider.kind === 'atlascloud') {

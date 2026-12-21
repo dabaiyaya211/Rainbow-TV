@@ -183,6 +183,7 @@ import { injectUiPreferencesIntoHtml, parseUiPreferenceSource } from '../shared/
 import { lazyRemake, mountLazyRemake } from './remake/lazy.ts';
 import { lazyInteractive, mountLazyInteractive } from './interactive/lazy.ts';
 import { startRainbowRecovery } from './rainbow-recovery.ts'; // Rainbow
+import { registerJimengRoutes } from './jimeng-routes.ts'; // Rainbow M10
 import { isRainbowAccountEnabled, RainbowLoginError, RainbowRedeemError, redeemRainbowCode, signInRainbowWithPassword } from './providers/rainbow-account.ts'; // Rainbow
 import { HttpJobs, archiveDisposition, operationFailure, type JobLimits } from './workflows/http-jobs.ts';
 import { editorDimensions, editorRenderSettings } from './workflows/editor-render.ts';
@@ -2708,6 +2709,9 @@ export async function createServer(
       }
     });
   });
+
+  // Rainbow M10: the customer's own Jimeng account (official dreamina tool).
+  registerJimengRoutes(api, env);
 
   // ==================== LOCAL MINIMAX H3 ====================
 
