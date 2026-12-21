@@ -337,12 +337,7 @@ export function OpenSkydiveSettingsSection() {
             <div>
               <h1 className="otv-sc-page-title">OpenSkydive</h1>
               <p className="otv-sc-page-desc">
-                {rainbowModeEnabled()
-                  ? (isZh ? `实时语音与操控屏幕配置。直接使用已登录的 ${BRAND.accountName} 账户，也支持一键下载内置纯离线视觉模型。`
-                    : `Real-time voice and screen control. Uses your signed-in ${BRAND.accountName} account, or the built-in offline vision model.`)
-                  : isZh
-                  ? `实时语音与操控屏幕配置。直接复用软件内已登录的 ${BRAND.accountName} 账户或自定义 BYOK 供应商，也支持一键下载内置纯离线视觉模型（免装 Ollama）。`
-                  : `Real-time voice and screen control. Reuse your ${BRAND.accountName} account or configured BYOK providers, or run the built-in offline MLX vision model with zero Ollama dependency.`}
+                {rainbowModeEnabled() ? t.rainbowVisionIntro : t.cloudVisionIntro}
               </p>
             </div>
           </div>
@@ -490,8 +485,8 @@ export function OpenSkydiveSettingsSection() {
               <div className="otv-sc-row-desc">
                 {rainbowModeEnabled()
                   ? accountStatus?.signedIn
-                    ? (isZh ? '使用你的 Rainbow 账户额度。' : 'Uses your Rainbow account balance.')
-                    : (isZh ? '登录 Rainbow 账户后即可使用云端视觉模型。' : 'Sign in with your Rainbow account to use cloud vision models.')
+                    ? t.visionBalance
+                    : t.visionSignIn
                   : accountStatus?.signedIn
                   ? isZh
                     ? '已自动同步账号下的 DeepSeek V4 Vision / Gemini / GPT / Claude 多模态模型，共享工作区额度。'

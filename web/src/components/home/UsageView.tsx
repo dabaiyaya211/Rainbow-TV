@@ -230,7 +230,7 @@ export function UsageView({ embedded = false }: { embedded?: boolean }) {
             <div className="otv-usage-cloud-title">
               <h2 className="otv-section-title">
                 <RiWallet3Line size={14} aria-hidden="true" />
-                <span>{rainbowModeEnabled() ? (isZh ? `${BRAND.accountName} 账户余额` : `${BRAND.accountName} account balance`) : isZh ? `${BRAND.accountName} 云端工作区与余额` : `${BRAND.accountName} Cloud Workspace & Balance`}</span>
+                <span>{rainbowModeEnabled() ? t.accountBalanceTitle : t.cloudWorkspaceTitle}</span>
               </h2>
               <span className="otv-badge" data-testid="usage-workspace-badge" title={scope.displayName}>
                 <RiBuilding2Line size={11} aria-hidden="true" />

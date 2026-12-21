@@ -7,8 +7,10 @@ import { openskydiveJa, voiceCompanionKo, voiceCompanionJa, openskydiveKo } from
 import type { Locale } from './locale.ts';
 export type { Locale } from './locale.ts';
 
-const en = { ...enBase, canvasDraft: enCanvasDraft };
-const zh = { ...zhBase, canvasDraft: zhCanvasDraft };
+import { enAccountChannel, zhAccountChannel } from './account-channel.ts';
+
+const en = { ...enBase, ...enAccountChannel, canvasDraft: enCanvasDraft };
+const zh = { ...zhBase, ...zhAccountChannel, canvasDraft: zhCanvasDraft };
 export type TranslationDict = typeof zh;
 
 const jaNavigation = {
