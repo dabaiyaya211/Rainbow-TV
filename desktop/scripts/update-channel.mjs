@@ -17,10 +17,11 @@ export function signedConfigChannel(env) {
 export function configureTestChannel(directory) {
   const file = new URL('electron-builder.yml', directory);
   const config = parse(readFileSync(file, 'utf8'));
-  config.publish.url = 'https://releases.open-design.ai/opentv/desktop/test/';
+  config.publish.url = config.publish.url.replace(/stable\/$/, 'test/');
   writeFileSync(file, stringify(config));
   const pkg = new URL('package.json', directory);
-  writeFileSync(pkg, JSON.stringify({ ...JSON.parse(readFileSync(pkg, 'utf8')), name: '@opentv/desktop-test' }));
+  const metadata = JSON.parse(readFileSync(pkg, 'utf8'));
+  writeFileSync(pkg, JSON.stringify({ ...metadata, name: metadata.name + '-test' }));
 }
 
 if (import.meta.main && updateChannel(process.env) === 'test') {

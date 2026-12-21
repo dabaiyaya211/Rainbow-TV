@@ -1057,11 +1057,8 @@
 }
 
 .otv-sc-about-logo {
-  width: 48px;
-  height: 48px;
-  border-radius: var(--od-radius-lg);
-  background: var(--otv-cta-bg);
-  color: var(--otv-cta-text);
+  width: 80px;
+  height: 64px;
   display: inline-flex;
   align-items: center;
   justify-content: center;

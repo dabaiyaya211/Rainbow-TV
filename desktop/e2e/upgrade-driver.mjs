@@ -78,7 +78,7 @@ export async function backgroundCheck(feed, close) {
 }
 
 export function verifyShipIt(request, root, version, readVersion) {
-  assert.equal(request.bundleIdentifier, 'io.opentv.desktop');
+  assert.equal(request.bundleIdentifier, BRAND.internal.appId);
   assert.equal(resolve(fileURLToPath(request.targetBundleURL)), resolve(root));
   assert.equal(request.launchAfterInstallation, false);
   assert.equal(readVersion(resolve(fileURLToPath(request.updateBundleURL))), version);

@@ -15,7 +15,7 @@ import { plan, sha256, sums, verify } from '../scripts/release/manifest.ts';
 import { rulesetCases } from './helpers/release-rules.ts';
 import { candidateCommit, checkPublication } from '../scripts/release/prepare-draft.ts';
 
-const repo = 'nexu-io/opentv';
+const repo = BRAND.repositorySlug;
 const date = '2026-12-16T09:15:10.697Z';
 const shellEnv = { PATH: process.env.PATH };
 

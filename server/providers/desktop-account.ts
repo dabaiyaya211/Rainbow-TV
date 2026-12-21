@@ -1,3 +1,4 @@
+import { BRAND } from '../../shared/brand.ts';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
@@ -11,7 +12,7 @@ export function desktopAccountDir() {
   const isolatedHome = resolveIsolatedDesktopHome(desktopEnvironment);
   if (isolatedHome) return path.join(isolatedHome, 'desktop-account');
   const home = (process.platform === 'win32' ? process.env.USERPROFILE : process.env.HOME)?.trim() || os.homedir();
-  return path.join(home, '.opentv', API_ENV, 'desktop-account');
+  return path.join(home, BRAND.internal.homeDirName, API_ENV, 'desktop-account');
 }
 
 // The pinned Vela CLI has a file-only login handoff. Keep its working directory

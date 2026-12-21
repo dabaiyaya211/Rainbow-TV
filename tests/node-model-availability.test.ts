@@ -350,7 +350,7 @@ describe('OPEND-7183 node model availability & catalog state guard', () => {
     assert.equal(res.kind, 'missing_account_modality');
     assert.equal(res.canSwitchWorkspace, true);
     assert.equal(res.suggestedModel, undefined);
-    assert.match(res.reason, /当前 OpenDesign 账号没有可用的音频模型/);
+    assert.match(res.reason, /当前 Rainbow 账号没有可用的音频模型/);
     assert.match(res.reason, /工作区/);
     assert.match(res.reason, /自带 Key/);
   });
@@ -1292,7 +1292,7 @@ describe('OPEND-7183 node model availability & catalog state guard', () => {
       const { workflowErrors, focusNodeId, dismissWorkflowErrors } = useAppStore.getState();
       assert.equal(focusNodeId, blockedNode.id);
       assert.equal(workflowErrors.issues[0].nodeId, blockedNode.id);
-      assert.match(workflowErrors.issues[0].message, /OpenDesign/);
+      assert.match(workflowErrors.issues[0].message, /当前 Rainbow 账号没有可用的图片模型/);
       dismissWorkflowErrors();
     };
 

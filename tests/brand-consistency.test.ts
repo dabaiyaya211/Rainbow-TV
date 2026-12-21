@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,7 +12,7 @@ import {
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 
-test('committed manifests, NSIS include and Quick Start downloads match shared/brand.json', () => {
+test('committed manifests, NSIS include and README match shared/brand.json', () => {
   const edits = brandEdits(root);
   assert.deepEqual([...edits.keys()], [], 'Run node --experimental-strip-types scripts/brand/sync-brand.ts and commit the changes');
   assert.equal(JSON.parse(readFileSync(join(root, 'desktop/package.json'), 'utf8')).productName, BRAND.internal.macBundleBaseName);
@@ -30,11 +31,12 @@ test('a rename updates only managed fields and can be round-tripped without refo
     'web/public/robots.txt', 'web/public/sitemap.xml',
     '.claude-plugin/plugin.json', '.claude-plugin/marketplace.json', '.cursor-plugin/plugin.json', '.codex-plugin/plugin.json',
     'packages/opentv/open-design.json', '.github/ISSUE_TEMPLATE/config.yml',
-    'README.md', 'README.zh-CN.md', 'README.ja.md', 'README.ko.md', 'skills/opentv-cli/SKILL.md',
+    'README.md', 'NOTICE',
   ];
   for (const file of files) if (!file.endsWith('.nsh')) write(file, read(file));
   const config = JSON.parse(read('shared/brand.json'));
   Object.assign(config.brand, {
+    maintainer: 'Example Ltd', copyright: 'Copyright © Example Ltd',
     displayName: 'Example Studio', shortName: 'Studio', artifactPrefix: 'Example-Studio', websiteUrl: 'https://studio.example',
   });
   config.repository.defaultSlug = 'org/example';
@@ -47,13 +49,11 @@ test('a rename updates only managed fields and can be round-tripped without refo
     'https://studio.example/', 'https://studio.example/?lang=zh', 'https://studio.example/?lang=en', 'https://studio.example/',
   ]);
   assert.deepEqual([...edits.keys()].sort(), files.sort());
+  assert.equal(JSON.parse(edits.get('desktop/package.json')!).author, 'Example Ltd');
+  assert.equal(edits.get('NOTICE'), 'Example Studio — Copyright © Example Ltd' + read('NOTICE').slice(read('NOTICE').indexOf('\n')));
   assert.equal(JSON.parse(edits.get('desktop/package.json')!).productName, 'Separate Bundle');
   assert.match(edits.get('desktop/build/brand.nsh')!, /!define BRAND_DISPLAY_NAME "Example Studio"/);
-  assert.match(edits.get('README.md')!, /stable\/latest\/Example-Studio-win-x64-setup\.exe/);
-  const cli = edits.get('skills/opentv-cli/SKILL.md')!;
-  for (const suffix of ['mac-arm64.dmg', 'mac-x64.dmg', 'win-x64-setup.exe']) {
-    assert.ok(cli.includes('https://releases.open-design.ai/opentv/desktop/stable/latest/Example-Studio-' + suffix));
-  }
+  assert.ok(edits.get('README.md')!.startsWith('# Example Studio\n'));
   for (const [file, text] of edits) write(file, text);
   assert.equal(brandEdits(dir).size, 0);
   write('shared/brand.json', read('shared/brand.json'));
@@ -89,6 +89,30 @@ test('repository resolution accepts a renamed repository and falls back on inval
   assert.deepEqual(brandViteDefine({ GITHUB_REPOSITORY: 'org/renamed' }), { __OPENTV_REPO_SLUG__: '"org/renamed"' });
   for (const GITHUB_REPOSITORY of [undefined, '', 'repo', '../repo', 'org/.', 'org/repo/path', 'org/repo?query']) {
     assert.equal(resolveGitHubRepository({ GITHUB_REPOSITORY }), BRAND.repositorySlug);
+  }
+});
+
+test('active code and documentation contain no retired repository slugs', () => {
+  for (const slug of BRAND.legacy.repositorySlugs) {
+    if (slug === BRAND.repositorySlug) continue;
+    const upstreamDocs = slug === BRAND.legacy.repositorySlugs.at(-1) ? [
+      'AGENTS.md', 'README.zh-CN.md', 'README.ja.md', 'README.ko.md', 'SECURITY.md', 'install.md',
+      'docs/TEMPLATE_CREDITS.md', 'docs/TRACKING.md', 'docs/desktop-previews.md', 'docs/qa/desktop-parity.md',
+      'docs/rainbow/CUSTOMIZATION_LIST.md', 'docs/rainbow/README.md', 'docs/rainbow/UPSTREAM_SYNC.md',
+      'docs/releasing-desktop.md', 'skills/opentv-cli/SKILL.md',
+    ] : [];
+    const result = spawnSync('git', [
+      'grep', '-nIFi', '-e', slug, '--', '.', ':!shared/brand.json', ':!docs/release-notes/**', ...upstreamDocs.map(file => ':!' + file),
+    ], { cwd: root, encoding: 'utf8' });
+    assert.ok(result.status === 0 || result.status === 1, result.stderr || result.error?.message);
+    const violations = result.stdout.split('\n').filter(Boolean).filter(line => {
+      // Preserve the original attestation identity.
+      if (line.startsWith('docs/releasing-desktop.md:')) {
+        line = line.replace(`仓库改名前签发的证明（0.1.3 之前的版本）记录的是旧名 \`${slug}\``, '');
+      }
+      return line.toLowerCase().includes(slug.toLowerCase());
+    });
+    assert.deepEqual(violations, [], `Replace retired repository slug ${slug} in active files`);
   }
 });
 

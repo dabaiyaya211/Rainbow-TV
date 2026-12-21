@@ -1,5 +1,4 @@
 import { BRAND } from '@shared/brand';
-import { rainbowModeEnabled } from '../../../../shared/rainbow-config.ts';
 import { useRef, useState } from 'react';
 import RiAddLine from 'open-design-ui/icons/add-line';
 import RiBroadcastLine from 'open-design-ui/icons/broadcast-line';
@@ -228,11 +227,11 @@ export function ModelManagerPanel() {
         <div className="otv-form-row">
           <div>
             <div style={{ fontWeight: 600, fontSize: 'var(--od-text-body)' }}>
-              {rainbowModeEnabled() ? 'Rainbow' : 'OpenDesign Cloud'} {locale === 'zh-CN' ? '账号模式' : 'Account Mode'}
+              {BRAND.accountName} {locale === 'zh-CN' ? '账户模式' : 'Account Mode'}
             </div>
             <div className="otv-muted" style={{ fontSize: 'var(--od-text-sm)', marginTop: 'var(--od-space-2)' }}>
               {accountStatus?.signedIn
-                ? `${t.app.signedIn}: ${accountStatus.email ?? accountStatus.userId ?? 'OpenDesign'}`
+                ? `${t.app.signedIn}: ${accountStatus.email ?? accountStatus.userId ?? BRAND.accountName}`
                 : locale === 'zh-CN'
                   ? '未登录时自动使用下方 BYOK (AtlasCloud / 自定义供应商) 密钥运行'
                   : 'Runs in BYOK mode below when signed out; sign in to unlock account models'}
@@ -273,7 +272,7 @@ export function ModelManagerPanel() {
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--od-space-8)', flexWrap: 'wrap' }}>
           <span className={`otv-badge ${accountStatus?.signedIn ? 'otv-badge-success' : ''}`}>
-            {accountStatus?.signedIn ? 'OpenDesign Connected' : t.app.byokMode}
+            {accountStatus?.signedIn ? `${BRAND.accountName} Connected` : t.app.byokMode}
           </span>
           {plan && <span className="otv-badge">{plan}</span>}
         </div>

@@ -229,7 +229,7 @@ export function listLocalVideoModels(provider: ProviderConfig): ModelDescriptor[
 function resolveH3cPaths(baseUrl?: string, notes?: string): { bin: string; modelDir: string } {
   const notesMap = parseNotesMap(notes);
   const exeName = process.platform === 'win32' ? 'h3.exe' : 'h3';
-  const defaultInstallDir = path.join(os.homedir(), '.opentv', 'local-h3');
+  const defaultInstallDir = path.join(os.homedir(), BRAND.internal.homeDirName, 'local-h3');
 
   // v0.1.2 registered the locally built CLI and its sibling model directory
   // together. Never infer this opt-in from a stray binary or a missing receipt.
@@ -284,7 +284,7 @@ export async function testLocalVideoConnection(
       const { bin, modelDir } = resolveH3cPaths(provider.baseUrl, provider.notes);
       if (bin === bundledH3) {
         await verifyBundledH3();
-        if (!verifiedWeights(path.join(os.homedir(), '.opentv', 'local-h3'), modelDir)) {
+        if (!verifiedWeights(path.join(os.homedir(), BRAND.internal.homeDirName, 'local-h3'), modelDir)) {
           return { ok: false, message: 'Verify FL2VA weights in Local H3 settings.' };
         }
       }
@@ -975,7 +975,7 @@ async function generateViaH3cCli(opts: LocalVideoGenerationOptions): Promise<Loc
   const { bin, modelDir } = resolveH3cPaths(opts.baseUrl, opts.notes);
   if (bin === bundledH3) {
     await verifyBundledH3(opts.signal);
-    if (!verifiedWeights(path.join(os.homedir(), '.opentv', 'local-h3'), modelDir)) {
+    if (!verifiedWeights(path.join(os.homedir(), BRAND.internal.homeDirName, 'local-h3'), modelDir)) {
       throw new Error('Verify FL2VA weights in Local H3 settings.');
     }
   }
@@ -1267,7 +1267,7 @@ export async function runLocalH3Doctor(
   }
 
   const scriptPath = path.join(repoRoot, 'scripts', 'local-h3', 'doctor-h3.mjs');
-  const { stdout } = await execFileAsync(process.execPath, [scriptPath, '--json'], {
+  const { stdout } = await execFileAsync(process.execPath, [scriptPath, '--json', '--install-dir', path.join(os.homedir(), BRAND.internal.homeDirName, 'local-h3')], {
     cwd: repoRoot,
     env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', OPENTV_DOCTOR_DISPLAY_NAME: BRAND.displayName },
     windowsHide: true,

@@ -1,3 +1,4 @@
+import { BRAND } from '../../../../shared/brand.ts';
 import { useMemo, useState } from 'react';
 import RiAddLine from 'open-design-ui/icons/add-line';
 import RiArrowDownSLine from 'open-design-ui/icons/arrow-down-s-line';
@@ -256,7 +257,7 @@ export function LocalAgentsSection() {
               }}
             >
               <ProviderAvatar providerId="opendesign" size="sm" />
-              <span className="otv-sc-list-item-name">OpenDesign GO</span>
+              <span className="otv-sc-list-item-name">{BRAND.accountName}</span>
             </Button>
           )}
 
@@ -628,7 +629,7 @@ export function LocalAgentsSection() {
 
                 {followsGo && (
                   <div className="otv-sc-row-desc">
-                    {isZh ? '已切到 OpenDesign GO，模型跟随 GO 设置' : 'Using OpenDesign GO. The model follows your GO settings.'}
+                    {isZh ? `已切到 ${BRAND.accountName}，模型跟随 GO 设置` : `Using ${BRAND.accountName}. The model follows your GO settings.`}
                   </div>
                 )}
                 {addingModel && (

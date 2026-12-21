@@ -1,5 +1,6 @@
+import { BRAND } from '../../../../shared/brand.ts';
 import { PortalContainer } from '../../productRoot';
-import { accountChannelLabel, rainbowModeEnabled, showUpstreamPromoEntries } from '../../../../shared/rainbow-config.ts';
+import { accountChannelLabel, showUpstreamPromoEntries } from '../../../../shared/rainbow-config.ts';
 import { use, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import RiKanbanView from 'open-design-ui/icons/kanban-view';
 import RiAwardLine from 'open-design-ui/icons/award-line';
@@ -39,7 +40,6 @@ import { trackUiClick } from '../../tracking/tracert';
 import { canOpenPricingPage, useDisplayedWallet } from '../billing/Billing';
 import { isHostChromeMode } from '../../utils/hostChrome';
 import { formatUsd, formatWorkspaceScope } from '../../utils/accountBilling';
-import { CommunityChat } from '../common/CommunityChat';
 import { LazyBoundary } from '../common/RouteBoundary';
 import { LazyStyle } from '../common/LazyStyle';
 import homeToastCss from '@/components/home/homeToastStyles';
@@ -151,7 +151,7 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
     ? (accountStatus.displayName || accountStatus.email || 'O').slice(0, 1).toUpperCase()
     : 'L';
   const userLabel = accountStatus?.signedIn
-    ? accountStatus.displayName || accountStatus.email || (rainbowModeEnabled() ? 'Rainbow' : 'OpenDesign')
+    ? accountStatus.displayName || accountStatus.email || BRAND.accountName
     : standalone
       ? hasLocalByokKey
         ? t.app.byokMode
@@ -490,7 +490,6 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
         <div className="otv-home-container">
           {hostChrome && matchedTab === 'home' && (
             <div style={{ alignSelf: 'flex-end' }}>
-              <CommunityChat header />
             </div>
           )}
           {hostChrome && (matchedTab === 'academy' || matchedTab === 'featured' || matchedTab === 'challenge') && (
@@ -520,7 +519,6 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
                 );
               })}
               <div style={{ marginInlineStart: 'auto' }}>
-                <CommunityChat header />
               </div>
             </div>
           )}

@@ -1,3 +1,4 @@
+import { BRAND } from '../../shared/brand.ts';
 import type { ChildProcess } from 'node:child_process';
 import { runCommand, stopChild } from '../child-processes.ts';
 import { appendFileSync, mkdirSync } from 'node:fs';
@@ -38,8 +39,8 @@ interface LaunchStatus {
   lines: string[];
 }
 
-const installDir = () => path.join(os.homedir(), '.opentv', 'local-h3');
-const logPath = () => path.join(os.homedir(), '.opentv', 'logs', 'local-h3.log');
+const installDir = () => path.join(os.homedir(), BRAND.internal.homeDirName, 'local-h3');
+const logPath = () => path.join(os.homedir(), BRAND.internal.homeDirName, 'logs', 'local-h3.log');
 let active: { status: LaunchStatus; controller: AbortController; providers: ProviderService } | undefined;
 // Finishing or cancelling setup leaves the FreeVideo app under its original owner's control.
 const engines = new WeakMap<ProviderService, { child: ChildProcess; signal: AbortSignal }>();

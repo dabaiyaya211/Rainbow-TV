@@ -135,7 +135,7 @@ test('HTTP status, cached Link models, redacted preview, enable, drift and parti
   const body = { ...selection, previewId: preview.previewId };
   assert.equal((await (await request('enable', body)).json()).state, 'switched');
   assert.equal(calls(), 1);
-  redacted(await readFile(path.join(home, '.opentv', 'agent-models', 'state.json'), 'utf8'));
+  redacted(await readFile(path.join(home, '.rainbowtv', 'agent-models', 'state.json'), 'utf8'));
   assert.equal((await (await request('enable', body)).json()).error.code, 'preview_expired');
   const edited = JSON.parse(await readFile(file, 'utf8'));
   await writeFile(file, JSON.stringify({ ...edited, model: 'manual', extra: 42 }));

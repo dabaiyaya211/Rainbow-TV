@@ -233,7 +233,7 @@ export function PluginsView() {
             <div className="otv-plugins-ext-body">
               <div className="otv-plugins-ext-title-row">
                 <strong className="otv-plugins-ext-title">
-                  {isZh ? '本地文件夹同步 & .opendesign-tv.zip' : 'Local Folder Sync & .opendesign-tv.zip'}
+                  {isZh ? `本地文件夹同步 & ${BRAND.internal.primaryArchiveExt}` : `Local Folder Sync & ${BRAND.internal.primaryArchiveExt}`}
                 </strong>
                 <span className="otv-badge otv-badge-success">
                   {isZh ? '已启用' : 'Active'}
@@ -241,8 +241,8 @@ export function PluginsView() {
               </div>
               <div className="otv-plugins-ext-desc">
                 {isZh
-                  ? '挂载任意本地目录实时双向同步画布与素材，或导入单文件 .opendesign-tv.zip 项目包。'
-                  : 'Mount any local folder for live canvas/asset sync, or import a portable .opendesign-tv.zip archive.'}
+                  ? `挂载任意本地目录实时双向同步画布与素材，或导入单文件 ${BRAND.internal.primaryArchiveExt} 项目包。`
+                  : `Mount any local folder for live canvas/asset sync, or import a portable ${BRAND.internal.primaryArchiveExt} archive.`}
               </div>
             </div>
           </div>

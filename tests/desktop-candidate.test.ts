@@ -192,13 +192,13 @@ test('Mac verification binds the plist and Developer ID requirement to the packa
   const verify = pkg.steps.find((step: { name?: string }) => step.name === 'Verify signed macOS app');
   // Execute the identity checks with the actual builder config and mock Apple tools.
   const checks = verify.run.split('[[ "$(plutil -extract CFBundleExecutable')[0];
-  const stable = 'io.opentv.desktop';
-  const candidate = 'io.opentv.desktop.candidate';
+  const stable = 'com.rainbowai.rainbowtv';
+  const candidate = 'com.rainbowai.rainbowtv.candidate';
   for (const [api, channel, expected] of [
     ['prod', 'stable', stable], ['prod', 'none', stable], ['prod', 'test', candidate],
     ['test', 'test', candidate], ['test', 'none', candidate],
   ]) {
-    for (const id of [stable, candidate, 'io.opentv.desktop.other']) {
+    for (const id of [stable, candidate, 'com.rainbowai.rainbowtv.other']) {
       const result = spawnSync('bash', ['-eo', 'pipefail', '-c', `
         plutil() { [[ "$2" == CFBundleIdentifier ]] && echo "$PLIST_ID"; }
         codesign() { echo "$*"; }

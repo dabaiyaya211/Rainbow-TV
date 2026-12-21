@@ -63,7 +63,8 @@ test('main keeps native and shared brand constants without shipping packaging me
     platform: 'node', format: 'esm', bundle: true, write: false,
   });
   const bundle = outputFiles[0].text;
-  for (const unused of [BRAND.maintainer, BRAND.copyright, BRAND.internal.winCandidateInstallDirName]) {
+  assert.doesNotMatch(bundle, /["']?maintainer["']?\s*:/);
+  for (const unused of [BRAND.copyright, BRAND.internal.winCandidateInstallDirName]) {
     assert.ok(!bundle.includes(unused), `main bundle includes ${unused}`);
   }
   const result = await import('data:text/javascript,' + encodeURIComponent(bundle));
@@ -131,10 +132,11 @@ test('builder keeps the NSIS install identity and expands the renamed artifacts'
   assert.equal(packager.config.linux.maintainer, BRAND.maintainer);
   assert.ok(packager.config.fileAssociations.every(item => item.description === BRAND.displayName + ' Project'));
   assert.equal(packager.config.win.verifyUpdateCodeSignature, true);
-  assert.deepEqual(packager.config.win.signtoolOptions.publisherName, [win.appInfo.companyName]);
-  assert.equal(win.appInfo.id, 'io.opentv.desktop');
-  assert.equal(win.appInfo.productFilename, 'OpenTV');
-  assert.equal(getWindowsInstallationDirName(win.appInfo, true), 'OpenTV');
+  assert.equal(packager.config.win.signtoolOptions?.publisherName, undefined);
+  assert.equal(win.appInfo.companyName, BRAND.maintainer);
+  assert.equal(win.appInfo.id, 'com.rainbowai.rainbowtv');
+  assert.equal(win.appInfo.productFilename, 'RainbowTV');
+  assert.equal(getWindowsInstallationDirName(win.appInfo, true), 'RainbowTV');
   assert.equal(nsis.shortcutName, BRAND.displayName);
   assert.equal(nsis.uninstallDisplayName, BRAND.displayName);
   assert.equal(win.expandArtifactNamePattern(nsis, 'exe', Arch.x64), prefix + '-win-x64-setup.exe');
@@ -177,9 +179,9 @@ test('a prod API build on the test feed also uses candidate handlers and the mat
   process.env.OPENTV_UPDATE_CHANNEL = 'test';
   const config = require('./channel.cjs')();
   assert.deepEqual(config.fileAssociations, []);
-  assert.deepEqual(config.protocols[0].schemes, ['opendesign-tv-candidate']);
+  assert.deepEqual(config.protocols[0].schemes, ['rainbowtv-candidate']);
   const namespace = UUID.parse('50e065bc-3134-11e6-9bab-38c9862bdaf3');
-  assert.equal(UUID.v5(config.appId, namespace), '2ab22c32-2d01-5c91-b44c-95da1bdf6c17');
+  assert.equal(UUID.v5(config.appId, namespace), 'fb092275-73de-53d9-883e-57bb3b957406');
 });
 
 test('candidate keeps separate OS handlers and leaves stable project associations alone', async t => {
@@ -191,10 +193,10 @@ test('candidate keeps separate OS handlers and leaves stable project association
   process.env.OPENTV_API_ENV = 'test';
   const packager = new Packager({ projectDir: path.resolve(import.meta.dirname, '..') });
   await packager.validateConfig();
-  assert.equal(new WinPackager(packager).appInfo.id, 'io.opentv.desktop.candidate');
+  assert.equal(new WinPackager(packager).appInfo.id, 'com.rainbowai.rainbowtv.candidate');
   assert.equal(packager.config.nsis.shortcutName, BRAND.candidateDisplayName);
   assert.deepEqual(packager.config.fileAssociations, []);
-  assert.deepEqual(packager.config.protocols[0].schemes, ['opendesign-tv-candidate']);
+  assert.deepEqual(packager.config.protocols[0].schemes, ['rainbowtv-candidate']);
 });
 
 test('desktop keeps the supported locales and excludes site metadata from the web bundle', async () => {
@@ -285,17 +287,17 @@ test('Mac DMG and updater preserve both installed paths and the pre-launch MCP c
   assert.equal(info.CFBundleDisplayName, BRAND.displayName);
   assert.ok(info.NSMicrophoneUsageDescription.startsWith(BRAND.displayName));
   assert.ok(info.NSScreenCaptureUsageDescription.startsWith(BRAND.displayName));
-  assert.equal(info.CFBundleExecutable, 'OpenTV');
+  assert.equal(info.CFBundleExecutable, 'RainbowTV');
   assert.deepEqual(info.CFBundleLocalizations, ['en', 'zh_CN', 'ja', 'ko']);
-  assert.deepEqual(info.CFBundleURLTypes.flatMap(type => type.CFBundleURLSchemes), ['opendesign-tv']);
+  assert.deepEqual(info.CFBundleURLTypes.flatMap(type => type.CFBundleURLSchemes), ['rainbowtv']);
   assert.deepEqual(info.CFBundleDocumentTypes.flatMap(type => type.CFBundleTypeExtensions),
-    ['odtv', 'opendesign-tv.zip', 'opentv.zip']);
-  assert.equal(await readFile(path.join(contents, 'MacOS', 'OpenTV'), 'utf8'), 'Electron');
+    ['rainbowtv.zip']);
+  assert.equal(await readFile(path.join(contents, 'MacOS', 'RainbowTV'), 'utf8'), 'Electron');
 
   // SQRLUpdater only permits renaming when the installed filename matches its
   // executable. SQRLInstaller then uses the incoming executable for the target.
   for (const installed of [...BRAND.legacy.macBundleNames.map(name => name.slice(0, -4)), 'Renamed']) {
-    const previous = installed === 'OpenTV' ? 'OpenTV' : info.CFBundleExecutable;
+    const previous = installed === 'RainbowTV' ? 'RainbowTV' : info.CFBundleExecutable;
     const target = installed === previous ? info.CFBundleExecutable : installed;
     assert.equal(target, installed);
   }
@@ -303,7 +305,7 @@ test('Mac DMG and updater preserve both installed paths and the pre-launch MCP c
     const helper = path.join(contents, 'Frameworks', name + '.app', 'Contents');
     const plist = await parsePlistFile(path.join(helper, 'Info.plist'));
     assert.equal(plist.CFBundleExecutable, name);
-    assert.equal(plist.CFBundleIdentifier, 'io.opentv.desktop.helper' + (name !== CURRENT_MAC_HELPER ? '.legacy' : ''));
+    assert.equal(plist.CFBundleIdentifier, 'com.rainbowai.rainbowtv.helper' + (name !== CURRENT_MAC_HELPER ? '.legacy' : ''));
     assert.equal(await readFile(path.join(helper, 'MacOS', name), 'utf8'), 'Electron Helper');
   }
 });
@@ -324,7 +326,7 @@ test('switching the bundle back to OpenTV preserves the primary Helper and rever
     await copyFile(path.join(import.meta.dirname, file), path.join(scripts, file));
   }
   const config = structuredClone(require('../../shared/brand.json'));
-  config.internal.macBundleBaseName = config.brand.displayName = 'OpenTV';
+  config.internal.macExecutableName = config.internal.macBundleBaseName = config.brand.displayName = 'OpenTV';
   await writeFile(path.join(shared, 'brand.json'), JSON.stringify(config));
   const { productName } = require(path.join(scripts, 'channel.cjs'))();
   const { macHelperNames, isLegacyMacHelper } = require(path.join(shared, 'mac-helpers.ts'));
@@ -337,7 +339,7 @@ test('switching the bundle back to OpenTV preserves the primary Helper and rever
   const contents = name => path.join(frameworks, name + '.app', 'Contents');
   const binary = name => path.join(contents(name), 'MacOS', name);
   const plist = name => path.join(contents(name), 'Info.plist');
-  const original = { CFBundleExecutable: current, CFBundleIdentifier: 'io.opentv.desktop.helper' };
+  const original = { CFBundleExecutable: current, CFBundleIdentifier: 'com.rainbowai.rainbowtv.helper' };
   await mkdir(path.dirname(binary(current)), { recursive: true });
   await writeFile(binary(current), 'primary');
   await savePlistFile(plist(current), original);
@@ -642,7 +644,7 @@ test('NSIS compiles the x64 space check for paths with spaces and a separate sta
     input: `
       Unicode true
       OutFile "${dir}/space-probe.exe"
-      !define APP_ID io.opentv.desktop
+      !define APP_ID com.rainbowai.rainbowtv
       !define APP_FILENAME OpenTV
       !define INSTALL_REGISTRY_KEY "Software\\Test"
       !define APP_EXECUTABLE_FILENAME OpenTV.exe
@@ -706,7 +708,7 @@ test('NSIS removes only the previous owner’s full command on a scope switch or
 
 test('NSIS expands matching install and uninstall commands for each channel', t => {
   for (const suffix of ['', '-candidate']) {
-    const id = suffix ? 'io.opentv.desktop.candidate' : 'io.opentv.desktop';
+    const id = suffix ? 'com.rainbowai.rainbowtv.candidate' : 'com.rainbowai.rainbowtv';
     const result = spawnSync('makensis', ['-PPO', '-'], {
       cwd: path.join(import.meta.dirname, '../build'), encoding: 'utf8',
       input: `
@@ -728,7 +730,7 @@ test('NSIS expands matching install and uninstall commands for each channel', t 
     assert.ok(result.stdout.includes(`"URL:${BRAND.displayName}"`));
     assert.ok(result.stdout.includes(`"URL:${BRAND.displayName} Update"`));
     const deletes = result.stdout.match(/^DeleteRegKey .+$/gm);
-    const keys = ['opendesign-tv', 'opentv-update'].map(name => `Software\\Classes\\${name}${suffix}`);
+    const keys = ['rainbowtv', 'rainbowtv-update'].map(name => `Software\\Classes\\${name}${suffix}`);
     assert.deepEqual(deletes, ['HKCU', 'SHELL_CONTEXT'].flatMap(hive =>
       keys.map(key => `DeleteRegKey ${hive} "${key}"`)));
     for (const directory of ['$previousUserInstall', '$INSTDIR']) {
@@ -744,7 +746,7 @@ test('NSIS cleanup targets the packaged entry only for actual uninstalls and has
   const uninstall = hook.split('!macro customUnInstall');
   assert.equal(uninstall.length, 2, 'NSIS requires a single uninstall hook');
   const macro = uninstall[1].split('!macroend')[0];
-  const stable = macro.split('!if "${APP_ID}" == "io.opentv.desktop"')[1]?.split('!endif')[0];
+  const stable = macro.split('!if "${APP_ID}" == "${BRAND_APP_ID}"')[1]?.split('!endif')[0];
   assert.ok(stable?.includes('cleanup-cli.mjs'), 'only stable may undo automatic MCP setup');
   assert.match(macro, /\$\{IfNot\} \$\{isUpdated\}[\s\S]+nsExec::Exec \/TIMEOUT=30000/);
   assert.ok(macro.includes('ELECTRON_RUN_AS_NODE'));

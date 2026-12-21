@@ -114,3 +114,8 @@ test('multimodal and text model IDs resolve to expected vendor brand marks', () 
     assertBrandFileExists(resolved, `model:${modelId}`);
   }
 });
+
+test('generated favicon matches the shared rainbow mark for native and account surfaces', () => {
+  assert.equal(fs.readFileSync('web/public/favicon.svg', 'utf8'), fs.readFileSync('shared/brand-mark.svg', 'utf8'));
+  assert.equal(BRAND_ICON_SPECS.opendesign.symbol, BRAND_ICON_SPECS.opentv.symbol);
+});

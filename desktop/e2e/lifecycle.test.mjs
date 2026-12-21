@@ -26,7 +26,7 @@ for (const [apiEnv, channel, isolated] of [
   test(`installed ${apiEnv} API / ${channel} channel seeds the profile read at startup`, async t => {
     const home = await workspace(t);
     const { config, runtime } = profilePaths(home, apiEnv, channel);
-    const root = join(home, '.opentv');
+    const root = join(home, '.rainbowtv');
     const profile = isolated && join(root, 'desktop-candidate', isolated);
     assert.equal(runtime, join(profile ?? root, 'runtime.json'));
     assert.equal(config, join(profile ?? home, 'config.json'));
@@ -216,12 +216,12 @@ test('quit verifies the staged NSIS payload against the candidate, including pat
   const { digest } = await import('./feed.mjs');
   const root = await workspace(t);
   const local = join(root, '安装 测试');
-  const pending = join(local, '@opentvdesktop-updater', 'pending');
+  const pending = join(local, '@rainbowtvdesktop-updater', 'pending');
   const name = 'OpenDesign-TV-0.1.4-win-x64-setup.exe';
   const path = join(pending, name);
   await mkdir(pending, { recursive: true });
   await mkdir(join(root, 'resources'));
-  await writeFile(join(root, 'resources', 'app-update.yml'), "updaterCacheDirName: '@opentvdesktop-updater'");
+  await writeFile(join(root, 'resources', 'app-update.yml'), "updaterCacheDirName: '@rainbowtvdesktop-updater'");
   await writeFile(path, 'candidate');
   const sha512 = await digest(path, 'sha512', 'base64');
   const info = join(pending, 'update-info.json');
@@ -332,7 +332,7 @@ test('legacy background quit requires ShipIt to target this installation and can
   const update = join(root, 'new candidate.app');
   const request = {
     targetBundleURL: pathToFileURL(target).href + '/', updateBundleURL: pathToFileURL(update).href,
-    launchAfterInstallation: false, bundleIdentifier: 'io.opentv.desktop',
+    launchAfterInstallation: false, bundleIdentifier: 'com.rainbowai.rainbowtv',
   };
   const version = path => { assert.equal(path, update); return '0.1.4'; };
   verifyShipIt(request, target, '0.1.4', version);
@@ -364,7 +364,7 @@ test('Windows upgrade preflight rejects the actual roaming OpenTV profile before
     assert.ok(args.at(-1).includes("[Environment]::GetFolderPath('ApplicationData')"));
     return roaming + '\r\n';
   };
-  await mkdir(join(roaming, 'OpenTV Test'), { recursive: true });
+  await mkdir(join(roaming, 'RainbowTV Test'), { recursive: true });
   checkWindowsUser(lookup);
   await mkdir(join(roaming, 'OpenTV'));
   await writeFile(join(roaming, 'OpenTV', 'Preferences'), '{}');

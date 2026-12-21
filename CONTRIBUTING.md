@@ -1,9 +1,9 @@
 # Contributing to OpenTV
 
-Thank you for your interest in contributing to **OpenTV** (`nexu-io/opentv`)! Whether you are fixing a bug, adding a model provider, publishing a director skill or template, or polishing the UI, this guide covers everything you need to get started and pass CI smoothly.
+Thank you for your interest in contributing to **RainbowTV** (`dabaiyaya211/Rainbow-TV`)! Whether you are fixing a bug, adding a model provider, publishing a director skill or template, or polishing the UI, this guide covers everything you need to get started and pass CI smoothly.
 
 Before opening an issue or pull request:
-- Search [existing issues](https://github.com/nexu-io/opentv/issues) and open PRs first. Discuss larger architectural changes in an issue or on [Discord](https://discord.com/invite/M7NnHS9gNa) before investing heavy implementation time.
+- Search [existing issues](https://github.com/dabaiyaya211/Rainbow-TV/issues) and open PRs first. Discuss larger architectural changes in an issue before investing heavy implementation time.
 - Report security vulnerabilities privately via [SECURITY.md](SECURITY.md) rather than a public issue.
 - Follow our [Code of Conduct](CODE_OF_CONDUCT.md).
 
@@ -22,8 +22,8 @@ Before opening an issue or pull request:
 Fork the repository, clone your fork, and create a topic branch from the latest `main`:
 
 ```sh
-git clone https://github.com/<your-handle>/opentv.git
-cd opentv
+git clone https://github.com/<your-handle>/Rainbow-TV.git
+cd Rainbow-TV
 git checkout -b fix/my-change
 npm ci --include=optional
 ```

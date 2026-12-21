@@ -105,7 +105,7 @@ export function getClientConfigs(
   const externalNode = resolveExternalNodeRuntime();
   const stdioCommand = `node ${args.map(arg => arg.startsWith('--') ? arg : `"${arg}"`).join(' ')}`;
   const codexEnvBlock = externalNode.env
-    ? `\n\n[mcp_servers.opentv.env]\n${Object.entries(externalNode.env)
+    ? `\n\n[mcp_servers.${BRAND.internal.mcpServerName}.env]\n${Object.entries(externalNode.env)
         .map(([k, v]) => `${JSON.stringify(k)} = ${JSON.stringify(v)}`)
         .join('\n')}`
     : '';
@@ -113,7 +113,7 @@ export function getClientConfigs(
   const claudeStdio = JSON.stringify(
     {
       mcpServers: {
-        opentv: {
+        [BRAND.internal.mcpServerName]: {
           type: 'stdio',
           command: externalNode.command,
           args: [managedLauncherPath],
@@ -126,7 +126,7 @@ export function getClientConfigs(
   const claudeHttp = JSON.stringify(
     {
       mcpServers: {
-        opentv: {
+        [BRAND.internal.mcpServerName]: {
           type: 'http',
           url: endpoint, ...http,
         },
@@ -135,13 +135,13 @@ export function getClientConfigs(
     null, 2,
   );
 
-  const codexStdio = `[mcp_servers.opentv]\ncommand = ${JSON.stringify(externalNode.command)}\nargs = ${JSON.stringify([managedLauncherPath])}\ntool_timeout_sec = ${DEFAULT_MCP_TOOL_TIMEOUT_SEC}${codexEnvBlock}`;
-  const codexHttp = `[mcp_servers.opentv]\nurl = ${JSON.stringify(endpoint)}${auth.Authorization ? '\nhttp_headers = { Authorization = ' + JSON.stringify(auth.Authorization) + ' }' : ''}\ntool_timeout_sec = ${DEFAULT_MCP_TOOL_TIMEOUT_SEC}`;
+  const codexStdio = `[mcp_servers.${BRAND.internal.mcpServerName}]\ncommand = ${JSON.stringify(externalNode.command)}\nargs = ${JSON.stringify([managedLauncherPath])}\ntool_timeout_sec = ${DEFAULT_MCP_TOOL_TIMEOUT_SEC}${codexEnvBlock}`;
+  const codexHttp = `[mcp_servers.${BRAND.internal.mcpServerName}]\nurl = ${JSON.stringify(endpoint)}${auth.Authorization ? '\nhttp_headers = { Authorization = ' + JSON.stringify(auth.Authorization) + ' }' : ''}\ntool_timeout_sec = ${DEFAULT_MCP_TOOL_TIMEOUT_SEC}`;
 
   const agyStdio = JSON.stringify(
     {
       mcpServers: {
-        opentv: {
+        [BRAND.internal.mcpServerName]: {
           command: externalNode.command,
           args: [managedLauncherPath],
           ...(externalNode.env ? { env: externalNode.env } : {}),
@@ -154,7 +154,7 @@ export function getClientConfigs(
   const agyHttp = JSON.stringify(
     {
       mcpServers: {
-        opentv: {
+        [BRAND.internal.mcpServerName]: {
           url: endpoint, ...http,
           timeoutSeconds: DEFAULT_MCP_TOOL_TIMEOUT_SEC,
         },
@@ -174,7 +174,7 @@ export function getClientConfigs(
   const cursorStdio = JSON.stringify(
     {
       mcpServers: {
-        opentv: cursorStdioEntry,
+        [BRAND.internal.mcpServerName]: cursorStdioEntry,
       },
     },
     null, 2,
@@ -182,19 +182,19 @@ export function getClientConfigs(
   const cursorHttp = JSON.stringify(
     {
       mcpServers: {
-        opentv: cursorHttpEntry,
+        [BRAND.internal.mcpServerName]: cursorHttpEntry,
       },
     },
     null,
     2,
   );
-  const cursorStdioDeeplink = buildCursorMcpDeeplink('opentv', cursorStdioEntry);
-  const cursorHttpDeeplink = auth.Authorization ? '' : buildCursorMcpDeeplink('opentv', cursorHttpEntry);
+  const cursorStdioDeeplink = buildCursorMcpDeeplink(BRAND.internal.mcpServerName, cursorStdioEntry);
+  const cursorHttpDeeplink = auth.Authorization ? '' : buildCursorMcpDeeplink(BRAND.internal.mcpServerName, cursorHttpEntry);
 
   const claudeDesktopStdio = JSON.stringify(
     {
       mcpServers: {
-        opentv: cursorStdioEntry,
+        [BRAND.internal.mcpServerName]: cursorStdioEntry,
       },
     },
     null,
@@ -203,7 +203,7 @@ export function getClientConfigs(
   const claudeDesktopHttp = JSON.stringify(
     {
       mcpServers: {
-        opentv: {
+        [BRAND.internal.mcpServerName]: {
           url: endpoint, ...http,
         },
       },
@@ -213,21 +213,21 @@ export function getClientConfigs(
   );
 
   const vscodeStdioEntry = {
-    name: 'opentv',
+    name: BRAND.internal.mcpServerName,
     type: 'stdio',
     command: externalNode.command,
     args: [managedLauncherPath],
     ...(externalNode.env ? { env: externalNode.env } : {}),
   };
   const vscodeHttpEntry = {
-    name: 'opentv',
+    name: BRAND.internal.mcpServerName,
     type: 'http',
     url: endpoint, ...http,
   };
   const vscodeStdio = JSON.stringify(
     {
       servers: {
-        opentv: {
+        [BRAND.internal.mcpServerName]: {
           type: 'stdio',
           command: externalNode.command,
           args: [managedLauncherPath],
@@ -241,7 +241,7 @@ export function getClientConfigs(
   const vscodeHttp = JSON.stringify(
     {
       servers: {
-        opentv: {
+        [BRAND.internal.mcpServerName]: {
           type: 'http',
           url: endpoint, ...http,
         },
@@ -259,13 +259,13 @@ export function getClientConfigs(
         ? '~/.config/Claude/claude_desktop_config.json'
         : '~/Library/Application Support/Claude/claude_desktop_config.json';
 
-  const hermesStdio = stringifyYaml({ mcp_servers: { opentv: {
+  const hermesStdio = stringifyYaml({ mcp_servers: { [BRAND.internal.mcpServerName]: {
     command: externalNode.command, args: [managedLauncherPath], ...(externalNode.env ? { env: externalNode.env } : {}),
   } } });
   const opencodeStdio = JSON.stringify(
     {
       mcp: {
-        opentv: {
+        [BRAND.internal.mcpServerName]: {
           type: 'local',
           command: [externalNode.command, managedLauncherPath],
           ...(externalNode.env ? { environment: externalNode.env } : {}),
@@ -279,7 +279,7 @@ export function getClientConfigs(
   const opencodeHttp = JSON.stringify(
     {
       mcp: {
-        opentv: {
+        [BRAND.internal.mcpServerName]: {
           type: 'remote',
           url: endpoint, ...http,
           enabled: true,
@@ -293,7 +293,7 @@ export function getClientConfigs(
   const workbuddyStdio = JSON.stringify(
     {
       mcpServers: {
-        opentv: {
+        [BRAND.internal.mcpServerName]: {
           command: externalNode.command,
           args: [managedLauncherPath],
           ...(externalNode.env ? { env: externalNode.env } : {}),
@@ -306,7 +306,7 @@ export function getClientConfigs(
   const workbuddyHttp = JSON.stringify(
     {
       mcpServers: {
-        opentv: {
+        [BRAND.internal.mcpServerName]: {
           type: 'http',
           url: endpoint, ...http,
         },
@@ -319,7 +319,7 @@ export function getClientConfigs(
   const deepseekStdio = JSON.stringify(
     {
       mcpServers: {
-        opentv: {
+        [BRAND.internal.mcpServerName]: {
           command: externalNode.command,
           args: [managedLauncherPath],
           ...(externalNode.env ? { env: externalNode.env } : {}),
@@ -333,7 +333,7 @@ export function getClientConfigs(
   const deepseekHttp = JSON.stringify(
     {
       mcpServers: {
-        opentv: {
+        [BRAND.internal.mcpServerName]: {
           type: 'http',
           url: endpoint, ...http,
           toolCallTimeoutMs: DEFAULT_MCP_TOOL_TIMEOUT_SEC * 1000,
@@ -347,7 +347,7 @@ export function getClientConfigs(
   const chatgptStdio = JSON.stringify(
     {
       mcpServers: {
-        opentv: {
+        [BRAND.internal.mcpServerName]: {
           command: externalNode.command,
           args: [managedLauncherPath],
           ...(externalNode.env ? { env: externalNode.env } : {}),
@@ -360,7 +360,7 @@ export function getClientConfigs(
   const chatgptHttp = JSON.stringify(
     {
       mcpServers: {
-        opentv: {
+        [BRAND.internal.mcpServerName]: {
           type: 'http',
           url: endpoint, ...http,
           tool_timeout_sec: DEFAULT_MCP_TOOL_TIMEOUT_SEC,
@@ -506,7 +506,7 @@ export function getClientConfigs(
       supportsOneClickSetup: true,
       configText: hermesStdio,
       stdioConfigText: hermesStdio,
-      httpConfigText: stringifyYaml({ mcp_servers: { opentv: { url: endpoint, ...http } } }),
+      httpConfigText: stringifyYaml({ mcp_servers: { [BRAND.internal.mcpServerName]: { url: endpoint, ...http } } }),
     },
     {
       id: 'opencode',

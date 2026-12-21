@@ -9,7 +9,7 @@ import { importProjectZip } from '../server/projects/archive.ts';
 import { ProjectStore } from '../server/projects/store.ts';
 
 const root = join(import.meta.dirname, '..');
-const readmes = ['README.md', 'README.zh-CN.md', 'README.ja.md', 'README.ko.md'];
+const readmes = ['README.zh-CN.md', 'README.ja.md', 'README.ko.md'];
 
 test('the contributor guide clones the current fork and enters its default directory', async () => {
   const guide = await readFile(join(root, 'CONTRIBUTING.md'), 'utf8');
@@ -18,24 +18,12 @@ test('the contributor guide clones the current fork and enters its default direc
   assert.deepEqual(commands, [`git clone https://github.com/<your-handle>/${repo}.git`, `cd ${repo}`]);
 });
 
-test('each Quick Start links to stable desktop installers before the GitHub fallback', async () => {
-  const base = 'https://releases.open-design.ai/opentv/desktop/stable/latest/';
-  const releases = `https://github.com/${BRAND.repositorySlug}/releases`;
-  for (const file of readmes) {
-    const markdown = await readFile(join(root, file), 'utf8');
-    const quickStart = markdown.split('<a id="quick-start"></a>')[1]?.split('```sh')[0] ?? '';
-    const links = [...quickStart.matchAll(/\[([^\]]+)\]\((https:\/\/[^)]+)\)/g)]
-      .filter(([, , url]) => url.startsWith(base) || url.startsWith(releases));
-    assert.deepEqual(links.map(([, , url]) => url), [
-      base + BRAND.artifactPrefix + '-mac-arm64.dmg',
-      base + BRAND.artifactPrefix + '-mac-x64.dmg',
-      base + BRAND.artifactPrefix + '-win-x64-setup.exe',
-      releases,
-    ], file);
-    assert.match(links[0][1], /Apple/, file);
-    assert.match(links[1][1], /Intel/, file);
-    assert.match(links[2][1], /Windows/, file);
-  }
+test('the fork points to its own build guide, not upstream installers', async () => {
+  const markdown = await readFile(join(root, 'README.md'), 'utf8');
+  assert.ok(markdown.startsWith('# ' + BRAND.displayName + '\n'));
+  assert.match(markdown, /docs\/rainbow\/BUILD_WINDOWS\.md/);
+  assert.match(markdown, /OpenTV.*Apache-2\.0/);
+  assert.doesNotMatch(markdown, /releases\.open-design\.ai|nexu-io|opendesign\.tv|discord\.com/);
 });
 
 test('all localized READMEs cover the published MCP tools and resources', async () => {

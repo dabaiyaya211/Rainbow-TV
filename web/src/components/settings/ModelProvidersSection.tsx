@@ -414,7 +414,7 @@ export function ModelProvidersSection() {
   const isFiltering = Boolean(modelQuery.trim() || modality !== 'all');
   const emptyModels = () => {
     if (!activeProvider) return null;
-    if (signedOut) return isZh ? '请先登录 OpenDesign，再同步模型。' : 'Sign in to OpenDesign to sync models.';
+    if (signedOut) return isZh ? `请先登录 ${BRAND.accountName} 账户，再同步模型。` : `Sign in to ${BRAND.accountName} to sync models.`;
     if (loadingModels) return isZh ? '正在同步模型列表…' : 'Syncing models…';
     if (isFiltering && providerModels.length > 0) {
       if (!modelQuery.trim() && activeProviderWarnings.some(w =>
@@ -675,7 +675,7 @@ export function ModelProvidersSection() {
                                   : `Balance ${formatUsd(accountStatus.billing.balanceUsd)}`
                                 : undefined;
                               return [
-                                accountStatus.email || accountStatus.displayName || 'OpenDesign',
+                                accountStatus.email || accountStatus.displayName || BRAND.accountName,
                                 scopeText,
                                 balText,
                               ]
@@ -683,8 +683,8 @@ export function ModelProvidersSection() {
                                 .join(' · ');
                             })()
                           : isZh
-                            ? '登录 OpenDesign 账号后自动解锁全套文本、图片、视频与音频模型'
-                            : 'Sign in with OpenDesign to use all text, image, video, and audio models automatically'
+                            ? `登录 ${BRAND.accountName} 账户后自动解锁全套文本、图片、视频与音频模型`
+                            : `Sign in with ${BRAND.accountName} to use all text, image, video, and audio models automatically`
                         : activeProvider.notes || activeProvider.id}
                     </p>
                     {textTarget && (

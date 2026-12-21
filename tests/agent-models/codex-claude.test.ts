@@ -45,7 +45,7 @@ async function switchOn(ctx: AgentContext, adapter: AgentAdapter, file: string, 
   assert.ok((await ctx.readText(file)) === input);
   const verify = async () => (await adapter.verify(ctx, target)).ok;
   await enable(ctx.home, adapter.id, target.model, plan, target.apiKey, signature, verify);
-  const state = await readFile(path.join(ctx.home, '.opentv', 'agent-models', 'state.json'), 'utf8');
+  const state = await readFile(path.join(ctx.home, '.rainbowtv', 'agent-models', 'state.json'), 'utf8');
   for (const key of [target.apiKey, old].filter(Boolean)) {
     assert.ok(!JSON.stringify(files).includes(key) && !state.includes(key));
   }
@@ -209,7 +209,7 @@ test('missing token backup leaves the entire file intact and permits a later ret
   const switched = await switchOn(ctx, codex, file, input, old);
   const edited = switched + '\n[mcp_servers.mine]\ncommand = "keep"\n';
   await writeFile(file, edited);
-  const dir = path.join(ctx.home, '.opentv', 'agent-models');
+  const dir = path.join(ctx.home, '.rainbowtv', 'agent-models');
   const state = JSON.parse(await readFile(path.join(dir, 'state.json'), 'utf8'));
   const snapshot = path.join(dir, 'backups', state.agents.codex.files[0].baseline);
   await rm(snapshot);

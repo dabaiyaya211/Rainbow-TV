@@ -130,7 +130,7 @@ test('all five adapters round trip over the local server and preserve independen
         const output = await readFile(file, 'utf8');
         assert.ok(output.includes(runtimeKey) && !output.includes(controlKey));
         assert.ok(!Object.values(previousKeys).some(key => output.includes(key)));
-        const state = await readFile(path.join(home, '.opentv', 'agent-models', 'state.json'), 'utf8');
+        const state = await readFile(path.join(home, '.rainbowtv', 'agent-models', 'state.json'), 'utf8');
         assert.ok(!secrets.some(key => state.includes(key)));
         if (edited) {
           const updated = output.replace('before', 'after');

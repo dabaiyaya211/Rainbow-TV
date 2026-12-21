@@ -1,3 +1,4 @@
+import { BRAND } from '../shared/brand.ts';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -6,5 +7,5 @@ import path from 'node:path';
 // existing setup elsewhere; there is no other built-in location.
 export function resolveOpenSkydiveHome(env: NodeJS.ProcessEnv = process.env, home = os.homedir()): string {
   const explicit = env.OPENTV_OPENSKYDIVE_HOME?.trim();
-  return explicit ? path.resolve(explicit) : path.join(home, '.opentv', 'openskydive');
+  return explicit ? path.resolve(explicit) : path.join(home, BRAND.internal.homeDirName, 'openskydive');
 }

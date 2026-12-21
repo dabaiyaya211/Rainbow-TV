@@ -131,12 +131,12 @@ test('output keeps only known Error codes and detects the listening line inside 
 test('a candidate session closes against its original prerelease version', async t => {
   const { sessionHealth } = await import('../desktop/src/sentry-session.ts');
   const dir = fixture(t);
-  const release = 'opendesign-tv-desktop@0.1.3-rc.1';
+  const release = 'rainbowtv-desktop@0.1.3-rc.1';
   const first = sessionHealth(dir, release, 'candidate-prod', () => {});
   first.start(() => false);
   first.end();
   const events: object[] = [];
-  sessionHealth(dir, 'opendesign-tv-desktop@0.1.3', 'candidate-prod', item => events.push(item)).start(() => false);
+  sessionHealth(dir, 'rainbowtv-desktop@0.1.3', 'candidate-prod', item => events.push(item)).start(() => false);
   assert.equal(events.length, 2);
   assert.partialDeepStrictEqual(events[0], { status: 'exited', attrs: { release } });
 });
@@ -144,7 +144,7 @@ test('a candidate session closes against its original prerelease version', async
 test('release health reports the saved session duration in seconds, including after upgrade', async t => {
   const { sessionHealth } = await import('../desktop/src/sentry-session.ts');
   const dir = fixture(t);
-  const release = 'opendesign-tv-desktop@0.1.3-test.3';
+  const release = 'rainbowtv-desktop@0.1.3-test.3';
   const file = join(dir, 'session.json');
   for (const [end, duration] of [[1250, 1.25], [-100, 0]]) {
     writeFileSync(file, JSON.stringify({

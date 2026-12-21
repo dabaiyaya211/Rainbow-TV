@@ -110,7 +110,7 @@ test('NSIS can request the older blockmap even for a release that shipped only a
   await writeFile(join(dir, 'latest.yml'), JSON.stringify({ version: '0.1.4', files: [file] }));
   const feed = await serveUpdate(dir, '0.1.2', { platform: 'win32', oldDirectory: dir, work: dir });
   t.after(() => feed.close());
-  const response = await fetch(feed.url + '0.1.2/' + old + '.blockmap');
+  const response = await fetch(feed.url + '0.1.2/' + old.replace('OpenDesign-TV', BRAND.internal.updateFeedCompatArtifactPrefix) + '.blockmap');
   assert.equal(response.status, 200);
   const map = JSON.parse(gunzipSync(await response.arrayBuffer()));
   assert.deepEqual(map.files[0].sizes, [8]);
@@ -120,7 +120,7 @@ test('NSIS can request the older blockmap even for a release that shipped only a
   const published = await serveUpdate(dir, '0.1.2', { platform: 'win32', oldDirectory: dir });
   t.after(() => published.close());
   assert.equal(published.requireRanges, true);
-  assert.equal(await (await fetch(published.url + '0.1.2/' + old + '.blockmap')).text(), 'published map');
+  assert.equal(await (await fetch(published.url + '0.1.2/' + old.replace('OpenDesign-TV', BRAND.internal.updateFeedCompatArtifactPrefix) + '.blockmap')).text(), 'published map');
 });
 
 test('a full installer sent as HTTP 206 is not evidence of differential reuse', async t => {
@@ -181,7 +181,7 @@ for (const [previous, version, compat, oldPrefix, served] of [
     const feed = await serveUpdate(dir, previous, options);
     t.after(() => feed.close());
     const info = await (await fetch(feed.url + 'latest-mac.yml')).json();
-    assert.equal(info.path, `${version}/${served}-${version}-mac-arm64.zip`);
+    assert.equal(info.path, `${version}/${served === 'OpenDesign-TV' ? BRAND.internal.updateFeedCompatArtifactPrefix : served}-${version}-mac-arm64.zip`);
     assert.equal(info.files[0].url, info.path);
     const url = feed.url + info.path;
     assert.equal(await (await fetch(url)).text(), 'payload');
@@ -206,6 +206,6 @@ test('a new artifact prefix supports both the candidate and baseline blockmap', 
   const feed = await serveUpdate(dir, '0.1.4', { platform: 'darwin', arch: 'arm64', oldDirectory: dir, compat: true });
   t.after(() => feed.close());
   const info = await (await fetch(feed.url + 'latest-mac.yml')).json();
-  assert.equal(info.path, '0.1.5/OpenDesign-TV-0.1.5-mac-arm64.zip');
+  assert.equal(info.path, `0.1.5/${BRAND.internal.updateFeedCompatArtifactPrefix}-0.1.5-mac-arm64.zip`);
   assert.equal(await (await fetch(feed.url + info.path.replaceAll('0.1.5', '0.1.4') + '.blockmap')).text(), 'old');
 });

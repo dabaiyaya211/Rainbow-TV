@@ -103,4 +103,4 @@ Step 'Done'
 Get-ChildItem (Join-Path $Repo 'desktop\release') -File -ErrorAction SilentlyContinue |
   Where-Object { $_.Extension -in '.exe', '.blockmap', '.yml' } |
   ForEach-Object { '{0,-60} {1,10:N1} MB' -f $_.Name, ($_.Length / 1MB) }
-Write-Host 'Unpacked app: desktop\release\win-unpacked\OpenTV.exe'
+Write-Host 'Unpacked app: desktop\release\win-unpacked\RainbowTV.exe'

@@ -1,3 +1,4 @@
+import { useI18n } from '@/store/useI18n';
 import React from 'react';
 import RiArrowRightUpLine from 'open-design-ui/icons/arrow-right-up-line';
 import RiCheckLine from 'open-design-ui/icons/check-line';
@@ -67,6 +68,7 @@ export const DockModelPickerContent: React.FC<DockModelPickerContentProps> = ({
   onOpenLocalH3Settings,
   onOpenLocalAgentsSettings,
 }) => {
+  const t = useI18n();
   const renderModelRow = (m: ModelDescriptor) => {
     const available = isModelAvailable(m);
     const active = available && (m === currentModel || (currentModel !== undefined && modelKey(m) === modelKey(currentModel)));
@@ -230,10 +232,10 @@ export const DockModelPickerContent: React.FC<DockModelPickerContentProps> = ({
         <div className="otv-seg-tabs">
           {(
             [
-              { id: 'text', label: isZh ? '文本' : 'Text' },
-              { id: 'image', label: isZh ? '图片' : 'Image' },
-              { id: 'video', label: isZh ? '视频' : 'Video' },
-              { id: 'audio', label: isZh ? '音频' : 'Audio' },
+              { id: 'text', label: t.modelTabs.text },
+              { id: 'image', label: t.modelTabs.image },
+              { id: 'video', label: t.modelTabs.video },
+              { id: 'audio', label: t.modelTabs.audio },
             ] as const
           ).map((m) => (
             <Button
@@ -274,7 +276,7 @@ export const DockModelPickerContent: React.FC<DockModelPickerContentProps> = ({
             icon={<RiLoginBoxLine size={11} aria-hidden="true" />}
             onClick={onSignIn}
           >
-            <span>{isZh ? '登录 OpenDesign' : 'Sign in'}</span>
+            <span>{t.app.signIn}</span>
           </Button>
         </div>
       )}

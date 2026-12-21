@@ -1,5 +1,5 @@
+import { OpenTvMark } from '../common/OpenTvMark';
 import { mcpConfigPreview } from '../../utils/mcpConfigPreview';
-import { OPENTV_GITHUB_REPOSITORY } from '../../utils/githubRepository';
 import { BRAND } from '@shared/brand';
 import { TelemetrySettings } from './TelemetrySettings';
 import { UpdateStatusLine } from '../updates/UpdateStatusLine';
@@ -8,9 +8,8 @@ import { BUILD_VERSION } from '@shared/app-version';
 import { API_ENV } from '@shared/api-environment';
 import { apiEnvironment, appUpdates, diagnostics, getHost } from '../../host';
 import { desktopAppVersion } from './desktopVersion';
-import { CommunityChat } from '../common/CommunityChat';
 import { ConfirmBillingWorkspace } from '../common/ConfirmBillingWorkspace';
-import { SHOW_ONLINE_BILLING, SHOW_THIRD_PARTY_KEY_ENTRIES } from '../../../../shared/rainbow-config.ts';
+import { SHOW_THIRD_PARTY_KEY_ENTRIES } from '../../../../shared/rainbow-config.ts';
 import { WorkspaceBillingActions } from '../common/WorkspaceBillingActions';
 import { useScopedTimeout } from '../common/useScopedTimeout';
 import { useEffect, useMemo, useState } from 'react';
@@ -264,8 +263,8 @@ export function SettingsCenter() {
               <h1 className="otv-sc-page-title">{isZh ? '账号' : 'Account'}</h1>
               <p className="otv-sc-page-desc">
                 {isZh
-                  ? '登录 OpenDesign 账号后，可一键使用所有内置 Agent 与多模态模型，并同步个人或团队工作区余额；不登录也可完全使用本地 BYOK 供应商。'
-                  : 'Sign in with OpenDesign to unlock cloud Agents, multimodal models, and personal or team workspace balances, or stay local with your own API keys.'}
+                  ? `登录 ${BRAND.accountName} 账户后，可一键使用所有内置 Agent 与多模态模型，并同步个人或团队工作区余额；不登录也可完全使用本地 BYOK 供应商。`
+                  : `Sign in with ${BRAND.accountName} to unlock cloud Agents, multimodal models, and personal or team workspace balances, or stay local with your own API keys.`}
               </p>
             </div>
 
@@ -286,12 +285,12 @@ export function SettingsCenter() {
                     <div className="otv-sc-detail-title-row">
                       <span className="otv-sc-row-label">
                         {accountStatus?.signedIn
-                          ? accountStatus.displayName || accountStatus.email || 'OpenDesign User'
+                          ? accountStatus.displayName || accountStatus.email || `${BRAND.accountName} User`
                           : loginPolling
                             ? (isZh ? '正在同步登录状态…' : 'Checking sign-in status…')
                             : accountStatus?.reauthRequired
                               ? (isZh ? '授权已失效，请重新登录' : 'Authorization expired. Sign in again.')
-                              : (isZh ? '未登录 OpenDesign' : 'Not signed in')}
+                              : (isZh ? `未登录 ${BRAND.accountName} 账户` : 'Not signed in')}
                       </span>
                       <span
                         className={
@@ -320,8 +319,8 @@ export function SettingsCenter() {
                         : loginIncomplete
                           ? (isZh ? '登录未完成，请重试。' : 'Sign-in incomplete. Please try again.')
                           : isZh
-                            ? '使用 OpenDesign 浏览器授权（无需手动复制 API Key）'
-                            : 'Authorize in your browser via OpenDesign OAuth without managing API keys.'}
+                            ? `使用 ${BRAND.accountName} 浏览器授权（无需手动复制 API Key）`
+                            : `Authorize in your browser via ${BRAND.accountName} OAuth without managing API keys.`}
                     </div>
                   </div>
                 </div>
@@ -378,7 +377,7 @@ export function SettingsCenter() {
                       icon={accountBusy ? undefined : <RiLoginBoxLine size={13} aria-hidden="true" />}
                       onClick={() => void handleAccountLogin()}
                     >
-                      <span>{isZh ? '登录 OpenDesign' : 'Sign in'}</span>
+                      <span>{isZh ? `登录 ${BRAND.accountName} 账户` : 'Sign in'}</span>
                     </Button>
                   )}
                 </div>
@@ -405,11 +404,11 @@ export function SettingsCenter() {
                     <div className="otv-sc-row-desc">
                       {accountStatus.workspaceConfirmationRequired ? <ConfirmBillingWorkspace disabled={accountBusy} /> : scope.isTeam
                         ? isZh
-                          ? `当前所有 OpenDesign 生成与模型权限均归属团队工作区「${scope.displayName}」，独立于个人空间余额。`
-                          : `OpenDesign generations and model access are billed to team workspace “${scope.displayName}”, separate from personal balance.`
+                          ? `当前所有 ${BRAND.accountName} 生成与模型权限均归属团队工作区「${scope.displayName}」，独立于个人空间余额。`
+                          : `${BRAND.accountName} generations and model access are billed to team workspace “${scope.displayName}”, separate from personal balance.`
                         : workspaces.some((w) => w.workspaceType === 'team')
                           ? isZh
-                            ? '当前使用个人空间余额；若已在 OpenDesign 网页端切换到团队工作区，可在此直接选择并同步余额与模型。'
+                            ? `当前使用个人空间余额；若已在 ${BRAND.accountName} 网页端切换到团队工作区，可在此直接选择并同步余额与模型。`
                             : 'Currently using your personal workspace. Switch to any team workspace here to sync its balance and models.'
                           : isZh
                             ? '当前使用个人空间余额；如新加入团队工作区，可点击上方「刷新」同步列表。'
@@ -535,48 +534,11 @@ export function SettingsCenter() {
                           ? `团队 · ${scope.displayName}`
                           : `Team · ${scope.displayName}`
                         : isZh
-                          ? 'OpenDesign 云端余额'
-                          : 'OpenDesign cloud balance'}
+                          ? `${BRAND.accountName} 云端余额`
+                          : `${BRAND.accountName} cloud balance`}
                     </span>
                   </div>
                 </div>
-              )}
-
-              {SHOW_ONLINE_BILLING && standalone && (!accountStatus?.signedIn || pricing) && (
-              <div className="otv-sc-row">
-                <div className="otv-sc-row-info">
-                  <div className="otv-sc-row-label">
-                    {isZh ? 'OpenDesign Go 控制台' : 'OpenDesign Go Console'}
-                  </div>
-                  <div className="otv-sc-row-desc">
-                    {isZh
-                      ? '前往官网查看账号额度、云端积分与会员套餐方案'
-                      : 'Open OpenDesign Go to view account quotas, cloud credits, and subscription plans.'}
-                  </div>
-                </div>
-                <WorkspaceBillingActions>
-                  <AttributedOutboundLink
-                    targetKind={accountStatus?.signedIn ? 'billing_plan' : 'go'}
-                    hookId="settings_account_console"
-                    area="settings_account"
-                    element={accountStatus?.signedIn ? 'open_console' : 'open_go'}
-                    variant="secondary"
-                    size="sm"
-                    testId="settings-opendesign-go-link"
-                    icon={<RiArrowRightUpLine size={13} aria-hidden="true" />}
-                  >
-                    <span>
-                      {accountStatus?.signedIn
-                        ? isZh
-                          ? '管理套餐与积分'
-                          : 'Manage billing'
-                        : isZh
-                          ? '访问 OpenDesign Go'
-                          : 'Open OpenDesign Go'}
-                    </span>
-                  </AttributedOutboundLink>
-                </WorkspaceBillingActions>
-              </div>
               )}
 
               {SHOW_THIRD_PARTY_KEY_ENTRIES && (
@@ -585,8 +547,8 @@ export function SettingsCenter() {
                   <div className="otv-sc-row-label">{isZh ? '模型供应商' : 'Model providers'}</div>
                   <div className="otv-sc-row-desc">
                     {isZh
-                      ? '查看官方账号模型或配置 AtlasCloud / fal.ai / OpenRouter 等自定义供应商'
-                      : 'Manage OpenDesign cloud models alongside your own AtlasCloud, fal.ai, and OpenRouter keys.'}
+                      ? `查看 ${BRAND.accountName} 账户模型或配置 AtlasCloud / fal.ai / OpenRouter 等自定义供应商`
+                      : `Manage ${BRAND.accountName} cloud models alongside your own AtlasCloud, fal.ai, and OpenRouter keys.`}
                   </div>
                 </div>
                 <Button
@@ -610,7 +572,7 @@ export function SettingsCenter() {
       const usageHeadline = !accountStatus
         ? pendingPlanLabel(isZh)
         : accountStatus.signedIn
-          ? `${plan ? `OpenDesign ${plan}` : pendingPlanLabel(isZh)} · ${scope.displayName}`
+          ? `${plan ? `${BRAND.accountName} ${plan}` : pendingPlanLabel(isZh)} · ${scope.displayName}`
           : isZh
             ? `${BRAND.displayName} 开源社区版`
             : `${BRAND.displayName} Open Source`;
@@ -620,11 +582,11 @@ export function SettingsCenter() {
             ? `当前计费工作区：${scope.kindLabel}「${scope.displayName}」· 云端可用余额 ${formatUsd(accountStatus.billing.balanceUsd)}（下方本地项目估算花费独立统计）。`
             : `Active billing scope: ${scope.kindLabel} “${scope.displayName}” · Cloud balance ${formatUsd(accountStatus.billing.balanceUsd)} (tracked separately from local project estimates below).`
           : isZh
-            ? `已连接 ${accountStatus.email ?? 'OpenDesign'}（${scope.kindLabel}），点击下方刷新同步最新云端余额。`
-            : `Connected as ${accountStatus.email ?? 'OpenDesign'} (${scope.kindLabel}). Refresh below to sync cloud balance.`
+            ? `已连接 ${accountStatus.email ?? BRAND.accountName}（${scope.kindLabel}），点击下方刷新同步最新云端余额。`
+            : `Connected as ${accountStatus.email ?? BRAND.accountName} (${scope.kindLabel}). Refresh below to sync cloud balance.`
         : isZh
-          ? '本地无限画布、MCP 与 BYOK 永久免费；升级 OpenDesign 会员可享 365 天无限额度与高速队列。'
-          : 'Local canvas, MCP, and BYOK are free forever. Upgrade to OpenDesign for unlimited flagship quotas.';
+          ? `本地无限画布、MCP 与 BYOK 永久免费；升级 ${BRAND.accountName} 会员可享 365 天无限额度与高速队列。`
+          : `Local canvas, MCP, and BYOK are free forever. Upgrade to ${BRAND.accountName} for unlimited flagship quotas.`;
 
       return (
         <div className="otv-sc-page">
@@ -870,7 +832,7 @@ export function SettingsCenter() {
                       }}
                       options={list.map((m) => {
                         const available = isModelAvailable(m);
-                        const source = m.providerKind === 'opendesign-account' ? 'OpenDesign' : m.providerId;
+                        const source = m.providerKind === 'opendesign-account' ? BRAND.accountName : m.providerId;
                         const reason = m.disabledReason || m.unavailableReason;
                         const status = available ? '' : isZh ? ' · 不可用' : ' · Unavailable';
                         return {
@@ -1416,7 +1378,7 @@ export function SettingsCenter() {
                 <div className="otv-sc-row-info">
                   <div className="otv-sc-row-label">{isZh ? '本地项目目录' : 'Local projects directory'}</div>
                   <div className="otv-sc-row-desc" style={{ fontFamily: 'var(--otv-font-mono)' }}>
-                    {health?.projectsDir || '~/.opentv/projects'}
+                    {health?.projectsDir || `~/${BRAND.internal.defaultProjectsDirName}`}
                   </div>
                 </div>
               </div>
@@ -1461,39 +1423,11 @@ export function SettingsCenter() {
             <div className="otv-sc-page-header">
               <h1 className="otv-sc-page-title">{isZh ? '帮助' : 'Help'}</h1>
               <p className="otv-sc-page-desc">
-                {isZh ? '文档、问题排查与社区支持入口。' : 'Documentation, troubleshooting, and community support.'}
+                {isZh ? '查看日志与排查问题。' : 'Logs and troubleshooting.'}
               </p>
             </div>
 
             <div className="otv-sc-card">
-              {[
-                {
-                  href: `${OPENTV_GITHUB_REPOSITORY}#readme`,
-                  label: isZh ? `${BRAND.displayName} 使用指南与案例` : `${BRAND.displayName} Guide & Examples`,
-                  description: isZh ? '了解短剧/漫剧无限画布管线、1/10 成本模型选型与 MCP 接入方式' : 'Learn infinite-canvas drama pipelines, 1/10th-cost model routing, and MCP setup.',
-                },
-                {
-                  href: `${OPENTV_GITHUB_REPOSITORY}/issues`,
-                  label: isZh ? '提交 Issue / 反馈建议' : 'Report an issue',
-                  description: isZh ? '在 GitHub 上提交 Bug 报告或新模型适配需求' : 'File a bug report or request new multimodal model integrations on GitHub.',
-                },
-              ].map(({ href, label, description }) => (
-                <a key={href} href={href} target="_blank" rel="noreferrer"
-                  className="otv-sc-row"
-                  style={{ textDecoration: 'none', color: 'inherit' }}
-                >
-                  <div className="otv-sc-row-info">
-                    <div className="otv-sc-row-label">{label}</div>
-                    <div className="otv-sc-row-desc">{description}</div>
-                  </div>
-                  <RiArrowRightUpLine size={15} color="var(--otv-text-3)" />
-                </a>
-              ))}
-              <div className="otv-sc-row">
-                <span className="otv-sc-row-label">{t.app.community}</span>
-                <CommunityChat />
-              </div>
-
               {host.surface === 'desktop' && host.available(diagnostics) && (
                 <div className="otv-sc-row">
                   <div className="otv-sc-row-info">
@@ -1540,7 +1474,7 @@ export function SettingsCenter() {
       );
     }
 
-    // About OpenTV
+    // About the application
     return (
       <div className="otv-sc-page">
         <div className="otv-sc-page-inner">
@@ -1551,31 +1485,15 @@ export function SettingsCenter() {
           <div className="otv-sc-card">
             <div className="otv-sc-about-hero">
               <div className="otv-sc-about-logo" aria-label={BRAND.displayName}>
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="-16 -16 323 323"
-                  width={34}
-                  height={34}
-                  style={{ display: 'block' }}
-                >
-                  <path
-                    fillRule="evenodd"
-                    clipRule="evenodd"
-                    d="M145.5 0C225.857 0 291 65.1426 291 145.5C291 225.857 225.857 291 145.5 291H19.3581C8.64385 291 0.000681982 282.358 0.000616442 271.644C0.000417939 239.193 1.50624e-09 174.523 0 145.5C0 65.1426 65.1426 5.2069e-06 145.5 0ZM145.501 29.1004C81.2147 29.1004 29.1004 81.2147 29.1004 145.501C29.1005 209.786 81.2147 261.9 145.501 261.9C209.786 261.9 261.9 209.786 261.9 145.501C261.9 81.2147 209.786 29.1004 145.501 29.1004Z"
-                    fill="currentColor"
-                  />
-                  <path
-                    d="M116.4 92L199.6 139.5Q210 145.5 199.6 151.5L116.4 199Q106 205 106 193V98Q106 86 116.4 92Z"
-                    fill="currentColor"
-                  />
-                </svg>
+                <OpenTvMark size={80} />
               </div>
-              <h2 className="otv-sc-page-title" style={{ marginTop: 'var(--od-space-4)' }}>{BRAND.displayName} Studio</h2>
+              <h2 className="otv-sc-page-title" style={{ marginTop: 'var(--od-space-4)' }}>{BRAND.displayName}</h2>
               <p className="otv-sc-page-desc">
                 {isZh
-                  ? '开源本地无限画布 AI 影视创作工作室 — Higgsfield & LibTV 开源替代'
-                  : 'Open-source local infinite-canvas AI film & drama studio — Open-source alternative to Higgsfield & LibTV'}
+                  ? '本软件基于开源项目 OpenTV（Apache-2.0）修改。'
+                  : 'This software modifies the open-source project OpenTV (Apache-2.0).'}
               </p>
+              <p className="otv-sc-page-desc">{BRAND.copyright}</p>
               {version && <span className="otv-sc-pill">v{version}</span>}
               {canCheckUpdates && <UpdateStatusLine />}
               {updateReady && (

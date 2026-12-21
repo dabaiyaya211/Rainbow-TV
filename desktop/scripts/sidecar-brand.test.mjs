@@ -7,7 +7,7 @@ import { resolveSidecarRuntimeBinary } from '../src/sidecar.ts';
 test('the sidecar uses the current Helper under either installed bundle name', () => {
   for (const bundle of [...BRAND.legacy.macBundleNames, 'Renamed.app']) {
     const contents = path.resolve(bundle, 'Contents');
-    const execPath = path.join(contents, 'MacOS', 'OpenTV');
+    const execPath = path.join(contents, 'MacOS', BRAND.internal.macExecutableName);
     const helper = name => path.join(contents, 'Frameworks', name + '.app', 'Contents', 'MacOS', name);
     const resolve = paths => resolveSidecarRuntimeBinary({
       platform: 'darwin', execPath, env: {}, exists: candidate => paths.includes(candidate),

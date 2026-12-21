@@ -47,22 +47,27 @@
 
 **结论**：主要品牌信息集中在 **`shared/brand.json`** 一个文件，`shared/brand.ts` 是它的类型包装，约 136 个源文件通过 `BRAND` 引用。但打包身份、协议名、Logo 和界面上"OpenDesign"字样还散落在其他地方，需要分别处理。
 
-| # | 位置 | 现状 | 建议改法 | 阶段 |
-|---|---|---|---|---|
-| 1.1 | `shared/brand.json` | 产品名 `OpenTV`、网站 `opendesign.tv`、仓库 `nexu-io/opentv`、appId `io.opentv.desktop`、数据目录 `.opentv`、Electron 配置名 `OpenTV`、CLI 命令 `opentv`、协议 `opendesign-tv`、更新源 `releases.open-design.ai`、Sentry 前缀等全部在这里 | 改成 Rainbow 的值，然后运行 `node --experimental-strip-types scripts/brand/sync-brand.ts`，把值同步到派生文件 | M1 |
-| 1.2 | `scripts/brand/sync-brand.ts` | 把 brand.json 的值写入 `package.json`、`desktop/package.json`、`packages/opentv/open-design.json`、`web/public/site.webmanifest`/`robots.txt`/`sitemap.xml`、插件清单（`.claude-plugin` 等）、`desktop/build/brand.nsh` 等 | 不用改，改完 1.1 后运行它就行 | M1 |
-| 1.3 | `desktop/scripts/channel.cjs`（约 37–68 行） | electron-builder 的打包身份（appId、productName、版权、安装包文件名、NSIS 快捷方式名、协议、文件关联）都从 brand.json 派生，但 `.odtv`/`.opendesign-tv.zip` 文件关联和 MIME 类型 `application/x-opendesign-tv*` 是写死的 | 文件关联决定是否保留；MIME 改为 Rainbow 名 | M1 |
-| 1.4 | `desktop/electron-builder.yml` | 写死的有：`publish.url`（第 6 行，更新源）、`win.executableName: OpenTV`（107）、`win.signtoolOptions.publisherName: 上海智启心源人工智能科技有限公司`（105，签名主体）、`mac.extendInfo.CFBundleExecutable`、`linux.executableName` | 改为 Rainbow 名称和我方签名主体（签名证书需 CEO 审批） | M1 |
-| 1.5 | `desktop/package.json` | `name`、`productName: OpenTV`、`author: 上海智启心源人工智能科技有限公司`、`homepage` | 改为我方公司和名称 | M1 |
-| 1.6 | `desktop/src/main.ts:83` | Windows AppUserModelId **写死** `io.opentv.desktop`，没读 brand.json | 改为读 `BRAND.internal.appId` | M1 |
-| 1.7 | `desktop/src/activation.ts:10-11`、`server/mcp/preview.ts:12` | 深链协议 `opendesign-tv://` 在正则里**写死** | 改为从 `BRAND.internal.deepLinkSchemes` 生成 | M1 |
-| 1.8 | Logo：`scripts/build-brand-assets.mjs`（第 35 行起的路径常量）、`web/src/components/common/OpenTvMark.tsx`、`web/src/components/settings/SettingsCenter.tsx` "关于"页里的内联 SVG | Logo 矢量路径分在 3 处 | 换成 Rainbow Logo，然后运行 `npm run build:brand` 重新生成图标（`desktop/build/icon.png`、`web/public/*`） | M1 |
-| 1.9 | 界面文字 | `web/src/i18n/` 里约 32 处写死的 "OpenDesign/OpenTV"；另外约 41 个组件文件里还有约 169 处（最多的是 `canvas/nodeModelAvailability.ts`、`settings/SettingsCenter.tsx`、`api/client.ts`、`utils/errorDisplay.ts`）；`.opendesign-tv.zip` 字样出现在导出/导入相关页面 | 统一改成引用 `BRAND.displayName`，或新增 Rainbow 文案文件后集中替换。这是改动面最大的一项，建议单独一个 PR | M1 |
-| 1.10 | `web/index.html`、`web/vite.config.ts`（`opentv:brand` 插件） | 标题和网站地址用占位符，但中英文营销文案写死 | 改文案 | M1 |
-| 1.11 | 社区入口：`web/src/components/common/CommunityChat.tsx:16`（Discord 链接）、首页右上角"飞书交流群"、GitHub 星标（`server/github-stars.ts:10`、`web/src/utils/githubRepository.ts:7` 访问 `api.github.com/repos/nexu-io/opentv`） | 指向官方社区和官方仓库 | 换成我方渠道或隐藏 | M1 |
-| 1.12 | `README*.md`、`docs/assets/readme/badges/*opendesign*` | 官方介绍和 OpenDesign 徽标 | 仓库 README 可以改为 Rainbow 介绍；徽标不随包发行（不在安装包内） | M1 |
+| # | 位置 | 现状 | 建议改法 | 阶段 | 状态 |
+|---|---|---|---|---|---|
+| 1.1 | `shared/brand.json` | 产品名 `OpenTV`、网站 `opendesign.tv`、仓库 `nexu-io/opentv`、appId `io.opentv.desktop`、数据目录 `.opentv`、Electron 配置名 `OpenTV`、CLI 命令 `opentv`、协议 `opendesign-tv`、更新源 `releases.open-design.ai`、Sentry 前缀等全部在这里 | 改成 Rainbow 的值，然后运行 `node --experimental-strip-types scripts/brand/sync-brand.ts`，把值同步到派生文件 | M1 | 进行中（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)） |
+| 1.2 | `scripts/brand/sync-brand.ts` | 把 brand.json 的值写入 `package.json`、`desktop/package.json`、`packages/opentv/open-design.json`、`web/public/site.webmanifest`/`robots.txt`/`sitemap.xml`、插件清单（`.claude-plugin` 等）、`desktop/build/brand.nsh` 等 | 不用改，改完 1.1 后运行它就行 | M1 | 进行中（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)） |
+| 1.3 | `desktop/scripts/channel.cjs`（约 37–68 行） | electron-builder 的打包身份（appId、productName、版权、安装包文件名、NSIS 快捷方式名、协议、文件关联）都从 brand.json 派生，但 `.odtv`/`.opendesign-tv.zip` 文件关联和 MIME 类型 `application/x-opendesign-tv*` 是写死的 | 文件关联决定是否保留；MIME 改为 Rainbow 名 | M1 | 进行中（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)） |
+| 1.4 | `desktop/electron-builder.yml` | 写死的有：`publish.url`（第 6 行，更新源）、`win.executableName: OpenTV`（107）、`win.signtoolOptions.publisherName: 上海智启心源人工智能科技有限公司`（105，签名主体）、`mac.extendInfo.CFBundleExecutable`、`linux.executableName` | 改为 Rainbow 名称和我方签名主体（签名证书需 CEO 审批） | M1 | 进行中（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)） |
+| 1.5 | `desktop/package.json` | `name`、`productName: OpenTV`、`author: 上海智启心源人工智能科技有限公司`、`homepage` | 改为我方公司和名称 | M1 | 进行中（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)） |
+| 1.6 | `desktop/src/main.ts:83` | Windows AppUserModelId **写死** `io.opentv.desktop`，没读 brand.json | 改为读 `BRAND.internal.appId` | M1 | 进行中（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)） |
+| 1.7 | `desktop/src/activation.ts:10-11`、`server/mcp/preview.ts:12` | 深链协议 `opendesign-tv://` 在正则里**写死** | 改为从 `BRAND.internal.deepLinkSchemes` 生成 | M1 | 进行中（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)） |
+| 1.8 | Logo：`scripts/build-brand-assets.mjs`（第 35 行起的路径常量）、`web/src/components/common/OpenTvMark.tsx`、`web/src/components/settings/SettingsCenter.tsx` "关于"页里的内联 SVG | Logo 矢量路径分在 3 处 | 换成 Rainbow Logo，然后运行 `npm run build:brand` 重新生成图标（`desktop/build/icon.png`、`web/public/*`） | M1 | 进行中（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)） |
+| 1.9 | 界面文字 | `web/src/i18n/` 里约 32 处写死的 "OpenDesign/OpenTV"；另外约 41 个组件文件里还有约 169 处（最多的是 `canvas/nodeModelAvailability.ts`、`settings/SettingsCenter.tsx`、`api/client.ts`、`utils/errorDisplay.ts`）；`.opendesign-tv.zip` 字样出现在导出/导入相关页面 | 统一改成引用 `BRAND.displayName`，或新增 Rainbow 文案文件后集中替换。这是改动面最大的一项，建议单独一个 PR | M1 | 进行中（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)） |
+| 1.10 | `web/index.html`、`web/vite.config.ts`（`opentv:brand` 插件） | 标题和网站地址用占位符，但中英文营销文案写死 | 改文案 | M1 | 进行中（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)） |
+| 1.11 | 社区入口：`web/src/components/common/CommunityChat.tsx:16`（Discord 链接）、首页右上角"飞书交流群"、GitHub 星标（`server/github-stars.ts:10`、`web/src/utils/githubRepository.ts:7` 访问 `api.github.com/repos/nexu-io/opentv`） | 指向官方社区和官方仓库 | 换成我方渠道或隐藏 | M1 | 进行中（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)） |
+| 1.12 | `README*.md`、`docs/assets/readme/badges/*opendesign*` | 官方介绍和 OpenDesign 徽标 | 仓库 README 可以改为 Rainbow 介绍；徽标不随包发行（不在安装包内） | M1 | 进行中（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)） |
 
-> ⚠️ **数据目录冲突（已实测）**：品牌没改之前，本分支构建出来的客户端和用户电脑上已装的官方 OpenTV **共用同一份数据和登录状态**（`%APPDATA%\OpenTV`、`~/.opentv`）。M0-A 在 Windows 上启动时，客户端直接读到了本机已有的 OpenDesign 登录。M1 改 1.1 里的 `profileName`、`homeDirName`、`appId` 后就能隔离。
+**M1-A 维护步骤（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)）**
+
+- 换 Logo：只替换 `shared/brand-mark.svg`（默认[光拱](m1a/preview-1.png)，备选[折带](m1a/preview-2.png)的源文件为 `m1a/ribbon.svg`）。保留正方形 viewBox，背景矩形标 `data-tile="true"` 供单色遮罩移除。运行 `npm run build:brand`，再重建前端和桌面包。关于页和 `OpenTvMark` 直接读取同一文件，勿手改派生图标。
+- 改公司名：只改 `shared/brand.json` 的 `brand.maintainer`（名称）和 `brand.copyright`（完整版权行），运行 `node --experimental-strip-types scripts/brand/sync-brand.ts` 并重建。同步脚本更新桌面 author、NOTICE 首行；NSIS 读取 author 和配置版权，关于页直接读取版权。未取得证书前不设置 `publisherName`。不要改应用 ID 或数据目录。
+
+> **M1-A 验收中**：Windows 首轮已确认 `%APPDATA%\RainbowTV`、`~/.rainbowtv` 独立生成。原版 5 个文件夹时间戳存在差异，且未主动登录即显示旧账户，不能判定共存通过。见[实测记录与残留清单](m1a/README.md)。
 
 ---
 
@@ -198,7 +203,7 @@
 | 7.7 | `docs/assets/`（截图、README 图片、OpenDesign 徽标、第三方 Logo） | 否 | 含 OpenDesign 品牌 | 不随包发行；仓库 README 改版时替换 | M1 |
 | 7.8 | 私有依赖 `@powerformer/prism-client` 1.0.1、`@powerformer/vela-cli` 0.1.14 | 会进安装包 | **UNLICENSED**；`desktop/scripts/licenses.mjs:85-95` 把它们写进了白名单 | 两个都移除（见 3、4 节），并从白名单删掉 | ✅ 已移除（RAI-18，见第 11 节） |
 | 7.9 | FFmpeg 8.1.4 + OpenH264 2.7.0 + zlib 1.4（从源码构建，LGPL 2.1+） | 会进安装包（`resources/app-server/media`，自带源码和许可证） | 官方文档提醒：发布前要评估 H.264/AAC 专利许可，并提供源码获取方式 | 保留 `MEDIA.txt`、`SOURCES.txt`、`sources/`；专利问题发布前请 CEO 确认 | ⚠️ 发布前确认 |
-| 7.10 | `LICENSE`、`NOTICE`、`THIRD_PARTY_LICENSES` | 会进安装包 | Apache-2.0 要求保留 | **必须保留**；NOTICE 里加上 Rainbow 的修改声明，删掉 vela/prism 相关段落 | M1 |
+| 7.10 | `LICENSE`、`NOTICE`、`THIRD_PARTY_LICENSES` | 会进安装包 | Apache-2.0 要求保留 | **必须保留**；NOTICE 里加上 Rainbow 的修改声明，删掉 vela/prism 相关段落 | 进行中（[PR #11](https://github.com/dabaiyaya211/Rainbow-TV/pull/11)） |
 
 ---
 

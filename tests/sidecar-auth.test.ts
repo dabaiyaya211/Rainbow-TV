@@ -23,7 +23,7 @@ test('desktop binds separate REST and MCP credentials to each launch and support
   const dir = await mkdtemp(path.join(tmpdir(), 'studio 本地 '));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const env = {
-    HOME: dir, USERPROFILE: dir, OPENTV_HOME: path.join(dir, '.opentv'), OPENTV_PROJECTS_DIR: path.join(dir, 'projects'),
+    HOME: dir, USERPROFILE: dir, OPENTV_HOME: path.join(dir, '.rainbowtv'), OPENTV_PROJECTS_DIR: path.join(dir, 'projects'),
     OPENTV_CONFIG_PATH: path.join(dir, 'config.json'), OPENTV_DESKTOP_APP: '1',
     OPENTV_TELEMETRY: '0', OPENTV_PRISM_ENV: 'off', OPENTV_AUTO_CONNECT_MCP: '0',
   };
@@ -66,7 +66,7 @@ test('desktop binds separate REST and MCP credentials to each launch and support
       assert.ok(client.httpConfigText.includes(mcpToken), client.id);
       assert.ok(!JSON.stringify(client.httpDeeplinkUrl ?? '').includes(mcpToken));
     }
-    const installed = JSON.parse(await readFile(configFile, 'utf8')).mcpServers.opentv;
+    const installed = JSON.parse(await readFile(configFile, 'utf8')).mcpServers.rainbowtv;
     assert.equal(installed.url, url + '/mcp');
     assert.ok(installed.headers.Authorization === 'Bearer ' + mcpToken);
     if (i === 0) {
@@ -84,7 +84,7 @@ test('desktop binds separate REST and MCP credentials to each launch and support
     await cli.callTool('opentv_account_status');
     const opened = await openStudioCanvas(cli, { env, projectId: 'test-project', openBrowser: false });
     assert.equal(opened.mode, 'desktop-focus');
-    assert.equal(opened.studioUrl, 'opendesign-tv://open?project=test-project');
+    assert.equal(opened.studioUrl, 'rainbowtv://open?project=test-project');
     const offline = await openStudioCanvas({ mode: 'local' } as CliClient, { env, launch: false, projectId: 'test-project' });
     assert.equal(offline.studioUrl, opened.studioUrl);
     const { studioPreview } = await import('../server/mcp/preview.ts');
@@ -140,7 +140,7 @@ test('desktop binds separate REST and MCP credentials to each launch and support
 test('an embedded Studio child announces the actual ephemeral port to its host', async t => {
   const dir = await mkdtemp(path.join(tmpdir(), 'studio dsh '));
   const child = fork(new URL('../server/index.ts', import.meta.url), [], { timeout: 15000, env: {
-    HOME: dir, USERPROFILE: dir, OPENTV_HOME: path.join(dir, '.opentv'), OPENTV_PROJECTS_DIR: path.join(dir, 'projects'),
+    HOME: dir, USERPROFILE: dir, OPENTV_HOME: path.join(dir, '.rainbowtv'), OPENTV_PROJECTS_DIR: path.join(dir, 'projects'),
     OPENTV_CONFIG_PATH: path.join(dir, 'config.json'), OPENTV_PORT: '0', OPENTV_HOST: 'dsh',
     OPENTV_TELEMETRY: '0', OPENTV_PRISM_ENV: 'off', OPENTV_AUTO_CONNECT_MCP: '0',
   } });
@@ -163,7 +163,7 @@ test('DSH stdio preview and panel use the embedded process alongside an authenti
   const { StdioClientTransport } = await import('@modelcontextprotocol/sdk/client/stdio.js');
   const dir = await mkdtemp(path.join(tmpdir(), 'studio shared '));
   const env = {
-    HOME: dir, USERPROFILE: dir, OPENTV_HOME: path.join(dir, '.opentv'), OPENTV_PROJECTS_DIR: path.join(dir, 'projects'),
+    HOME: dir, USERPROFILE: dir, OPENTV_HOME: path.join(dir, '.rainbowtv'), OPENTV_PROJECTS_DIR: path.join(dir, 'projects'),
     OPENTV_CONFIG_PATH: path.join(dir, 'config.json'), OPENTV_TELEMETRY: '0', OPENTV_PRISM_ENV: 'off',
     OPENTV_AUTO_CONNECT_MCP: '0', OPENTV_PORT: '0',
   };
@@ -207,7 +207,7 @@ test('DSH uses panel previews when reusing a standalone Studio listener', async 
   const { StdioClientTransport } = await import('@modelcontextprotocol/sdk/client/stdio.js');
   const dir = await mkdtemp(path.join(tmpdir(), 'studio reuse '));
   const env = {
-    HOME: dir, USERPROFILE: dir, OPENTV_HOME: path.join(dir, '.opentv'), OPENTV_PROJECTS_DIR: path.join(dir, 'projects'),
+    HOME: dir, USERPROFILE: dir, OPENTV_HOME: path.join(dir, '.rainbowtv'), OPENTV_PROJECTS_DIR: path.join(dir, 'projects'),
     OPENTV_CONFIG_PATH: path.join(dir, 'config.json'), OPENTV_TELEMETRY: '0', OPENTV_PRISM_ENV: 'off',
     OPENTV_AUTO_CONNECT_MCP: '0', CI: '1',
   };

@@ -2,10 +2,9 @@ import { BRAND } from '../../shared/brand.ts';
 import { compareVersions, releaseTag } from '../../shared/desktop-version.ts';
 
 export type UpdateChannel = 'stable' | 'test' | 'none';
-const origins = new Set(['https://releases.open-design.ai', 'https://releases-cn.open-design.ai']);
 
 export function feedUrl(channel: UpdateChannel) {
-  return 'https://releases.open-design.ai/opentv/desktop/' + channel + '/';
+  return `${BRAND.internal.updateFeedOrigin}/${BRAND.internal.updateFeedPrefix}/${channel}/`;
 }
 
 // Apply the same rules to every redirect. Keep the channel boundary intact
@@ -14,7 +13,7 @@ export function trustedUpdateUrl(value: string, channel: UpdateChannel) {
   const url = URL.parse(value);
   if (!url) return false;
   const parts = url.pathname.split('/');
-  return channel !== 'none' && url.protocol === 'https:' && origins.has(url.origin) && !url.username && !url.password &&
+  return channel !== 'none' && url.protocol === 'https:' && url.origin === BRAND.internal.updateFeedOrigin && !url.username && !url.password &&
     !url.hash && !/%|\\/.test(url.pathname) && parts.includes(channel) &&
     !parts.includes(channel === 'stable' ? 'test' : 'stable');
 }

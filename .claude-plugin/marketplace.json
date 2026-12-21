@@ -2,22 +2,22 @@
   "name": "opentv",
   "owner": {
     "name": "OpenTV Contributors",
-    "url": "https://github.com/nexu-io/opentv"
+    "url": "https://github.com/dabaiyaya211/Rainbow-TV"
   },
-  "description": "Official OpenTV Agent Plugin marketplace — headless MCP tools and built-in short drama, motion comic, director, and 3D Sculta skills.",
+  "description": "Official RainbowTV Agent Plugin marketplace — headless MCP tools and built-in short drama, motion comic, director, and 3D Sculta skills.",
   "version": "0.1.3",
   "plugins": [
     {
       "name": "opentv",
       "source": "./",
       "version": "0.1.3",
-      "description": "Drive local-first OpenTV infinite-canvas AI video, 9:16 short drama, and motion comic pipelines from Claude Code via MCP tools and 4 production skills.",
+      "description": "Drive local-first RainbowTV infinite-canvas AI video, 9:16 short drama, and motion comic pipelines from Claude Code via MCP tools and 4 production skills.",
       "author": {
         "name": "OpenTV Contributors",
-        "url": "https://github.com/nexu-io/opentv"
+        "url": "https://github.com/dabaiyaya211/Rainbow-TV"
       },
-      "homepage": "https://opendesign.tv",
-      "repository": "https://github.com/nexu-io/opentv",
+      "homepage": "https://rainbowtv.invalid",
+      "repository": "https://github.com/dabaiyaya211/Rainbow-TV",
       "license": "Apache-2.0"
     }
   ]

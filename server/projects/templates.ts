@@ -428,7 +428,7 @@ export const BUILTIN_WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
 export function getTemplatesFilePath(): string {
   return (
     process.env.OPENTV_TEMPLATES_PATH?.trim() ||
-    path.join(os.homedir(), '.opentv', 'templates.json')
+    path.join(os.homedir(), BRAND.internal.homeDirName, 'templates.json')
   );
 }
 

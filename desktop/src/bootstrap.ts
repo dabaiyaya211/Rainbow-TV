@@ -1,3 +1,4 @@
+import { BRAND } from '../../shared/brand.ts';
 import { desktopEnvironment } from '../../shared/api-environment.ts';
 import { app } from 'electron';
 import { enableCompileCache } from 'node:module';
@@ -7,7 +8,7 @@ import { cacheDirectory } from './compile-cache.ts';
 // Enable before importing the application graph. Electron waits for this
 // top-level await, including registration of the pre-ready lifecycle hooks.
 declare const __OPENTV_UPDATE_CHANNEL__: string;
-const name = desktopEnvironment?.candidate || __OPENTV_UPDATE_CHANNEL__ === 'test' ? 'OpenTV Test' : 'OpenTV';
+const name = desktopEnvironment?.candidate || __OPENTV_UPDATE_CHANNEL__ === 'test' ? BRAND.internal.candidateProfileName : BRAND.internal.profileName;
 const directory = cacheDirectory(path.join(app.getPath('appData'), name), app.getVersion());
 if (directory) enableCompileCache(directory);
 await import('./main.ts');

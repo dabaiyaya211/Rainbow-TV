@@ -39,7 +39,7 @@ export function testStartupLocale(desktopFixture) {
     test('old local storage alone identifies an upgrade before choosing a port (testApi=' + testApi + ')', async t => {
       const previousHome = await mkdtemp(path.join(os.tmpdir(), 'opentv-storage-'));
       t.after(() => rm(previousHome, { recursive: true, force: true }));
-      const profile = path.join(previousHome, 'appData', testApi ? 'OpenTV Test' : 'OpenTV');
+      const profile = path.join(previousHome, 'appData', testApi ? 'RainbowTV Test' : 'RainbowTV');
       const session = testApi ? path.join(profile, 'Partitions', 'opentv-candidate-test') : profile;
       await mkdir(path.join(session, 'Local Storage'), { recursive: true });
       const f = await desktopFixture(t, 'linux', false, 'silent', {}, null, { config: null, previousHome, testApi });

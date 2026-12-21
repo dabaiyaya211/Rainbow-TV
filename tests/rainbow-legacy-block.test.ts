@@ -13,6 +13,7 @@ import { clearOpenDesignCaches, localCanvasDraftScope } from '../server/provider
 import { amrFetch } from '../server/providers/link.ts';
 import { configureRainbowSessionStore } from '../server/providers/rainbow-session.ts';
 import { missingAccountModelMessage } from '../shared/account-models.ts';
+import { BRAND } from '../shared/brand.ts';
 import { accountChannelLabel, isBlockedUpstreamUrl, rainbowizeAccountWording, showUpstreamPromoEntries } from '../shared/rainbow-config.ts';
 
 const LEGACY_KEY = 'synthetic-legacy-control-key-DO-NOT-USE';
@@ -69,16 +70,17 @@ async function setup(t: TestContext, rainbow: 'on' | 'off', withRainbowToken = f
   }));
   configureRainbowSessionStore(null);
   const projectsDir = path.join(home, 'projects');
-  runtime.setEnvironment({
+  const environment = {
     HOME: home, USERPROFILE: home, XDG_DATA_HOME: xdg, LOCALAPPDATA: path.join(home, 'localappdata'),
     PATH: '', AMR_HOME: amrHome, OPENTV_PROJECTS_DIR: projectsDir,
     RAINBOW_MODE: rainbow, RAINBOW_API_URL: backend.url, RAINBOW_POLL_MS: '20', RAINBOW_RETRY_MS: '10',
     ...(withRainbowToken ? { RAINBOW_ACCOUNT_TOKEN: backend.token } : {}),
-  } as Record<string, string>);
+  };
+  runtime.setEnvironment(environment);
   clearOpenDesignCaches();
   const studio = await createStudio({ projectsDir, configPath, enableWatcher: false });
   runtime.trackStudio(studio);
-  return { home, backend, cloud, studio };
+  return { home, backend, cloud, studio, disableRainbow: () => runtime.setEnvironment({ ...environment, RAINBOW_MODE: 'off' }) };
 }
 
 test('control: with Rainbow mode off the same synthetic old state IS picked up (the test setup is real)', async t => {
@@ -98,7 +100,8 @@ test('first launch with old OpenDesign state: only the Rainbow login is offered 
   assert.deepEqual(cloud.hits, [], 'the old cloud is never called');
   assert.deepEqual(backend.state.requests, [], 'and the Rainbow backend is not called before sign-in either');
   // Model lists must not come from the old account.
-  await studio.providers.listModels({}).catch(() => []);
+  const models = await studio.providers.listModels({});
+  assert.ok(models.every(model => !/legacy/i.test(JSON.stringify(model))));
   // A path that reads the saved credentials directly (canvas draft ownership) must not see the old user.
   const scope = await localCanvasDraftScope({ workspaceByUser: { 'legacy-user': 'legacy-workspace' } });
   assert.equal(JSON.stringify(scope ?? null).includes('legacy-'), false, 'old user id is not adopted as the owner of local drafts');
@@ -135,7 +138,7 @@ test('last line of defence: no request can reach OpenDesign/OpenTV, analytics, S
   for (const url of [
     'https://go.open-design.ai/models/', 'https://amr-api.open-design.ai/api/v1/me', 'https://open-design.ai/',
     'https://opendesign.tv/x', 'https://tracert-analytics.com/collect', 'https://o1.ingest.sentry.io/api/1/envelope/',
-    'https://api.github.com/repos/nexu-io/opentv/releases',
+    ...BRAND.legacy.repositorySlugs.map(slug => `https://api.github.com/repos/${slug}/releases`),
   ]) {
     assert.equal(isBlockedUpstreamUrl(url), true, url);
     await assert.rejects(amrFetch(url, {}), /Blocked/, url);
@@ -145,7 +148,7 @@ test('last line of defence: no request can reach OpenDesign/OpenTV, analytics, S
 });
 
 test('upstream promotion entries and "OpenDesign" wording are off in Rainbow mode, back with RAINBOW_MODE=off', async t => {
-  await setup(t, 'on');
+  const { disableRainbow } = await setup(t, 'on');
   assert.equal(showUpstreamPromoEntries(), false);
   assert.equal(accountChannelLabel(true), 'Rainbow 账户');
   assert.equal(accountChannelLabel(false), 'Rainbow account');
@@ -156,13 +159,13 @@ test('upstream promotion entries and "OpenDesign" wording are off in Rainbow mod
       }
     }
   }
-  process.env.RAINBOW_MODE = 'off';
+  disableRainbow();
   assert.equal(showUpstreamPromoEntries(), true);
   assert.match(missingAccountModelMessage('video', false), /OpenDesign/);
 });
 
 test('canvas "no model" reasons never say OpenDesign or offer to configure your own key (RAI-19 finding 3)', async t => {
-  await setup(t, 'on');
+  const { disableRainbow } = await setup(t, 'on');
   const samples = [
     '当前 OpenDesign 账号没有可用的图片模型。可以换一个可用模型、切换有权限的工作区，或在设置里配置自带 Key。',
     '当前节点指定的 AtlasCloud 尚未配置 API Key，请配置自带 Key 或换一个可用模型。',
@@ -174,6 +177,6 @@ test('canvas "no model" reasons never say OpenDesign or offer to configure your 
     const out = rainbowizeAccountWording(text);
     assert.doesNotMatch(out, /OpenDesign|自带 Key|own API key/i, out);
   }
-  process.env.RAINBOW_MODE = 'off';
+  disableRainbow();
   assert.equal(rainbowizeAccountWording(samples[0]), samples[0], 'official wording is untouched with Rainbow mode off');
 });

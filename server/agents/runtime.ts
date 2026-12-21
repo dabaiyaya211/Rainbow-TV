@@ -1298,7 +1298,7 @@ export function buildAcpMcpServers(options: BuildAcpMcpServersOptions): AcpMcpSe
   };
   return [
     {
-      name: 'opentv',
+      name: BRAND.internal.mcpServerName,
       command: nodeRuntime.command,
       args: options.args ?? mcpArgs(options.repoRoot),
       env: Object.entries(envMap).map(([name, value]) => ({ name, value })),

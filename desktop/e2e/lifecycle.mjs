@@ -21,7 +21,7 @@ export async function until(check, timeout = 90_000) {
 
 // Use build inputs, before the fixture deliberately flips the runtime API environment.
 export function profilePaths(home, apiEnv, updateChannel) {
-  const root = join(home, '.opentv');
+  const root = join(home, '.rainbowtv');
   const isolated = apiEnv === 'test' || updateChannel === 'test';
   const runtimeHome = isolated ? join(root, 'desktop-candidate', apiEnv === 'test' ? 'test' : 'prod') : root;
   return {

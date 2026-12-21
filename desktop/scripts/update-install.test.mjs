@@ -203,7 +203,7 @@ export function installTests({ nsisFixture, readyFixture, readyOffer, tick, desk
       t.after(() => rm(previousHome, { recursive: true, force: true }));
       if (marker) {
         const { mkdir, writeFile } = await import('node:fs/promises');
-        const profile = path.join(previousHome, 'appData', 'OpenTV');
+        const profile = path.join(previousHome, 'appData', 'RainbowTV');
         await mkdir(profile, { recursive: true });
         await writeFile(path.join(profile, marker), '{}');
       }
@@ -484,7 +484,7 @@ export function installTests({ nsisFixture, readyFixture, readyOffer, tick, desk
       if (project) {
         await (await import('node:fs/promises')).writeFile(archive, 'fixture');
         f.app.emit('open-file', { preventDefault() {} }, archive);
-        f.app.emit('open-url', { preventDefault() {} }, 'opendesign-tv://template?id=demo');
+        f.app.emit('open-url', { preventDefault() {} }, 'rainbowtv://template?id=demo');
         f.app.emit('second-instance', {}, ['exe', '--open-project', 'p3'], f.home);
       }
       else f.app.emit('activate');
@@ -734,7 +734,7 @@ export function installTests({ nsisFixture, readyFixture, readyOffer, tick, desk
     const homes = [];
     await readyFixture(t, 'darwin', 'unsupported', { channel: 'test', onTrackerHome: value => homes.push(value) });
     assert.equal(homes.length, 1);
-    assert.ok(homes[0]?.endsWith(path.join('.opentv', 'desktop-candidate', 'prod')));
+    assert.ok(homes[0]?.endsWith(path.join('.rainbowtv', 'desktop-candidate', 'prod')));
   });
 
   test('packaged test channel reports download facts and offline skips without reporting install start', async t => {
@@ -801,7 +801,7 @@ test('an ineligible Mac still checks the mandatory floor without arming or downl
   });
   await updates.check('scheduled');
   assert.equal(updates.mandatory, true);
-  assert.deepEqual(prompts, [['0.1.4', false, 'https://releases.open-design.ai/opentv/desktop/stable/latest/' + BRAND.artifactPrefix + '-mac-' + process.arch + '.dmg']]);
+  assert.deepEqual(prompts, [['0.1.4', false, 'https://updates.rainbowtv.invalid/rainbowtv/desktop/stable/latest/' + BRAND.artifactPrefix + '-mac-' + process.arch + '.dmg']]);
   assert.equal(updates.staged, undefined);
 });
 

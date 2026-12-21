@@ -14,7 +14,7 @@ export const LEGACY_STORAGE_PREFIXES = BRAND.legacy.storagePrefixes;
 
 export const MAC_APP_NAME = BRAND.internal.macBundleBaseName + '.app';
 export const BRAND_HOST = new URL(BRAND.websiteUrl).hostname;
-export const DISPLAY_NAMES = [...new Set([BRAND.displayName, ...BRAND.legacy.displayNames])];
+export const DISPLAY_NAMES = [BRAND.displayName];
 export const BRAND_KEYWORDS = [...DISPLAY_NAMES, BRAND_HOST].join(', ');
 
 type Environment = Record<string, string | undefined>;

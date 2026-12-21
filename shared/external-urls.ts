@@ -81,7 +81,7 @@ function isSafeOpenTvMcpConfig(
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return false;
   const obj = payload as Record<string, unknown>;
   const keys = Object.keys(obj);
-  if (requireNameField && obj.name !== 'opentv') return false;
+  if (requireNameField && obj.name !== BRAND.internal.mcpServerName) return false;
 
   if (typeof obj.url === 'string') {
     const allowedKeys = new Set(requireNameField ? ['name', 'type', 'url'] : ['type', 'url']);
@@ -164,7 +164,7 @@ export function isAllowedExternalUrl(rawUrl: unknown): boolean {
       if (entries.length !== 2) return false;
       const names = parsed.searchParams.getAll('name');
       const configs = parsed.searchParams.getAll('config');
-      if (names.length !== 1 || configs.length !== 1 || names[0] !== 'opentv' || !configs[0]) {
+      if (names.length !== 1 || configs.length !== 1 || names[0] !== BRAND.internal.mcpServerName || !configs[0]) {
         return false;
       }
       const decoded = JSON.parse(decodeBase64Utf8(configs[0])) as unknown;

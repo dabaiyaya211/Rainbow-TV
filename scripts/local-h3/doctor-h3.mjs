@@ -22,8 +22,10 @@ import os from 'node:os';
 import path from 'node:path';
 
 // The packaged doctor is copied without the source tree. The sidecar supplies its brand.
-const displayName = process.env.OPENTV_DOCTOR_DISPLAY_NAME ||
-  (await import('../../shared/brand.json', { with: { type: 'json' } })).default.brand.displayName;
+const configuredName = process.env.OPENTV_DOCTOR_DISPLAY_NAME;
+const brandConfig = configuredName ? null :
+  (await import('../../shared/brand.json', { with: { type: 'json' } })).default;
+const displayName = brandConfig?.brand.displayName ?? configuredName;
 
 const DEFAULT_PORT = 8188;
 const PROBE_TIMEOUT_MS = 1500;
@@ -32,7 +34,7 @@ const environment = process.env;
 function parseArgs(argv) {
   let json = false;
   let port = DEFAULT_PORT;
-  let installDir = path.join(os.homedir(), '.opentv', 'local-h3');
+  let installDir;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -47,7 +49,8 @@ function parseArgs(argv) {
       installDir = path.resolve(argv[++i]);
     }
   }
-  return { json, port, installDir };
+  if (!installDir && !brandConfig) throw new Error('Packaged doctor requires --install-dir');
+  return { json, port, installDir: installDir ?? path.join(os.homedir(), brandConfig.internal.homeDirName, 'local-h3') };
 }
 
 function round1(value) {

@@ -1,3 +1,4 @@
+import { BRAND } from '../../../shared/brand.ts';
 import { PortalContainer } from '../productRoot';
 import { Suspense, lazy, use, useCallback, useEffect, useRef, useState } from 'react';
 import { createTrackingEntryId, trackUiClick } from '../tracking/tracert';
@@ -464,7 +465,7 @@ function AppShell() {
         <div className="otv-bundle-drop-overlay" aria-hidden="true">
           <div className="otv-bundle-drop-pill">
             <RiArchiveLine size={16} aria-hidden="true" />
-            <span>{locale === 'zh-CN' ? '松开以导入 .opendesign-tv.zip 项目包' : 'Drop .opendesign-tv.zip bundle to import'}</span>
+            <span>{locale === 'zh-CN' ? `松开以导入 ${BRAND.internal.primaryArchiveExt} 项目包` : `Drop ${BRAND.internal.primaryArchiveExt} bundle to import`}</span>
           </div>
         </div>
       )}
@@ -491,8 +492,8 @@ function AppShell() {
                 <RiAlertLine size={14} style={{ color: 'var(--otv-gold)' }} aria-hidden="true" />
                 <span>
                   {locale === 'zh-CN'
-                    ? 'OpenDesign 登录态已过期，当前画布与提示词已保留。'
-                    : 'Your OpenDesign session expired. Your canvas and prompts are safely preserved.'}
+                    ? `${BRAND.accountName} 登录态已过期，当前画布与提示词已保留。`
+                    : `Your ${BRAND.accountName} session expired. Your canvas and prompts are safely preserved.`}
                 </span>
               </span>
               <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--od-space-6)' }}>

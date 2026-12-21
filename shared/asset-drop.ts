@@ -80,7 +80,7 @@ export const SUPPORTED_DROP_EXTENSIONS: readonly string[] = [
 export const ASSET_UPLOAD_ACCEPT =
   'image/*,video/*,audio/*,.txt,.md,.markdown,.srt,.vtt,.json,.csv,.fountain,.glb,.gltf,.obj,.stl,.3mf';
 
-export const PROJECT_IMPORT_ACCEPT = ['.zip', ...BRAND.legacy.archiveExtensions.map(ext => '.' + ext)].join(',');
+export const PROJECT_IMPORT_ACCEPT = ['.zip', BRAND.internal.primaryArchiveExt, ...BRAND.legacy.archiveExtensions.map(ext => '.' + ext)].join(',');
 export const HOME_IMPORT_ACCEPT = `${ASSET_UPLOAD_ACCEPT},${PROJECT_IMPORT_ACCEPT}`;
 
 function extractExt(filename: string): string {
@@ -348,6 +348,7 @@ export function isNodeAssetUploading(
 
 export function projectArchiveExtension(filename: string) {
   const lower = filename.toLowerCase();
+  if (lower.endsWith(BRAND.internal.primaryArchiveExt)) return BRAND.internal.primaryArchiveExt;
   const ext = BRAND.legacy.archiveExtensions.find(ext => lower.endsWith('.' + ext));
   return ext ? '.' + ext : undefined;
 }

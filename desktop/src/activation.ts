@@ -1,3 +1,4 @@
+import { BRAND } from '../../shared/brand.ts';
 import { lstatSync } from 'node:fs';
 import path from 'node:path';
 
@@ -7,8 +8,8 @@ export type Activation = { route: string } | { file: string };
 // can preview a template or navigate to a project, never import a path or clone.
 export function parseLink(raw: string, candidate: boolean): Activation | undefined {
   if (raw.length > 256 || /[\x00-\x20\x7f]/.test(raw)) return;
-  const match = /^(opendesign-tv(?:-candidate)?):\/\/(open\/?\?project|template\/?\?id)=([a-zA-Z0-9_-]{1,128})$/.exec(raw);
-  if (!match || match[1] !== (candidate ? 'opendesign-tv-candidate' : 'opendesign-tv')) return;
+  const match = /^([a-z][a-z0-9+.-]*):\/\/(open\/?\?project|template\/?\?id)=([a-zA-Z0-9_-]{1,128})$/.exec(raw);
+  if (!match || !(candidate ? BRAND.internal.candidateDeepLinkSchemes : BRAND.internal.deepLinkSchemes).includes(match[1])) return;
   return { route: match[2].startsWith('open') ? `/projects/${match[3]}/canvas` : `/?template=${match[3]}` };
 }
 
@@ -16,7 +17,7 @@ export function findActivation(args: string[], candidate: boolean, cwd = process
   for (const arg of args) {
     if (arg.startsWith('-')) continue;
     if (/^[a-z][a-z0-9+.-]+:/i.test(arg)) return parseLink(arg, candidate);
-    if (!/\.(?:odtv|opendesign-tv\.zip|opentv\.zip)$/i.test(arg)) continue;
+    if (![BRAND.internal.primaryArchiveExt, ...BRAND.legacy.archiveExtensions.map(ext => '.' + ext)].some(ext => arg.toLowerCase().endsWith(ext))) continue;
     const file = path.resolve(cwd, arg);
     try {
       if (lstatSync(file, { throwIfNoEntry: false })?.isFile()) return { file };

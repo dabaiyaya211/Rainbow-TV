@@ -1,10 +1,11 @@
+import { BRAND } from '../../../../shared/brand.ts';
 import { Button } from 'open-design-ui/button';
 import RiArrowRightUpLine from 'open-design-ui/icons/arrow-right-up-line';
 import { safeAuthorizationUrl, type LoginError } from '../../../../shared/account-login.ts';
 import { useAppStore } from '../../store/useAppStore';
 
 const messages: Record<LoginError | 'starting' | 'pending', [string, string]> = {
-  starting: ['正在连接 OpenDesign…', 'Connecting to OpenDesign…'],
+  starting: [`正在连接 ${BRAND.accountName}…`, `Connecting to ${BRAND.accountName}…`],
   pending: ['登录中，请在浏览器中确认授权。', 'Signing in. Confirm access in your browser.'],
   cancelled: ['已取消登录。', 'Sign-in cancelled.'],
   timeout: ['登录超时，请重新登录。', 'Sign-in timed out. Please try again.'],
@@ -30,7 +31,7 @@ export function LoginNotice() {
   const invalid = pending && account?.authUrl && !url;
   return (
     <section className="otv-login-notice" data-testid="login-notice" data-state={notice} aria-live="polite">
-      <strong>OpenDesign</strong>
+      <strong>{BRAND.accountName}</strong>
       <div role="status">
         {invalid
           ? (zh ? '授权链接无效，请重新开始登录。' : 'Invalid authorization link. Restart sign-in.')

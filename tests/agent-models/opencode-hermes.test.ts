@@ -78,7 +78,7 @@ test('engine redacts both keys, restricts permissions, restores prior settings a
     const { files, signature } = await preview(ctx.home, adapter.id, plan, target.apiKey);
     assert.ok(await ctx.readText(file) === original);
     await enable(ctx.home, adapter.id, target.model, plan, target.apiKey, signature, verify);
-    const state = await readFile(join(ctx.home, '.opentv/agent-models/state.json'), 'utf8');
+    const state = await readFile(join(ctx.home, '.rainbowtv/agent-models/state.json'), 'utf8');
     for (const key of [old, target.apiKey]) assert.ok(!JSON.stringify(files).includes(key) && !state.includes(key));
     if (process.platform !== 'win32') assert.equal((await stat(file)).mode & 0o777, 0o600);
     assert.ok(await verify());

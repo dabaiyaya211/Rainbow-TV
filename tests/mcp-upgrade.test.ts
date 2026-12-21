@@ -1,3 +1,4 @@
+import { BRAND } from '../shared/brand.ts';
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -15,7 +16,7 @@ const samples = { codex: 'codex.toml', claude: 'claude-code.json', cursor: 'curs
 async function legacy(t: TestContext) {
   const root = await mkdtemp(path.join(tmpdir(), 'upgrade '));
   t.after(() => rm(root, { recursive: true, force: true }));
-  const home = path.join(root, '.opentv');
+  const home = path.join(root, BRAND.internal.homeDirName);
   const repoRoot = path.join(root, 'studio');
   const launcherPath = path.join(home, 'run-mcp.mjs');
   await mkdir(home);
@@ -24,16 +25,17 @@ async function legacy(t: TestContext) {
     const configFile = path.join(root, name);
     const text = (await readFile(new URL('./fixtures/mcp-0.1.3/' + name, import.meta.url), 'utf8'))
       .replace('/home/example/升级 模拟/.opentv/run-mcp.mjs', JSON.stringify(launcherPath).slice(1, -1))
+      .replace('opentv', BRAND.internal.mcpServerName)
       .replace('/usr/bin/node', JSON.stringify(process.execPath).slice(1, -1));
     await writeFile(configFile, text);
     const format = host === 'codex' ? 'toml' : host === 'hermes' ? 'yaml' : host === 'opencode' ? 'jsonc' : 'json';
     const key = format === 'json' ? 'mcpServers' : host === 'opencode' ? 'mcp' : 'mcp_servers';
-    const entry = lookup(parseConfig(format, text), [key, 'opentv']);
+    const entry = lookup(parseConfig(format, text), [key, BRAND.internal.mcpServerName]);
     hosts[host] = { configFile, launcherPath, endpoint, transport: host === 'claude-desktop' ? 'stdio' : 'http',
       entryHash: fingerprint(entry), updatedAt: new Date().toISOString() };
   }
   const stateFile = path.join(home, 'install-state.json');
-  await writeFile(stateFile, JSON.stringify({ managedBy: '@opentv/installer', appVersion: '0.1.3', hosts,
+  await writeFile(stateFile, JSON.stringify({ managedBy: BRAND.internal.installerOwner, appVersion: '0.1.3', hosts,
     repoRoot, projectsDir: root, launcherPath }));
   return { root, home, repoRoot, projectsDir: root, env: { HOME: root, USERPROFILE: root }, session, stateFile };
 }
@@ -61,7 +63,7 @@ test('pre-fingerprint installers can adopt stock entries but preserve edited set
   for (const host of Object.keys(samples)) delete state.hosts[host].entryHash;
   await writeFile(opts.stateFile, JSON.stringify(state));
   const file = path.join(opts.root, samples.cursor);
-  const edited = JSON.stringify({ mcpServers: { opentv: { url: endpoint, timeout: 999 } } });
+  const edited = JSON.stringify({ mcpServers: { [BRAND.internal.mcpServerName]: { url: endpoint, timeout: 999 } } });
   await writeFile(file, edited);
   const result = await syncInstalledMcpHosts(opts);
   assert.ok(result.updatedHosts.includes('claude'));

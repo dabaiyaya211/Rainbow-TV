@@ -73,7 +73,7 @@ function defaultRepoRoot(): string {
 function defaultCacheDir(): string {
   return (
     process.env.OPENTV_TEMPLATE_CACHE_DIR?.trim() ||
-    path.join(os.homedir(), '.opentv', 'cache')
+    path.join(os.homedir(), BRAND.internal.homeDirName, 'cache')
   );
 }
 

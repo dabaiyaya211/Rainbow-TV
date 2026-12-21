@@ -11,7 +11,7 @@ export function testTrackingProfile(desktopFixture) {
   test('desktop tracking IPC uses the selected profile identity and consent on the prod API', async t => {
     const home = await mkdtemp(join(tmpdir(), 'opentv profile '));
     t.after(() => rm(home, { recursive: true, force: true }));
-    const stable = join(home, '.opentv');
+    const stable = join(home, '.rainbowtv');
     const isolated = join(stable, 'desktop-candidate', 'prod');
     await mkdir(isolated, { recursive: true });
     const consent = (dir, enabled) => writeFile(join(dir, 'config.json'),

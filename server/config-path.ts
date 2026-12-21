@@ -1,3 +1,4 @@
+import { BRAND } from '../shared/brand.ts';
 import { existsSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -35,6 +36,8 @@ export function readLocalEnvValues(cwd: string): Record<string, string> {
   return values;
 }
 
+function defaultEnvironment() { return process.env; }
+
 export interface ResolveOpenTvConfigPathOptions {
   candidateHome?: string;
   apiEnv?: ApiEnvironment;
@@ -46,18 +49,18 @@ export interface ResolveOpenTvConfigPathOptions {
 
 /**
  * Returns the isolated home directory for candidate/test-channel desktop builds
- * so their separate OS Keychain service (`OpenTV Test Safe Storage`) never reads
- * or overwrites stable encrypted credentials in `~/.opentv/`.
+ * so their separate OS Keychain service (`RainbowTV Test Safe Storage`) never reads
+ * or overwrites stable encrypted credentials in `~/.rainbowtv/`.
  */
 export function resolveIsolatedDesktopHome(
   desktopEnv: { candidate?: { home: string }; testChannel?: boolean } | undefined,
   homedir?: string,
-  env: NodeJS.ProcessEnv = process.env,
+  env: NodeJS.ProcessEnv = defaultEnvironment(),
 ): string | undefined {
   if (desktopEnv?.candidate?.home) return desktopEnv.candidate.home;
   if (desktopEnv?.testChannel) {
     const home = homedir ?? (process.platform === 'win32' ? env.USERPROFILE : env.HOME)?.trim() ?? os.homedir();
-    return path.join(home, '.opentv', 'desktop-candidate', 'prod');
+    return path.join(home, BRAND.internal.homeDirName, 'desktop-candidate', 'prod');
   }
   return undefined;
 }
@@ -66,7 +69,7 @@ export function resolveOpenTvConfigPath(options: ResolveOpenTvConfigPathOptions 
   if (options.candidateHome) {
     return path.join(options.candidateHome, 'config.json');
   }
-  const env = options.env ?? process.env;
+  const env = options.env ?? defaultEnvironment();
   let explicit = env.OPENTV_CONFIG_PATH;
   if (explicit === undefined && options.appRoot) {
     explicit = readLocalEnvValues(options.appRoot).OPENTV_CONFIG_PATH;
@@ -76,7 +79,7 @@ export function resolveOpenTvConfigPath(options: ResolveOpenTvConfigPathOptions 
     return path.resolve(options.cwd ?? options.appRoot ?? process.cwd(), trimmed);
   }
   const home = options.homedir ?? os.homedir();
-  const dir = path.join(home, '.opentv');
+  const dir = path.join(home, BRAND.internal.homeDirName);
   const apiEnv = options.apiEnv ?? API_ENV;
   return path.join(apiEnv === 'test' ? path.join(dir, 'test') : dir, 'config.json');
 }

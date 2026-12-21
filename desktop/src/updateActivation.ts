@@ -1,5 +1,6 @@
+import { BRAND } from '../../shared/brand.ts';
 export function updateProtocolFor(isolated: boolean) {
-  return isolated ? 'opentv-update-candidate' : 'opentv-update';
+  return isolated ? BRAND.internal.candidateUpdateProtocol : BRAND.internal.updateProtocol;
 }
 
 // Chromium can prepend switches when forwarding second-instance on Windows.
@@ -19,14 +20,16 @@ function chromiumSwitches(args: readonly string[]) {
 
 export function toastRequest(args: readonly string[], data?: unknown) {
   const forwarded = data !== null && typeof data === 'object' && 'updateToast' in data;
-  if (!forwarded && !args.some(arg => /^opentv-update(?:-candidate)?:/i.test(arg))) return;
+  const protocols = [updateProtocolFor(false), updateProtocolFor(true)];
+  if (!forwarded && !args.some(arg => protocols.includes(arg.split(':')[0].toLowerCase()) && arg.includes(':'))) return;
 
   // Prefer the original lock payload. An explicit rejection (null) or a
   // disagreement must never fall back to argv or normal project navigation.
   const uri = forwarded ? data.updateToast : args.at(-1);
   const valid = typeof uri === 'string' && uri === args.at(-1) && args.at(-2) === '--' &&
     chromiumSwitches(args.slice(0, -2)) &&
-    /^opentv-update(?:-candidate)?:\/\/restart\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(uri);
+    protocols.includes(uri.split(':')[0]) &&
+    /^[a-z][a-z0-9+.-]*:\/\/restart\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(uri);
   return { updateToast: valid ? uri : null };
 }
 

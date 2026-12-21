@@ -1,3 +1,4 @@
+import { BRAND } from '../../shared/brand.ts';
 import { runCommand as execFileAsync, spawnManaged as spawn, stopChild } from '../child-processes.ts';
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -54,7 +55,7 @@ export function hasH3NcnnWeights(modelDir: string): boolean {
 export function resolveH3NcnnConfig(baseUrl?: string, notes?: string): H3NcnnConfig {
   const notesMap = parseNotesMap(notes);
   const exeName = process.platform === 'win32' ? 'h3-ncnn-vulkan.exe' : 'h3-ncnn-vulkan';
-  const defaultInstallDir = path.join(os.homedir(), '.opentv', 'local-h3');
+  const defaultInstallDir = path.join(os.homedir(), BRAND.internal.homeDirName, 'local-h3');
 
   const binCandidates = [
     notesMap.h3ncnnbin,

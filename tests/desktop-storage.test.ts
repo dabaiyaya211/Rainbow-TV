@@ -36,21 +36,21 @@ test('a live runtime owner survives a second writer and its shutdown', async t =
 });
 
 test('activation permits only channel-local canvas and preview routes', async t => {
-  assert.deepEqual(parseLink('opendesign-tv://open?project=abc-3', false), { route: '/projects/abc-3/canvas' });
-  assert.deepEqual(parseLink('opendesign-tv-candidate://template/?id=tpl_a', true), { route: '/?template=tpl_a' });
-  assert.equal(parseLink('opendesign-tv://open?project=x', true), undefined);
+  assert.deepEqual(parseLink('rainbowtv://open?project=abc-3', false), { route: '/projects/abc-3/canvas' });
+  assert.deepEqual(parseLink('rainbowtv-candidate://template/?id=tpl_a', true), { route: '/?template=tpl_a' });
+  assert.equal(parseLink('rainbowtv://open?project=x', true), undefined);
   for (const input of ['open?project=..', 'open?project=%2f', 'open?project=a&project=b', 'open?project=a#',
     'open?project=abc\n', 'open?project=a&clone=1', 'template?id=..\\foo', 'user@open?project=a',
     'open:80?project=a', 'open/../open?project=a', 'open?project=' + 'a'.repeat(300)]) {
-    assert.equal(parseLink('opendesign-tv://' + input, false), undefined, input);
+    assert.equal(parseLink('rainbowtv://' + input, false), undefined, input);
   }
   const cwd = await mkdtemp(path.join(os.tmpdir(), 'activation-'));
   t.after(() => rm(cwd, { recursive: true, force: true }));
-  for (const name of ['a.ODTV', 'a.opentv.zip', 'a.opendesign-tv.zip', 'a.zip']) {
+  for (const name of ['a.rainbowtv.zip', 'a.ODTV', 'a.opentv.zip', 'a.opendesign-tv.zip', 'a.zip']) {
     const file = path.join(cwd, name);
     await writeFile(file, '');
     assert.deepEqual(findActivation(['--', name], false, cwd), name === 'a.zip' ? undefined : { file });
-    assert.equal(findActivation(['opendesign-tv://open?project=x%0a', name], false, cwd), undefined);
+    assert.equal(findActivation(['rainbowtv://open?project=x%0a', name], false, cwd), undefined);
   }
 });
 
@@ -69,8 +69,8 @@ async function fixture(t: TestContext) {
   t.after(() => rm(home, { recursive: true, force: true }));
   const paths = {
     home, temp: path.join(home, 'tmp'), profile: path.join(home, 'profile'), projects: path.join(home, 'projects'),
-    logs: path.join(home, 'profile', 'logs'), cache: path.join(home, '.opentv', 'cache', API_ENV === 'test' ? 'test' : '.'),
-    runtime: path.join(home, '.opentv', 'runtime.json'),
+    logs: path.join(home, 'profile', 'logs'), cache: path.join(home, '.rainbowtv', 'cache', API_ENV === 'test' ? 'test' : '.'),
+    runtime: path.join(home, '.rainbowtv', 'runtime.json'),
   };
   const { roots } = storageLayout(paths);
   for (const dir of Object.values(roots).flat()) await mkdir(dir, { recursive: true, mode: 0o700 });
@@ -85,9 +85,9 @@ const hash = '0'.repeat(64) + '.zip';
 test('update cache follows builder channel names and native cache roots, excluding portable and metadata-only builds', () => {
   const home = 'C:\\Users\\张 三';
   const local = 'D:\\本地 缓存';
-  assert.equal(updateCacheRoot(home, 'win32', 'stable', { LOCALAPPDATA: local }), local + '\\@opentvdesktop-updater');
-  assert.equal(updateCacheRoot(home, 'win32', 'test', {}), home + '\\AppData\\Local\\@opentvdesktop-test-updater');
-  assert.equal(updateCacheRoot('/Users/A B', 'darwin', 'stable', {}), '/Users/A B/Library/Caches/@opentvdesktop-updater');
+  assert.equal(updateCacheRoot(home, 'win32', 'stable', { LOCALAPPDATA: local }), local + '\\@rainbowtvdesktop-updater');
+  assert.equal(updateCacheRoot(home, 'win32', 'test', {}), home + '\\AppData\\Local\\@rainbowtvdesktop-test-updater');
+  assert.equal(updateCacheRoot('/Users/A B', 'darwin', 'stable', {}), '/Users/A B/Library/Caches/@rainbowtvdesktop-updater');
   assert.equal(updateCacheRoot(home, 'win32', 'stable', { PORTABLE_EXECUTABLE_FILE: 'app.exe' }), undefined);
   assert.equal(updateCacheRoot(home, 'win32', 'none', {}), undefined);
   assert.equal(updateCacheRoot(home, 'linux', 'test', {}), undefined);
@@ -118,8 +118,8 @@ test('cache cleanup upgrades the old layout and rechecks updater ownership after
   await mkdir(pending, { recursive: true });
   const managed = ['installer.exe', 'update.zip', 'current.blockmap', 'pending/current.blockmap', 'pending/update-info.json',
     'pending/OpenDesign-TV-0.1.2-win-x64-setup.exe', 'pending/0-temp-OpenDesign-TV-0.1.3-test.3-mac-arm64.zip'];
-  const other = ['custom.exe', 'pending/movie.zip', 'pending/notes.txt', '../@opentvdesktop-test-updater/installer.exe'];
-  await mkdir(path.join(root, '../@opentvdesktop-test-updater'));
+  const other = ['custom.exe', 'pending/movie.zip', 'pending/notes.txt', '../@rainbowtvdesktop-test-updater/installer.exe'];
+  await mkdir(path.join(root, '../@rainbowtvdesktop-test-updater'));
   for (const file of [...managed, ...other]) await writeFile(path.join(root, file), 'abc');
   let busy = false;
   let released = 0;
@@ -303,7 +303,7 @@ test('an interrupted first manifest write leaves no partial file and can retry w
 
 test('H3 retires a dead detached lease before PID reuse and preserves unrelated entries', async t => {
   const { paths } = await fixture(t);
-  const root = path.join(paths.home, '.opentv', 'h3-activity');
+  const root = path.join(paths.home, '.rainbowtv', 'h3-activity');
   await mkdir(root, { mode: 0o700 });
   const pid = 2147483647;
   const name = `use-${pid}-${crypto.randomUUID()}`;
@@ -396,7 +396,7 @@ test('H3 cleanup requires a completed managed download and idle workers and pres
 
 test('H3 receipt cleanup requires current fingerprints in the default model directory', async t => {
   const { paths, roots, inventory } = await fixture(t);
-  const install = path.join(paths.home, '.opentv', 'local-h3');
+  const install = path.join(paths.home, '.rainbowtv', 'local-h3');
   const root = roots.models[0];
   const item = { path: 'FL2VA/transformer/model.safetensors', size: 4, sha256: 'a'.repeat(64) };
   t.mock.property(manifest, 'files', [item]);
@@ -461,7 +461,7 @@ test('H3 rotates only oversized logs', async t => {
 
 test('OpenSkydive storage counts and cleans only recognized idle model files', async t => {
   const { paths, inventory } = await fixture(t);
-  const root = path.join(paths.home, '.opentv', 'openskydive');
+  const root = path.join(paths.home, '.rainbowtv', 'openskydive');
   const weights = [
     'models/whisper-base-global/ggml-base.bin.part',
     'turn-detector/onnx/model_q8.onnx',
@@ -508,7 +508,7 @@ test('active OpenSkydive models block model cleanup but leave archived logs clea
   const { paths, inventory } = await fixture(t);
   const archive = path.join(paths.logs, 'sidecar.1.log');
   await writeFile(archive, 'old log');
-  const model = path.join(paths.home, '.opentv/openskydive/models/whisper-base-global/ggml-base.bin');
+  const model = path.join(paths.home, '.rainbowtv/openskydive/models/whisper-base-global/ggml-base.bin');
   await mkdir(path.dirname(model), { recursive: true });
   await writeFile(model, 'weights');
   t.mock.method(os, 'homedir', () => paths.home);
@@ -527,7 +527,7 @@ test('active OpenSkydive models block model cleanup but leave archived logs clea
 
 test('OpenSkydive inventory reports an incomplete scan and keeps readable siblings after EACCES', async t => {
   const { paths, inventory } = await fixture(t);
-  const dir = path.join(paths.home, '.opentv/openskydive/turn-detector');
+  const dir = path.join(paths.home, '.rainbowtv/openskydive/turn-detector');
   await mkdir(dir, { recursive: true });
   const denied = path.join(dir, 'added_tokens.json');
   await writeFile(denied, 'private');

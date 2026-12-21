@@ -1,3 +1,4 @@
+import { BRAND } from '../../shared/brand.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { copyFile, lstat, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
@@ -63,7 +64,6 @@ import {
 import type { ProviderService } from '../providers/store.ts';
 import { checkSize, downloadVideo, RemakeError } from './url-ingest.ts';
 import type { RemakeService, UploadedFilePayload } from './service.ts';
-
 
 const LEGACY_ADAPT_ROOT = path.join(os.tmpdir(), 'opentv-adapt-sessions');
 const VISION_MODEL_CANDIDATES = ['deepseek-v4.1-flash-1214', 'deepseek-v4.1-flash', 'glm-5.3-flash', 'deepseek-v4-flash-vision-exp'];
@@ -440,7 +440,7 @@ function newRunId() {
 }
 
 function defaultLegacyRoot(root: string) {
-  const defaultRoot = path.resolve(process.env.OPENTV_PROJECTS_DIR ?? path.join(os.homedir(), 'OpenTVProjects'));
+  const defaultRoot = path.resolve(process.env.OPENTV_PROJECTS_DIR ?? path.join(os.homedir(), BRAND.internal.defaultProjectsDirName));
   if (root !== defaultRoot || process.env.NODE_ENV === 'test' || process.env.NODE_TEST_CONTEXT) return;
   if ([os.tmpdir(), '/tmp', '/private/tmp'].some(tmp => root === tmp || root.startsWith(tmp + path.sep))) return;
   return LEGACY_ADAPT_ROOT;

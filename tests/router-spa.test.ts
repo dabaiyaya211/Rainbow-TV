@@ -1170,7 +1170,7 @@ describe('OpenDesign TV History Router & SPA Fallback Tests', () => {
     await page.keyboard.down('Shift');
     await page.keyboard.press('Tab');
     await page.keyboard.up('Shift');
-    await page.waitForFunction(selector => document.querySelector(selector)?.textContent?.includes('.opendesign-tv.zip'), {}, tip);
+    await page.waitForFunction(selector => document.querySelector(selector)?.textContent?.includes('.rainbowtv.zip'), {}, tip);
     assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), 'Import');
     await page.keyboard.press('Escape');
     assert.equal(await page.$(tip), null);
@@ -1199,7 +1199,7 @@ describe('OpenDesign TV History Router & SPA Fallback Tests', () => {
     }
   });
 
-  it('keeps GitHub stars legible and the reused tooltip clear of the announcement', async (t) => {
+  it('hides cached GitHub stars and keeps the announcement tooltip within the viewport', async (t) => {
     const executablePath = resolveChromeBinary();
     if (!executablePath || !existsSync(path.join(WEB_DIST_DIR, 'index.html'))) {
       return t.skip('Requires built web/dist and local Chrome binary');
@@ -1229,16 +1229,11 @@ describe('OpenDesign TV History Router & SPA Fallback Tests', () => {
     await page.goto(url, { waitUntil: 'domcontentloaded' });
     const stars = '[data-testid="github-stars-link"]';
     const tip = '.otv-icon-tooltip:popover-open';
-    await page.waitForSelector(stars, { visible: true });
-    assert.equal(await page.$eval(stars, link => link.getAttribute('href')), `https://github.com/${repo}`);
-    const colors = await page.$eval(stars, link => ({
-      primary: getComputedStyle(document.body).color,
-      count: getComputedStyle(link.querySelector('.otv-github-stars-count')!).color,
-      icon: getComputedStyle(link.querySelector('svg')!).fill,
-    }));
-    await page.hover('[data-testid="dismiss-banner"]');
-    await page.waitForSelector(tip);
-    await page.hover(stars);
+    const dismiss = '[data-testid="dismiss-banner"]';
+    await page.waitForSelector(dismiss, { visible: true });
+    assert.equal(await page.$(stars), null);
+    assert.equal(await page.$('.otv-github-stars-count'), null);
+    await page.hover(dismiss);
     await page.waitForSelector(tip);
     const layout = await page.$eval(tip, (element, selector) => {
       const link = document.querySelector(selector)!;
@@ -1246,25 +1241,25 @@ describe('OpenDesign TV History Router & SPA Fallback Tests', () => {
       const text = document.createRange();
       text.selectNodeContents(element);
       return {
-        fullLabel: element.textContent === link.getAttribute('aria-label') && element.textContent.includes('12,345'),
+        fullLabel: element.textContent === link.getAttribute('aria-label') && !!element.textContent,
         lines: text.getClientRects().length,
         below: rect.top > link.getBoundingClientRect().bottom,
         rightGap: window.innerWidth - rect.right,
         clipped: element.scrollWidth > element.clientWidth || element.scrollHeight > element.clientHeight,
       };
-    }, stars);
+    }, dismiss);
     assert.deepEqual(
       { fullLabel: layout.fullLabel, lines: layout.lines, below: layout.below, clipped: layout.clipped },
       { fullLabel: true, lines: 1, below: true, clipped: false },
     );
     assert.ok(layout.rightGap >= 6, `Expected tooltip rightGap >= 6, got ${layout.rightGap}`);
-    assert.equal(colors.count, colors.primary);
-    assert.equal(colors.icon, colors.primary);
+
 
     await page.mouse.move(100, 100);
     await page.setViewport({ width: 320, height: 800 });
-    await page.$eval(stars, link => link.setAttribute('data-icon-tooltip', 'OpenDesign'.repeat(12)));
-    await page.hover(stars);
+    assert.equal(await page.$(stars), null);
+    await page.$eval(dismiss, link => link.setAttribute('data-icon-tooltip', 'OpenDesign'.repeat(12)));
+    await page.hover(dismiss);
     await page.waitForSelector(tip);
     assert.ok(await page.$eval(tip, element => {
       const rect = element.getBoundingClientRect();
@@ -1488,7 +1483,7 @@ describe('OpenDesign TV History Router & SPA Fallback Tests', () => {
       await page.click('[data-testid="export-bundle-download"]');
       const { jobId } = await (await exported).json() as { jobId: string };
       assert.equal((await polled).url(), `${url}/api/jobs/${jobId}?projectId=${project.id}`);
-      const zipPath = path.join(downloadPath, 'router-test-drama.opendesign-tv.zip');
+      const zipPath = path.join(downloadPath, 'router-test-drama.rainbowtv.zip');
       for (let i = 0; i < 100 && !existsSync(zipPath); i++) {
         await new Promise(resolve => setTimeout(resolve, 50));
       }

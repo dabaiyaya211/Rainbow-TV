@@ -267,19 +267,25 @@ test('quick account resolution never flashes a read-only message for an implicit
   const page = await browser.newPage();
   await page.setRequestInterception(true);
   page.on('request', req => new URL(req.url()).origin === url ? req.continue() : req.abort());
-  await page.exposeFunction('releaseProxy', () => gate.resolve());
-  await page.evaluateOnNewDocument(() => {
-    let released = false;
+  gate.resolve();
+  await page.evaluateOnNewDocument(account => {
+    const ready = Promise.withResolvers<void>();
+    const original = window.fetch;
+    window.fetch = async (input, init) => {
+      const target = new URL(input instanceof Request ? input.url : String(input), location.href);
+      if (target.origin !== location.origin || target.pathname !== '/api/account/status') return original(input, init);
+      await ready.promise;
+      document.body.dataset.accountResolved = 'yes';
+      return Response.json({ account });
+    };
     new MutationObserver(() => {
       if (document.querySelector('[data-testid="canvas-draft-checking"]')) document.body.dataset.flashed = 'yes';
-      if (!released && document.querySelector('.otv-workspace[inert]')) {
-        released = true;
-        void Reflect.get(window, 'releaseProxy')();
-      }
+      if (document.querySelector('.otv-workspace[inert]')) ready.resolve();
     }).observe(document, { childList: true, subtree: true });
-  });
+  }, await server.providers.getAccountStatus());
   await page.goto(url + '/?projectId=' + project.id + '&canvasId=' + canvas.id, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('.otv-workspace:not([inert]) .react-flow');
+  assert.equal(await page.evaluate(() => document.body.dataset.accountResolved), 'yes');
   assert.equal(await page.evaluate(() => document.body.dataset.flashed), undefined);
 });
 

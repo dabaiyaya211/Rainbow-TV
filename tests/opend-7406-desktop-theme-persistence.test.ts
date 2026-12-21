@@ -716,11 +716,11 @@ describe('OPEND-7406: cross-port UI preference persistence & legacy migration', 
     await mkdir(emptyDir, { recursive: true });
     assert.equal(
       resolveDesktopConfigPath({ homedir: emptyDir, apiEnv: 'prod', env: {}, appRoot: emptyDir }),
-      path.join(emptyDir, '.opentv', 'config.json'),
+      path.join(emptyDir, '.rainbowtv', 'config.json'),
     );
     assert.equal(
       resolveOpenTvConfigPath({ homedir: emptyDir, apiEnv: 'test', env: {}, appRoot: emptyDir }),
-      path.join(emptyDir, '.opentv', 'test', 'config.json'),
+      path.join(emptyDir, '.rainbowtv', 'test', 'config.json'),
     );
 
     await writeFile(expectedLocal, JSON.stringify({ settings: { theme: 'light' } }), 'utf8');
@@ -819,11 +819,11 @@ describe('OPEND-7406: cross-port UI preference persistence & legacy migration', 
     // Path resolution matches server/providers/store.ts across release, test, candidate, and env override
     assert.equal(
       resolveDesktopConfigPath({ homedir: tmpDir, apiEnv: 'prod', env: {} }),
-      path.join(tmpDir, '.opentv', 'config.json'),
+      path.join(tmpDir, '.rainbowtv', 'config.json'),
     );
     assert.equal(
       resolveDesktopConfigPath({ homedir: tmpDir, apiEnv: 'test', env: {} }),
-      path.join(tmpDir, '.opentv', 'test', 'config.json'),
+      path.join(tmpDir, '.rainbowtv', 'test', 'config.json'),
     );
     assert.equal(
       resolveDesktopConfigPath({ candidateHome: path.join(tmpDir, 'cand'), env: { OPENTV_CONFIG_PATH: '/ignored' } }),

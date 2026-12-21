@@ -1,10 +1,11 @@
+import { BRAND } from '../../shared/brand.ts';
 import { randomUUID } from 'node:crypto';
 import { lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { ApiEnvironment } from '../../shared/api-environment.ts';
 
-const root = path.join(os.homedir(), '.opentv', 'desktop-candidate');
+const root = path.join(os.homedir(), BRAND.internal.homeDirName, 'desktop-candidate');
 const preference = path.join(root, 'environment');
 
 function readSelection() {

@@ -1,7 +1,7 @@
+import { visibleInterval } from '@/utils/visibleInterval';
 import { LegacyVoiceServices } from './LegacyVoiceServices';
 import { accountChannelLabel, rainbowModeEnabled, SHOW_THIRD_PARTY_KEY_ENTRIES } from '../../../../shared/rainbow-config.ts';
 import { BRAND } from '@shared/brand';
-import { visibleInterval } from '@/utils/visibleInterval';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import RiArrowRightUpLine from 'open-design-ui/icons/arrow-right-up-line';
 import RiCheckLine from 'open-design-ui/icons/check-line';
@@ -337,12 +337,7 @@ export function OpenSkydiveSettingsSection() {
             <div>
               <h1 className="otv-sc-page-title">OpenSkydive</h1>
               <p className="otv-sc-page-desc">
-                {rainbowModeEnabled()
-                  ? (isZh ? '实时语音与操控屏幕配置。直接使用已登录的 Rainbow 账户，也支持一键下载内置纯离线视觉模型。'
-                    : 'Real-time voice and screen control. Uses your signed-in Rainbow account, or the built-in offline vision model.')
-                  : isZh
-                  ? '实时语音与操控屏幕配置。直接复用软件内已登录的 OpenDesign 账号或自定义 BYOK 供应商，也支持一键下载内置纯离线视觉模型（免装 Ollama）。'
-                  : 'Real-time voice and screen control. Reuse your OpenDesign account or configured BYOK providers, or run the built-in offline MLX vision model with zero Ollama dependency.'}
+                {rainbowModeEnabled() ? t.rainbowVisionIntro : t.cloudVisionIntro}
               </p>
             </div>
           </div>
@@ -435,7 +430,7 @@ export function OpenSkydiveSettingsSection() {
                   ? (isZh ? '使用已登录的 Rainbow 账户；也可直接启用内置离线模型。' : 'Uses your signed-in Rainbow account, or runs fully offline locally.')
                   : isZh
                   ? '优先复用你在「模型供应商」中配置的账号与 API Key，无需重复填写；没有云端订阅时可直接启用内置离线模型。'
-                  : 'Reuses your OpenDesign account and BYOK API keys automatically, or runs fully offline locally.'}
+                  : `Reuses your ${BRAND.accountName} account and BYOK API keys automatically, or runs fully offline locally.`}
               </p>
             </div>
             <div className="otv-sk-set-actions">
@@ -490,15 +485,15 @@ export function OpenSkydiveSettingsSection() {
               <div className="otv-sc-row-desc">
                 {rainbowModeEnabled()
                   ? accountStatus?.signedIn
-                    ? (isZh ? '使用你的 Rainbow 账户额度。' : 'Uses your Rainbow account balance.')
-                    : (isZh ? '登录 Rainbow 账户后即可使用云端视觉模型。' : 'Sign in with your Rainbow account to use cloud vision models.')
+                    ? t.visionBalance
+                    : t.visionSignIn
                   : accountStatus?.signedIn
                   ? isZh
                     ? '已自动同步账号下的 DeepSeek V4 Vision / Gemini / GPT / Claude 多模态模型，共享工作区额度。'
-                    : 'Automatically synced multimodal models from your OpenDesign workspace.'
+                    : `Automatically synced multimodal models from your ${BRAND.accountName} workspace.`
                   : isZh
-                    ? '登录 OpenDesign 账号即可零配置使用云端多模态视觉模型，无需手动申请 API Key。'
-                    : 'Sign in with OpenDesign to unlock cloud vision models with zero configuration.'}
+                    ? `登录 ${BRAND.accountName} 账户即可零配置使用云端多模态视觉模型，无需手动申请 API Key。`
+                    : `Sign in with ${BRAND.accountName} to unlock cloud vision models with zero configuration.`}
               </div>
             </div>
             {!accountStatus?.signedIn && (

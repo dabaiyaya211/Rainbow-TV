@@ -1,3 +1,4 @@
+import { BRAND } from '../shared/brand.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -11,7 +12,7 @@ const aliasPrefixes = latestAliasPrefixes();
 const aliasCount = 3 * aliasPrefixes.length;
 const fullCount = 4 + aliasCount;
 const version = '1.2.3';
-const prefix = 'OpenDesign-TV-' + version + '-';
+const prefix = BRAND.artifactPrefix + '-' + version + '-';
 const dmg = [prefix + 'mac-x64.dmg', prefix + 'mac-arm64.dmg'];
 const zips = dmg.map(name => name.replace('.dmg', '.zip'));
 const win = prefix + 'win-x64-setup.exe';
@@ -24,7 +25,7 @@ function fixture(prerelease = false, installersOnly = false) {
     tag_name: 'v' + version, draft: false, prerelease, published_at: '2026-12-01T00:00:00Z',
     assets: names.map(name => ({ name, size: 107, digest: 'sha256:' + digest })),
   }, 'https://releases.example.org');
-  const root = 'https://releases.example.org/opentv/desktop/' + (prerelease ? 'test' : 'stable') + '/';
+  const root = 'https://releases.example.org/' + BRAND.internal.updateFeedPrefix + '/' + (prerelease ? 'test' : 'stable') + '/';
   const mirror = mirrorBase + '/' + (prerelease ? 'prerelease' : 'stable') + '/' + version + '/';
   function readFeed(name: string) {
     const files = (name === 'latest.yml' ? [win] : zips).map(file => ({ url: version + '/' + file }));
@@ -168,8 +169,8 @@ test('rejects cached feeds, stale aliases, and invalid ranges', async () => {
   const cases: [string, () => Response, RegExp][] = [
     [root + 'latest.yml', () => new Response('wrong', { headers: { 'Cache-Control': 'no-cache-foo' } }), /Cache-Control/],
     [root + 'latest-mac.yml', () => new Response('stale', { headers: { 'Cache-Control': 'no-cache' } }), /differs/],
-    [root + 'latest/OpenDesign-TV-win-x64-setup.exe', () => new Response(null, {
-      headers: { 'Content-Disposition': 'attachment; filename="OpenDesign-TV-1.2.30-win-x64-setup.exe"', 'Content-Length': '107' },
+    [root + 'latest/' + BRAND.artifactPrefix + '-win-x64-setup.exe', () => new Response(null, {
+      headers: { 'Content-Disposition': `attachment; filename="${BRAND.artifactPrefix}-1.2.30-win-x64-setup.exe"`, 'Content-Length': '107' },
     }), /Content-Disposition/],
     [zip, () => new Response('ignored range'), /HTTP 200/],
     [zip, () => new Response('x', { status: 206, headers: { 'Content-Range': 'bytes 0-0/108' } }), /Content-Range/],
@@ -224,8 +225,8 @@ test('verification covers promotion and rollback before notes or delivery and ru
 
 test('renamed 0.1.4 verifies both aliases, both ZIP names, compat NSIS ranges and blockmaps even at 10%', async () => {
   const version = '0.1.4';
-  const aliases = new Set(['OpenTV', 'OpenDesign-TV', ...aliasPrefixes]);
-  const root = 'https://releases.example.org/opentv/desktop/stable/';
+  const aliases = new Set(['OpenTV', ...aliasPrefixes]);
+  const root = 'https://releases.example.org/' + BRAND.internal.updateFeedPrefix + '/stable/';
   const downloads = ['mac-x64.dmg', 'mac-arm64.dmg', 'win-x64-setup.exe', 'linux-x86_64.AppImage'];
   const payloads = ['mac-x64.zip', 'mac-arm64.zip', downloads[2]];
   const assets = [...downloads, ...payloads.slice(0, 2), ...payloads.map(name => name + '.blockmap')];
@@ -239,7 +240,7 @@ test('renamed 0.1.4 verifies both aliases, both ZIP names, compat NSIS ranges an
     const calls: string[] = [];
     const readFeed = (name: string) => {
       const files = (name === 'latest.yml' ? payloads.slice(2) : payloads.slice(0, 2))
-        .map(suffix => ({ url: '0.1.4/OpenDesign-TV-0.1.4-' + suffix }));
+        .map(suffix => ({ url: '0.1.4/' + BRAND.internal.updateFeedCompatArtifactPrefix + '-0.1.4-' + suffix }));
       return stringify({ version, files, path: files[0].url, stagingPercentage: full ? undefined : 10 });
     };
     for (const name of ['latest.yml', 'latest-mac.yml']) {
@@ -255,7 +256,7 @@ test('renamed 0.1.4 verifies both aliases, both ZIP names, compat NSIS ranges an
       }
     }
     const range = () => new Response('x', { status: 206, headers: { 'Content-Range': 'bytes 0-0/107' } });
-    const compat = root + '0.1.4/OpenDesign-TV-0.1.4-';
+    const compat = root + '0.1.4/' + BRAND.internal.updateFeedCompatArtifactPrefix + '-0.1.4-';
     for (const suffix of payloads) {
       if (suffix.endsWith('.zip')) responses.set(root + '0.1.4/OpenTV-0.1.4-' + suffix, range);
       responses.set(compat + suffix, range);

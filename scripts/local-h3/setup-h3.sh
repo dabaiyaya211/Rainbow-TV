@@ -15,7 +15,8 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MIRROR="default"
 ENGINE="auto"
-INSTALL_DIR="${HOME}/.opentv/local-h3"
+BRAND_HOME="${HOME}/$(node -p 'require(process.argv[1]).internal.homeDirName' "$SCRIPT_DIR/../../shared/brand.json")"
+INSTALL_DIR="${BRAND_HOME}/local-h3"
 PORT="8188"
 OFFLINE_DIR=""
 BUILD_ONLY=0
@@ -30,7 +31,7 @@ Options:
   --mirror <default|cn>        Use hf-mirror.com + domestic download hints when set to cn
   --engine <auto|freevideo|h3c|h3-ncnn|comfyui>
                                Target local inference engine (default: auto)
-  --dir, --install-dir <path>  Install directory (default: ~/.opentv/local-h3)
+  --dir, --install-dir <path>  Install directory (default: ${BRAND_HOME}/local-h3)
   --build-only                 Compile h3.c without downloading weights or registering
   --port <port>                HTTP port for FreeVideo / ComfyUI (default: 8188)
   --offline-dir <path>         Path to pre-downloaded MiniMax H3 weights directory

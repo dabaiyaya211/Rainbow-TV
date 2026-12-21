@@ -1,3 +1,4 @@
+import { BRAND } from '../../../../shared/brand.ts';
 import { useEffect, useMemo, useState } from 'react';
 import { rainbowModeEnabled } from '../../../../shared/rainbow-config.ts';
 import RiArrowDownSLine from 'open-design-ui/icons/arrow-down-s-line';
@@ -157,7 +158,7 @@ export function UsageView({ embedded = false }: { embedded?: boolean }) {
     : !accountStatus
       ? pendingPlanLabel(isZh)
       : accountStatus.signedIn
-        ? `${planLabel ? `OpenDesign ${planLabel}` : pendingPlanLabel(isZh)} · ${scope.shortBadge}`
+        ? `${planLabel ? `${BRAND.accountName} ${planLabel}` : pendingPlanLabel(isZh)} · ${scope.shortBadge}`
         : isZh
           ? '开源本地版'
           : 'Local Studio';
@@ -229,7 +230,7 @@ export function UsageView({ embedded = false }: { embedded?: boolean }) {
             <div className="otv-usage-cloud-title">
               <h2 className="otv-section-title">
                 <RiWallet3Line size={14} aria-hidden="true" />
-                <span>{rainbowModeEnabled() ? (isZh ? 'Rainbow 账户余额' : 'Rainbow account balance') : isZh ? 'OpenDesign 云端工作区与余额' : 'OpenDesign Cloud Workspace & Balance'}</span>
+                <span>{rainbowModeEnabled() ? t.accountBalanceTitle : t.cloudWorkspaceTitle}</span>
               </h2>
               <span className="otv-badge" data-testid="usage-workspace-badge" title={scope.displayName}>
                 <RiBuilding2Line size={11} aria-hidden="true" />
@@ -302,8 +303,8 @@ export function UsageView({ embedded = false }: { embedded?: boolean }) {
               <span className="otv-kpi-sub">
                 {billing
                   ? isZh
-                    ? 'OpenDesign 云端实时可用余额（独立于本地估算）'
-                    : 'Live OpenDesign cloud balance (separate from local estimates)'
+                    ? `${BRAND.accountName} 云端实时可用余额（独立于本地估算）`
+                    : `Live ${BRAND.accountName} cloud balance (separate from local estimates)`
                   : accountStatus.billingSyncWarning
                     ? isZh
                       ? '云端余额暂未同步，请点击「刷新余额」重试'
@@ -327,8 +328,8 @@ export function UsageView({ embedded = false }: { embedded?: boolean }) {
                     ? `团队共享计费${accountStatus.workspaceRole ? ` · ${accountStatus.workspaceRole}` : ''}`
                     : `Team billing${accountStatus.workspaceRole ? ` · ${accountStatus.workspaceRole}` : ''}`
                   : isZh
-                    ? `个人账号 · ${accountStatus.email ?? 'OpenDesign'}`
-                    : `Personal · ${accountStatus.email ?? 'OpenDesign'}`}
+                    ? `个人账号 · ${accountStatus.email ?? BRAND.accountName}`
+                    : `Personal · ${accountStatus.email ?? BRAND.accountName}`}
               </span>
             </div>
 

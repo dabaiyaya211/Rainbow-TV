@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <rect data-tile="true" width="100" height="100" rx="23" fill="#302057"/>
+  <path fill="#ff7863" d="M22 18h40l16 16H38z"/>
+  <path fill="#ffc85a" d="M78 34 53 59H30l25-25z"/>
+  <path fill="#ef56ab" d="M22 18 38 34v47H22z"/>
+  <path fill="#5deae1" d="M38 59h22l22 22H60z"/>
+</svg>

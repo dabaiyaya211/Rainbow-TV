@@ -1,3 +1,4 @@
+import { BRAND } from '../../shared/brand.ts';
 import { DEFAULT_OPENTV_PORT } from '../../shared/ports.ts';
 import { readRuntimeState, resolveRuntimeStatePath } from './runtime-state.ts';
 import { sessionProfile } from './session.ts';
@@ -9,7 +10,7 @@ interface PreviewTarget { projectId?: string; canvasId?: string; activeCanvasId?
 export function desktopLink(profile: string | undefined, { projectId, canvasId, activeCanvasId }: PreviewTarget) {
   if (canvasId && canvasId !== activeCanvasId) return;
   if (!projectId || !/^[a-zA-Z0-9_-]{1,128}$/.test(projectId) || profile === 'development') return;
-  const scheme = profile?.startsWith('candidate-') ? 'opendesign-tv-candidate' : 'opendesign-tv';
+  const scheme = profile?.startsWith('candidate-') ? BRAND.internal.candidateDeepLinkSchemes[0] : BRAND.internal.deepLinkSchemes[0];
   return scheme + '://open?project=' + projectId;
 }
 

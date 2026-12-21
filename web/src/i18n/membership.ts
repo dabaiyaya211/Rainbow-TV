@@ -1,3 +1,4 @@
+import { BRAND } from '../../../shared/brand.ts';
 const copy = {
   'zh-CN': {
     current: (plan: string) => `当前 · ${plan}`,
@@ -8,7 +9,7 @@ const copy = {
     perk: 'Plus 起解锁托管图像、视频和音频模型',
     estimate: (rate: number) => `仅视频，12 镜 × 5 秒 = 60 秒，按 $${rate}/秒估算`,
     tierFailure: '上次生成因套餐限制失败，未扣费',
-    updated: '已同步最新 OpenDesign 套餐',
+    updated: `已同步最新 ${BRAND.accountName} 套餐`,
     pending: '套餐到账可能延迟，将自动复查。也可点击「刷新余额」。',
   },
   'en-US': {
@@ -20,7 +21,7 @@ const copy = {
     perk: 'Plus unlocks hosted image, video and audio models',
     estimate: (rate: number) => `Video only, 12 shots × 5s = 60s at $${rate}/s`,
     tierFailure: 'Last generation failed due to a plan limit. No charge.',
-    updated: 'OpenDesign plan updated.',
+    updated: `${BRAND.accountName} plan updated.`,
     pending: 'Plan updates may take time. We’ll check again, or you can select Refresh balance.',
   },
 };

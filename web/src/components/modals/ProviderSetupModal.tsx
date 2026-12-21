@@ -1,3 +1,4 @@
+import { BRAND } from '../../../../shared/brand.ts';
 import { ModalDialog, ModalTitle } from './ModalDialog';
 import { useEffect, useState } from 'react';
 import RiCloseLine from 'open-design-ui/icons/close-line';
@@ -291,8 +292,8 @@ export function ProviderSetupModal({ pendingAction }: ProviderSetupModalProps) {
 
   const modalTitle = ready && !isSignedIn ? t.agentFeedback.providerReady : isSignedIn
     ? isZh
-      ? '已登录 OpenDesign'
-      : 'Signed in to OpenDesign'
+      ? `已登录 ${BRAND.accountName} 账户`
+      : `Signed in to ${BRAND.accountName}`
     : pendingAction?.kind === 'home-launch'
       ? isZh
         ? '登录后开始创作'
@@ -474,8 +475,8 @@ export function ProviderSetupModal({ pendingAction }: ProviderSetupModalProps) {
                           ? '等待浏览器完成登录…'
                           : 'Waiting for browser sign-in…'
                         : isZh
-                          ? '一键登录 OpenDesign'
-                          : 'Sign in with OpenDesign'}
+                          ? `一键登录 ${BRAND.accountName} 账户`
+                          : `Sign in with ${BRAND.accountName}`}
                     </span>
                   </Button>
 
