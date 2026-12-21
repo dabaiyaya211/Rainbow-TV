@@ -1,17 +1,19 @@
 #!/usr/bin/env node
 // Test stand-in for the official Jimeng command-line tool (`dreamina`). Used ONLY by tests (RAI-30).
 // It never contacts any network and holds no account. State lives in the folder named by
-// DREAMINA_FAKE_DIR: scenario.json (what to simulate) and calls.log (one JSON line per run).
+// the folder given as the first argument, --state=<folder>: scenario.json (what to simulate) and calls.log
+// (one JSON line per run). The tests start it through a one-line wrapper script that adds that argument.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-const dir = process.env.DREAMINA_FAKE_DIR;
-if (!dir) { console.error('DREAMINA_FAKE_DIR missing'); process.exit(2); }
+const [stateArg, ...args] = process.argv.slice(2);
+const dir = stateArg?.startsWith('--state=') ? stateArg.slice('--state='.length) : undefined;
+if (!dir) { console.error('--state=<folder> missing'); process.exit(2); }
 mkdirSync(dir, { recursive: true });
 const file = path.join(dir, 'scenario.json');
 const scenario = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
 const save = (patch) => writeFileSync(file, JSON.stringify({ ...scenario, ...patch }));
-const [cmd, ...rest] = process.argv.slice(2);
+const [cmd, ...rest] = args;
 appendFileSync(path.join(dir, 'calls.log'), `${JSON.stringify([cmd, ...rest])}\n`);
 const flag = (name) => rest.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');

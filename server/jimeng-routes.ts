@@ -5,6 +5,7 @@
 import type { Hono } from 'hono';
 import {
   cancelJimengLogin,
+  configureJimengEnv,
   forgetJimengStatus,
   getJimengLoginProgress,
   getJimengStatus,
@@ -12,7 +13,8 @@ import {
   startJimengLogin,
 } from './providers/jimeng-cli.ts';
 
-export function registerJimengRoutes(api: Hono, env: NodeJS.ProcessEnv = process.env): void {
+export function registerJimengRoutes(api: Hono, env: NodeJS.ProcessEnv): void {
+  configureJimengEnv(env);
   api.get('/jimeng/status', async (c) => {
     const status = await getJimengStatus(env, c.req.raw.signal);
     return c.json({ ...status, login: getJimengLoginProgress() });

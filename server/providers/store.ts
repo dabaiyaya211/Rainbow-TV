@@ -74,7 +74,7 @@ import type {
 } from '../../shared/types.ts';
 import { rainbowModeEnabled } from '../../shared/rainbow-config.ts';
 // Rainbow M10: the customer's own Jimeng account, through the official `dreamina` tool (see docs/rainbow/M10.md).
-import { JIMENG_PROVIDER_ID, JimengError, isJimengModelId } from '../../shared/jimeng.ts';
+import { JIMENG_COPY, JIMENG_PROVIDER_ID, JimengError, isJimengModelId } from '../../shared/jimeng.ts';
 import { generateJimengImage, generateJimengVideo, getJimengStatusCached, listJimengModels } from './jimeng-cli.ts';
 import {
   DEFAULT_ATLASCLOUD_BASE_URL,
@@ -612,7 +612,7 @@ function buildDefaultProviders(): ProviderConfig[] {
     ...(rainbowModeEnabled() ? [{
       id: JIMENG_PROVIDER_ID,
       kind: 'jimeng-cli' as const,
-      name: '即梦（我的即梦账号）',
+      name: JIMENG_COPY['zh-CN'].models.namePrefix,
       enabled: true,
       notes: 'Your own Jimeng account through the official dreamina tool. Spends Jimeng points, not Rainbow quota.',
       updatedAt: now,

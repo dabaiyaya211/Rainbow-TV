@@ -1370,6 +1370,22 @@
   white-space: nowrap;
 }
 
+/* Rainbow M10 (RAI-30): which balance a run spends (Rainbow quota or the customer's own Jimeng points). */
+.otv-dock-source {
+  color: var(--otv-description);
+  font-size: var(--od-text-xs);
+  white-space: nowrap;
+}
+
+.otv-dock-source strong {
+  color: var(--otv-text);
+  font-weight: 600;
+}
+
+.otv-dock-source[data-source='jimeng'] strong {
+  color: var(--otv-accent, var(--otv-text));
+}
+
 .otv-dock-run-wrap.is-running,
 .otv-dock-run-wrap.is-disabled {
   cursor: not-allowed;

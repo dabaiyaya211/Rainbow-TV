@@ -57,6 +57,8 @@ import { LocalIntegrationCleanup } from './LocalIntegrationCleanup';
 import { LocalAgentsSection } from './LocalAgentsSection';
 import { LocalH3Card } from './LocalH3Card';
 import { ModelProvidersSection } from './ModelProvidersSection';
+import { JimengCard } from '../jimeng/JimengCard';
+import { jimengCopy } from '../../i18n/jimeng';
 import { OpenSkydiveSettingsSection } from './OpenSkydiveSettingsSection';
 import { LazyStyle } from '../common/LazyStyle';
 import settingsCss from '@/components/settings/settingsStyles';
@@ -213,6 +215,22 @@ export function SettingsCenter() {
   const renderMainContent = () => {
     if (section === 'providers') {
       return <ModelProvidersSection />;
+    }
+    if (section === 'jimeng') {
+      const jimeng = jimengCopy(locale);
+      return (
+        <div className="otv-sc-page">
+          <div className="otv-sc-page-inner">
+            <div className="otv-sc-page-header">
+              <div>
+                <h1 className="otv-sc-page-title">{jimeng.page.title}</h1>
+                <p className="otv-sc-page-desc">{jimeng.page.desc}</p>
+              </div>
+            </div>
+            <JimengCard />
+          </div>
+        </div>
+      );
     }
     if (section === 'local-h3') {
       return (

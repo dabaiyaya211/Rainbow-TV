@@ -2695,7 +2695,7 @@ export async function createServer(
   });
 
   // Rainbow M10: the customer's own Jimeng account (official dreamina tool).
-  registerJimengRoutes(api);
+  registerJimengRoutes(api, env);
 
   // ==================== LOCAL MINIMAX H3 ====================
 

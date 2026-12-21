@@ -1,4 +1,4 @@
-// M10 (RAI-30): talk to the OFFICIAL Jimeng (即梦) command-line tool, `dreamina`, on the customer's computer.
+// M10 (RAI-30): talk to the OFFICIAL Jimeng (\u5373\u68a6) command-line tool, `dreamina`, on the customer's computer.
 //
 // Rainbow-only file. Rules this file keeps:
 //  - Only the official `dreamina` program is called. It is never bundled, downloaded, patched or bypassed.
@@ -18,8 +18,10 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { spawnManaged, stopChild } from '../child-processes.ts';
 import { findExecutable, pathCandidates } from '../executables.ts';
+import { downloadMediaOutput } from './atlascloud.ts';
 import { searchDirs } from '../toolchain.ts';
 import {
+  JIMENG_COPY,
   JIMENG_INSTALL_URL,
   JIMENG_PROVIDER_ID,
   JimengError,
@@ -48,6 +50,16 @@ export const ARGS = {
 // ---------------------------------------------------------------------------------------------
 // Finding the tool
 
+// The server hands its environment over once at start-up (see `configureJimengEnv`); tests pass their own.
+let configuredEnv: NodeJS.ProcessEnv = {};
+export function configureJimengEnv(env: NodeJS.ProcessEnv): void {
+  configuredEnv = env;
+  statusCache = undefined;
+}
+export function jimengEnv(): NodeJS.ProcessEnv {
+  return configuredEnv;
+}
+
 /** Environment handed to the official tool: what it needs to run and reach its own folder, nothing else. */
 export function dreaminaEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const keep = [
@@ -62,7 +74,7 @@ export function dreaminaEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 }
 
 /** `DREAMINA_BIN` (a full path) wins; otherwise PATH and the usual per-user install folders. */
-export async function resolveDreamina(env: NodeJS.ProcessEnv = process.env, platform = process.platform): Promise<string | undefined> {
+export async function resolveDreamina(env: NodeJS.ProcessEnv = configuredEnv, platform: NodeJS.Platform = process.platform): Promise<string | undefined> {
   const names = platform === 'win32' ? ['dreamina.exe', 'dreamina.cmd', 'dreamina'] : ['dreamina'];
   const dirs = searchDirs(env, platform);
   const sep = platform === 'win32' ? ';' : ':';
@@ -107,12 +119,12 @@ async function run(bin: string, args: string[], env: NodeJS.ProcessEnv, opts: { 
 export function classifyDreaminaText(text: string): JimengErrorKind {
   const t = text.toLowerCase();
   if (/aigccomplianceconfirmationrequired|compliance/.test(t)) return 'compliance_required';
-  if (/insufficient|not enough|积分不足|余额不足|credit.{0,20}(?:exhaust|不足|insufficient)|quota/.test(t)) return 'insufficient_credit';
-  if (/not[ _-]?vip|vip required|需要.{0,6}会员|会员/.test(t)) return 'vip_required';
-  if (/not[ _-]?logged|not[ _-]?login|please log ?in|login required|unauthori[sz]ed|未登录|请先登录|登录.{0,6}(?:失效|过期)|token.{0,12}(?:expired|invalid)|\b401\b/.test(t)) return 'not_logged_in';
+  if (/insufficient|not enough|\u79ef\u5206\u4e0d\u8db3|\u4f59\u989d\u4e0d\u8db3|credit.{0,20}(?:exhaust|\u4e0d\u8db3|insufficient)|quota/.test(t)) return 'insufficient_credit';
+  if (/not[ _-]?vip|vip required|\u9700\u8981.{0,6}\u4f1a\u5458|\u4f1a\u5458/.test(t)) return 'vip_required';
+  if (/not[ _-]?logged|not[ _-]?login|please log ?in|login required|unauthori[sz]ed|\u672a\u767b\u5f55|\u8bf7\u5148\u767b\u5f55|\u767b\u5f55.{0,6}(?:\u5931\u6548|\u8fc7\u671f)|token.{0,12}(?:expired|invalid)|\b401\b/.test(t)) return 'not_logged_in';
   if (/oauth_denied|cancel/.test(t)) return 'login_cancelled';
   if (/oauth_timeout|timed out waiting|authorization (?:expired|timed out)/.test(t)) return 'login_timeout';
-  if (/network|dns|econnrefused|enotfound|etimedout|connection (?:refused|reset)|tls|certificate|网络/.test(t)) return 'network';
+  if (/network|dns|econnrefused|enotfound|etimedout|connection (?:refused|reset)|tls|certificate|\u7f51\u7edc/.test(t)) return 'network';
   return 'tool_error';
 }
 
@@ -120,7 +132,7 @@ function firstJson(text: string): unknown {
   const start = text.search(/[{[]/);
   if (start < 0) return undefined;
   for (let end = text.lastIndexOf(text[start] === '{' ? '}' : ']'); end > start; end = text.lastIndexOf(text[start] === '{' ? '}' : ']', end - 1)) {
-    try { return JSON.parse(text.slice(start, end + 1)); } catch { /* try a shorter slice */ }
+    try { return JSON.parse(text.slice(start, end + 1)); } catch (error) { if (!(error instanceof SyntaxError)) throw error; /* try a shorter slice */ }
   }
   return undefined;
 }
@@ -172,7 +184,9 @@ export function extractLoginUrl(text: string): string | undefined {
     try {
       const url = new URL(raw.replace(/[.,;)]+$/, ''));
       if (url.protocol === 'https:' && OFFICIAL_LOGIN_HOSTS.some((h) => url.hostname === h || url.hostname.endsWith(`.${h}`))) return url.href;
-    } catch { /* not a URL */ }
+    } catch (error) {
+      if (!(error instanceof TypeError)) throw error; // not a URL
+    }
   }
   return undefined;
 }
@@ -180,7 +194,7 @@ export function extractLoginUrl(text: string): string | undefined {
 // ---------------------------------------------------------------------------------------------
 // Status
 
-export async function getJimengStatus(env: NodeJS.ProcessEnv = process.env, signal?: AbortSignal): Promise<JimengStatus> {
+export async function getJimengStatus(env: NodeJS.ProcessEnv = configuredEnv, signal?: AbortSignal): Promise<JimengStatus> {
   const bin = await resolveDreamina(env);
   const base = { installUrl: JIMENG_INSTALL_URL };
   if (!bin) return { ...base, state: 'not_installed' };
@@ -200,7 +214,7 @@ let statusCache: { at: number; value: JimengStatus } | undefined;
 const STATUS_TTL_MS = 30_000;
 
 /** Same as `getJimengStatus`, but remembers the answer for a short time (the model list asks often). */
-export async function getJimengStatusCached(env: NodeJS.ProcessEnv = process.env, signal?: AbortSignal): Promise<JimengStatus> {
+export async function getJimengStatusCached(env: NodeJS.ProcessEnv = configuredEnv, signal?: AbortSignal): Promise<JimengStatus> {
   if (statusCache && Date.now() - statusCache.at < STATUS_TTL_MS) return statusCache.value;
   const value = await getJimengStatus(env, signal);
   statusCache = { at: Date.now(), value };
@@ -222,7 +236,7 @@ export function getJimengLoginProgress(): JimengLoginProgress {
 }
 
 /** Starts the official browser sign-in. Returns at once; poll `getJimengLoginProgress`. */
-export async function startJimengLogin(env: NodeJS.ProcessEnv = process.env): Promise<JimengLoginProgress> {
+export async function startJimengLogin(env: NodeJS.ProcessEnv = configuredEnv): Promise<JimengLoginProgress> {
   if (loginProgress.phase === 'waiting') return getJimengLoginProgress();
   const bin = await resolveDreamina(env);
   if (!bin) {
@@ -275,7 +289,7 @@ export async function cancelJimengLogin(): Promise<JimengLoginProgress> {
   return getJimengLoginProgress();
 }
 
-export async function logoutJimeng(env: NodeJS.ProcessEnv = process.env): Promise<{ ok: boolean; error?: JimengErrorKind }> {
+export async function logoutJimeng(env: NodeJS.ProcessEnv = configuredEnv): Promise<{ ok: boolean; error?: JimengErrorKind }> {
   await cancelJimengLogin();
   loginProgress = { phase: 'idle' };
   forgetJimengStatus();
@@ -289,32 +303,31 @@ export async function logoutJimeng(env: NodeJS.ProcessEnv = process.env): Promis
 // ---------------------------------------------------------------------------------------------
 // Models (shown in the canvas once the customer is signed in)
 
+const COPY = JIMENG_COPY['zh-CN'].models;
 const IMAGE_VERSIONS = [
-  { version: '4.0', label: '图片 4.0', isDefault: true },
-  { version: '4.5', label: '图片 4.5' },
-  { version: '5.0', label: '图片 5.0' },
+  { version: '4.0', label: `${COPY.image} 4.0`, isDefault: true },
+  { version: '4.5', label: `${COPY.image} 4.5` },
+  { version: '5.0', label: `${COPY.image} 5.0` },
 ] as const;
 const VIDEO_VERSIONS = [
-  { version: 'seedance2.0fast', label: 'Seedance 2.0 快速', isDefault: true },
+  { version: 'seedance2.0fast', label: COPY.seedanceFast, isDefault: true },
   { version: 'seedance2.0', label: 'Seedance 2.0' },
-  { version: '3.5pro', label: '视频 3.5 Pro', frames: true },
+  { version: '3.5pro', label: `${COPY.video} 3.5 Pro`, frames: true },
 ] as const;
-
-const JIMENG_PRICE_LABEL = '消耗即梦积分';
 
 function descriptor(version: string, label: string, modality: 'image' | 'video', extra: Partial<ModelDescriptor>): ModelDescriptor {
   return {
     id: `jimeng/${version}`,
-    name: `即梦 ${label}`,
-    displayName: `即梦 · ${label}`,
+    name: `${COPY.namePrefix} ${label}`,
+    displayName: `${COPY.namePrefix} · ${label}`,
     providerId: JIMENG_PROVIDER_ID,
     providerKind: 'jimeng-cli',
     modality,
     categories: [modality === 'image' ? 'TEXT-TO-IMAGE' : 'TEXT-TO-VIDEO', 'JIMENG'],
-    description: '使用你自己的即梦账号和即梦积分，不扣 Rainbow 额度。',
+    description: COPY.description,
     costTier: 'standard',
     priceUsd: 0,
-    priceLabel: JIMENG_PRICE_LABEL,
+    priceLabel: COPY.priceLabel,
     ...extra,
   };
 }
@@ -388,17 +401,7 @@ export function buildGenerationArgs(kind: 'image' | 'video', req: {
 
 async function inputToFile(input: string | Buffer, dir: string, name: string, signal?: AbortSignal): Promise<string> {
   if (typeof input === 'string' && !/^(?:data:|https?:)/i.test(input.trim())) return input.trim(); // already a local path
-  let buffer: Buffer;
-  if (Buffer.isBuffer(input)) buffer = input;
-  else if (input.trim().startsWith('data:')) {
-    const match = /^data:[^;,]+;base64,(.+)$/i.exec(input.trim());
-    if (!match) throw new JimengError('unsupported_input');
-    buffer = Buffer.from(match[1], 'base64');
-  } else {
-    const res = await fetch(input.trim(), { signal });
-    if (!res.ok) throw new JimengError('network');
-    buffer = Buffer.from(await res.arrayBuffer());
-  }
+  const buffer = Buffer.isBuffer(input) ? input : (await downloadMediaOutput(input, { signal })).buffer;
   const file = path.join(dir, `${name}.png`);
   await writeFile(file, buffer);
   return file;
@@ -412,7 +415,10 @@ const MEDIA_TYPES: Record<string, string> = {
 async function collectMedia(dir: string): Promise<JimengOutput[]> {
   const found: string[] = [];
   const walk = async (d: string, depth: number) => {
-    for (const entry of await readdir(d, { withFileTypes: true }).catch(() => [])) {
+    for (const entry of await readdir(d, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT') throw error;
+      return [];
+    })) {
       const full = path.join(d, entry.name);
       if (entry.isDirectory() && depth < 3) await walk(full, depth + 1);
       else if (entry.isFile() && MEDIA_TYPES[path.extname(entry.name).toLowerCase()] && (await stat(full)).size > 0) found.push(full);
@@ -437,7 +443,7 @@ function failureFrom(text: string): JimengErrorKind | undefined {
 }
 
 async function generate(kind: 'image' | 'video', req: JimengImageRequest & JimengVideoRequest): Promise<JimengGenerationResult> {
-  const env = req.env ?? process.env;
+  const env = req.env ?? configuredEnv;
   if (kind === 'video' && (req.referenceImages?.length || req.video || req.audio)) throw new JimengError('unsupported_input');
   const bin = await resolveDreamina(env);
   if (!bin) throw new JimengError('not_installed');
@@ -470,7 +476,7 @@ async function generate(kind: 'image' | 'video', req: JimengImageRequest & Jimen
         // The tool says the task is done but left no file: stop here instead of waiting for nothing.
         const done = findKey(firstJson(res.text), /^gen_?status$/i);
         if (typeof done === 'string' && /success|done|finish|complete/i.test(done)) throw new JimengError('empty_result');
-      } else if (!/querying|running|pending|process|generating|排队|生成中/i.test(res.text)) {
+      } else if (!/querying|running|pending|process|generating|\u6392\u961f|\u751f\u6210\u4e2d/i.test(res.text)) {
         throw new JimengError(classifyDreaminaText(res.text));
       }
       const pollMs = req.pollMs ?? POLL_INTERVAL_MS;
@@ -478,7 +484,9 @@ async function generate(kind: 'image' | 'video', req: JimengImageRequest & Jimen
       await delay(pollMs, undefined, { signal: req.signal });
     }
   } finally {
-    await rm(work, { recursive: true, force: true }).catch(() => {});
+    await rm(work, { recursive: true, force: true }).catch((error: NodeJS.ErrnoException) => {
+      console.error('Jimeng temp folder cleanup failed:', error.code);
+    });
   }
 }
 
