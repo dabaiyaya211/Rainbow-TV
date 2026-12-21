@@ -62,11 +62,22 @@ export function accountChannelLabel(zh = false): string {
   return zh ? 'OpenDesign 云端账号' : 'OpenDesign Cloud';
 }
 
-/** Replace upstream account wording in a user-facing message (Rainbow mode only). */
+/**
+ * Rewrite upstream wording in a user-facing message (Rainbow mode only): the account is the Rainbow
+ * account, and there is no "configure your own key" way out because customers bring no keys.
+ */
 export function rainbowizeAccountWording(text: string): string {
   if (!rainbowModeEnabled()) return text;
-  return text.replace(/OpenDesign 账号/g, 'Rainbow 账户').replace(/OpenDesign account/gi, 'Rainbow account')
-    .replace(/OpenDesign model/g, 'Rainbow model');
+  return text
+    // Bring-your-own-key suggestions (Chinese / English)
+    .replace(/请配置自带 Key 或换一个可用模型/g, '请换一个可用模型')
+    .replace(/[，,]?或在设置里配置自带 Key/g, '')
+    .replace(/Configure your own API key in Settings or switch to an available model/g, 'Switch to an available model')
+    .replace(/,? or configure your own API key in Settings/g, '')
+    .replace(/或在设置里配置自带 Key。?/g, '')
+    // Account name
+    .replace(/OpenDesign 账号/g, 'Rainbow 账户')
+    .replace(/OpenDesign/g, 'Rainbow');
 }
 
 const BLOCKED_UPSTREAM_HOSTS = [

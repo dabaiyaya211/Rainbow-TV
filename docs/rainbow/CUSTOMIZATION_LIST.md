@@ -263,3 +263,12 @@ git diff v0.1.4 <新版本标签> -- shared/brand.json shared/api-environment.ts
 | `web/src/components/chrome/ProjectTabBar.tsx` | 促销横幅在 Rainbow 模式下明确关闭（原来只靠价格开关间接关闭） | 已完成 |
 | `UsageView.tsx`、`OpenSkydiveSettingsSection.tsx`、`ProviderSetupModal.tsx`、`ModelManagerPanel.tsx` | 界面上"OpenDesign Cloud / 云端账号"字样在 Rainbow 模式下换成 Rainbow | 已完成 |
 | `web/src/i18n/zh.ts`、`en.ts` 里剩余的 "OpenDesign" 字样 | 属于 M1-A/M1-C 的全局文案替换，这个 PR 不动（避免和 PR #11 冲突） | 未做（归 M1-C 验收时逐页核对） |
+
+**RAI-19 第一轮复核后追加（同一个 PR #15）**
+
+| 位置 | 改了什么 | 状态 |
+|---|---|---|
+| `OpenSkydiveSettingsSection.tsx` | Rainbow 模式下隐藏"配置供应商 / API Key"和"自有 API Key"整行；账户行说明改为 Rainbow 账户的说法，不再提 DeepSeek/Gemini/GPT/Claude 同步 | 已完成 |
+| `NodeParamDock.tsx`、`nodeModelAvailability.ts`、`shared/rainbow-config.ts` | 画布"没有可用模型"提示不再带"配置自带 Key"按钮，文案经 `rainbowizeAccountWording` 去掉 OpenDesign 和"自带 Key" | 已完成 |
+| `/api/providers` 里的"OpenDesign"官方供应商 | 该条目是 Rainbow 通道的内部载体，Rainbow 模式下名称/说明显示为 Rainbow（RAI-19 测的是 #15 之前的包，需重测确认） | 已完成，待复测 |
+| 画布点"上传"弹"网络连接异常" | 未复现、未改：需要 RAI-19 提供复现步骤和日志，怀疑是没有可用图片模型时错误被通用网络文案覆盖 | 未做 |

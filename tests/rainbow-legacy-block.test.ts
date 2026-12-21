@@ -13,7 +13,7 @@ import { clearOpenDesignCaches, localCanvasDraftScope } from '../server/provider
 import { amrFetch } from '../server/providers/link.ts';
 import { configureRainbowSessionStore } from '../server/providers/rainbow-session.ts';
 import { missingAccountModelMessage } from '../shared/account-models.ts';
-import { accountChannelLabel, isBlockedUpstreamUrl, showUpstreamPromoEntries } from '../shared/rainbow-config.ts';
+import { accountChannelLabel, isBlockedUpstreamUrl, rainbowizeAccountWording, showUpstreamPromoEntries } from '../shared/rainbow-config.ts';
 
 const LEGACY_KEY = 'synthetic-legacy-control-key-DO-NOT-USE';
 
@@ -159,4 +159,21 @@ test('upstream promotion entries and "OpenDesign" wording are off in Rainbow mod
   process.env.RAINBOW_MODE = 'off';
   assert.equal(showUpstreamPromoEntries(), true);
   assert.match(missingAccountModelMessage('video', false), /OpenDesign/);
+});
+
+test('canvas "no model" reasons never say OpenDesign or offer to configure your own key (RAI-19 finding 3)', async t => {
+  await setup(t, 'on');
+  const samples = [
+    '当前 OpenDesign 账号没有可用的图片模型。可以换一个可用模型、切换有权限的工作区，或在设置里配置自带 Key。',
+    '当前节点指定的 AtlasCloud 尚未配置 API Key，请配置自带 Key 或换一个可用模型。',
+    'Your OpenDesign account has no available image models in this workspace. Switch to an available model, switch workspaces, or configure your own API key in Settings.',
+    'This node requires a AtlasCloud API key. Configure your own API key in Settings or switch to an available model.',
+    '当前工作区的 OpenDesign 目录中不含模型「x」。可以换一个可用模型、切换有权限的工作区，或在设置里配置自带 Key。',
+  ];
+  for (const text of samples) {
+    const out = rainbowizeAccountWording(text);
+    assert.doesNotMatch(out, /OpenDesign|自带 Key|own API key/i, out);
+  }
+  process.env.RAINBOW_MODE = 'off';
+  assert.equal(rainbowizeAccountWording(samples[0]), samples[0], 'official wording is untouched with Rainbow mode off');
 });
