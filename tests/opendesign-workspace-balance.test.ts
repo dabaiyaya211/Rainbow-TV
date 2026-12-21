@@ -2167,7 +2167,7 @@ test('OPEND-7139: signed-in usage shows a pending plan with a billing link, then
   const { account } = await (await fetch(`${url}/api/account/status?refresh=true`)).json();
   assert.equal(account.plan, 'plus');
   await page.reload({ waitUntil: 'domcontentloaded' });
-  assert.match(await label(), /OpenDesign Plus/);
+  assert.match(await label(), /Rainbow Plus/);
 });
 
 test('OPEND-7348: browser authorization updates the account without focus or a timer refresh', async t => {
