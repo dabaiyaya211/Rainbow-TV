@@ -31,10 +31,15 @@ export function useJimengStatus(options: { enabled?: boolean } = {}) {
     return () => { alive.current = false; };
   }, []);
 
+  // A status answer replaces everything (a missing `credits` means "not readable now"); a login-only answer
+  // just updates the sign-in progress.
   const apply = useCallback((next: Partial<JimengView>) => {
     if (!alive.current) return;
     setFailed(false);
-    setView((prev) => ({ ...(prev ?? { state: 'error', installUrl: '', login: { phase: 'idle' } }), ...next, login: next.login ?? prev?.login ?? { phase: 'idle' } }) as JimengView);
+    setView((prev) => {
+      if (next.state) return { ...next, login: next.login ?? prev?.login ?? { phase: 'idle' } } as JimengView;
+      return prev ? { ...prev, login: next.login ?? prev.login } : prev;
+    });
   }, []);
 
   const refresh = useCallback(async () => {

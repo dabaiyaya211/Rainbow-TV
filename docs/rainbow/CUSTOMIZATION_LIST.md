@@ -339,3 +339,24 @@ git diff v0.1.4 <新版本标签> -- shared/brand.json shared/api-environment.ts
 
 **RAI-14 新发现、尚无归属的问题**：第一次启动会写入真实 Claude Code / Codex 配置、卸载程序不清理（M1.md 问题 2）；一次运行里出现第三方 AI 厂商域名连接尝试（问题 3）。
 
+---
+
+## 14. M10（RAI-30）：即梦账号连接入口（方案 A，官方命令行工具 dreamina）
+
+验收说明见 [M10.md](M10.md)，截图见 `qa-evidence/M10/`。只在 Rainbow 模式生效；`RAINBOW_MODE=off` 时全部不出现。
+
+**新增文件（不影响合并官方版本）**：`shared/jimeng.ts`、`shared/jimeng-copy.json`、`server/providers/jimeng-cli.ts`、`server/jimeng-routes.ts`、`web/src/components/jimeng/`（`JimengCard.tsx`、`SpendSourceChip.tsx`、`useJimengStatus.ts`）、`web/src/i18n/jimeng.ts`、`tests/jimeng-cli.test.ts`、`tests/jimeng-canvas.test.ts`、`tests/fixtures/fake-dreamina.mjs`（仅测试）、`scripts/rainbow/m10-shots.mjs`、`docs/rainbow/M10.md`。
+
+**改动官方文件（合并官方新版本时要留意）**：
+
+| # | 文件 | 改了什么 |
+|---|---|---|
+| 14.1 | `shared/types.ts` | `ProviderKind` 加 `'jimeng-cli'` |
+| 14.2 | `server/providers/store.ts` | ① 默认供应商列表在 Rainbow 模式加一条 `jimeng-cli`；② Rainbow 模式的"关闭自带密钥供应商"过滤放行它；③ 模型目录：已登录即梦才列出即梦模型；④ `checkProviderSupport` 不支持文本/音频；⑤ `generateImage` / `generateVideo` 各加一段分发到 `jimeng-cli.ts`（成本记 0，不碰 Rainbow 额度）；⑥ `resolveModel` 里即梦模型不可用时给出"没装/没登录"的中文原因 |
+| 14.3 | `server/index.ts` | 一行 import + 一行 `registerJimengRoutes(api, env)` |
+| 14.4 | `shared/model-capabilities.ts`、`web/src/components/canvas/nodeModelAvailability.ts` | 把 `jimeng-cli` 当作"本地已就绪的通道"（共 4 处判断） |
+| 14.5 | `web/src/components/canvas/NodeParamDock.tsx`、`workspace-panels.css` | 运行按钮旁加 `<SpendSourceChip>`（"花的是：即梦积分 / Rainbow 额度"）和样式 |
+| 14.6 | `web/src/store/useAppStore.ts`、`SettingsCenter.tsx`、`SettingsNavRail.tsx`、`web/src/i18n/settings-nav.ts`、`settings-center.css` | 设置里新增"即梦账号"页和导航项（仅 Rainbow 模式） |
+| 14.7 | `tests/rainbow-login.test.ts` | "只有 Rainbow 通道启用"的断言改为允许 `jimeng-cli` |
+
+**不做**：不打包/不下载官方 dreamina；不读、不存、不转发即梦登录凭据；不做账号池；不对即梦生成计费。
