@@ -200,7 +200,7 @@ describe('OpenDesign TV Stage C MCP, Local Agent & Stitch Gate', () => {
     for (const name of ['opentv_account_status', 'opentv_account_login']) {
       const result = await callOpenTvMcpTool(name, {}, { ...deps, locale: 'en-US' });
       assert.equal(result.isError, true);
-      assert.match(result.content[0].text, /Local .*vela/);
+      assert.match(result.content[0].text, /Local account service unavailable|authorization link/);
       assert.doesNotMatch(JSON.stringify(result), /private-|access_token/);
     }
   });
@@ -222,7 +222,8 @@ describe('OpenDesign TV Stage C MCP, Local Agent & Stitch Gate', () => {
       await client.connect(transport);
       const result = await client.callTool({ name: 'opentv_account_login', arguments: {} });
       assert.equal(result.isError, true);
-      assert.match(JSON.stringify(result), /@powerformer\/vela-cli/);
+      assert.match(JSON.stringify(result), /authorization link/);
+      assert.doesNotMatch(JSON.stringify(result), /vela/i);
       assert.deepEqual((await client.callTool({ name: 'opentv_account_status' })).structuredContent,
         { signedIn: false, pending: false, mode: 'none' });
     } finally {
@@ -365,7 +366,8 @@ esac
         for (const scenario of ['unavailable', 'silent', 'rejected']) {
           await writeFile(path.join(home, scenario), '');
           const { error } = await call('opentv_account_login', true);
-          assert.match(error, /vela/);
+          assert.match(error, /authorization link|授权链接/);
+          assert.doesNotMatch(error, /vela/i);
           assert.equal(/Timed out|超时/.test(error), scenario === 'silent');
           assert.equal((await status()).pending, false);
           await assertStopped();

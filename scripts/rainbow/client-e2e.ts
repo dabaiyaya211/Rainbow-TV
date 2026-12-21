@@ -40,7 +40,6 @@ Object.assign(process.env, {
   HOME: home, USERPROFILE: home,
   OPENTV_PROJECTS_DIR: path.join(home, 'projects'),
   OPENTV_CONFIG_PATH: path.join(home, 'config.json'),
-  OPENTV_VELA_BIN: path.join(home, 'no-vela'),
   AMR_HOME: path.join(home, 'amr'),
   OPENTV_PRISM_ENV: 'off',
   OPENTV_TELEMETRY: '0',

@@ -708,7 +708,7 @@ test('locked tarballs must match signed registry metadata on every platform', as
     step.run === 'node --experimental-strip-types scripts/ci/verify-lockfile-signatures.ts "$PROJECT/package-lock.json"'));
 });
 
-test('SBOM follows peer edges, scopes native packages to the target platform and keeps legacy licenses', async () => {
+test('SBOM follows peer edges, lists no private OpenDesign packages and keeps legacy licenses', async () => {
   const { desktopSbom } = await import('../scripts/release/sbom.ts');
   const sources = Array.from(read('desktop/scripts/media.sh').matchAll(/^fetch (\S+) ([\da-f]{64}) /gm),
     ([, file, digest]) => `${digest}  ${file}  https://example.invalid/${file}`).join('\n');
@@ -720,12 +720,12 @@ test('SBOM follows peer edges, scopes native packages to the target platform and
   for (const [from, to] of [['@openfeature/web-sdk', '@openfeature/core'], ['@lexical/yjs', 'yjs']]) {
     assert.ok(graph.get(find(mac, from)['bom-ref'])?.includes(find(mac, to)['bom-ref']), `${from} -> ${to}`);
   }
-  const vela = (b: ReturnType<typeof bom>, target: string) => find(b, '@powerformer/vela-cli-' + target).scope;
-  assert.equal(vela(mac, 'darwin-arm64'), 'required');
-  for (const other of ['darwin-x64', 'linux-x64', 'linux-arm64', 'win32-x64']) assert.equal(vela(mac, other), 'excluded', other);
+  // RAI-18: the private vela-cli (and its per-platform native packages) and prism-client are gone from
+  // every platform's product, so no locked package is platform-scoped any more.
   const windows = bom('win32-x64');
-  assert.equal(vela(windows, 'win32-x64'), 'required');
-  assert.equal(vela(windows, 'darwin-arm64'), 'excluded');
+  for (const b of [mac, windows]) {
+    assert.deepEqual((b.components as Component[]).filter(c => /^@powerformer\/(vela-cli|prism-client)/.test(c.name)), []);
+  }
   for (const name of ['busboy', 'streamsearch']) assert.deepEqual(find(mac, name).licenses, [{ expression: 'MIT' }], name);
 });
 

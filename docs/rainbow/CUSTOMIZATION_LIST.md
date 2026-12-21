@@ -131,6 +131,8 @@
 
 ## 4. 私有登录程序（vela）
 
+> **状态（RAI-18，2026-12-21）：4.1–4.6 已全部处理，见第 11 节。**
+
 **结论**：`@powerformer/vela-cli` 0.1.14 是 OpenDesign 的**私有（UNLICENSED）**原生程序，安装包会把它打进 `resources/app-server/connector/vela.exe`。它只用来登录、登出、whoami 和查版本。发行版必须移除。
 
 | # | 位置 | 说明 | 建议改法 | 阶段 |
@@ -194,7 +196,7 @@
 | 7.5 | `web/public/model-icons/*.svg`（可灵、OpenAI、Seedance 等厂商 Logo） | 会进安装包 | 第三方商标 | 按商标使用规范保留或替换为文字 | ⚠️ 商标待核对 |
 | 7.6 | `examples/last-ferry/`、`examples/sets/` | 否 | 自称原创，但没写授权 | 不随包发行；仓库内保留 | 低风险 |
 | 7.7 | `docs/assets/`（截图、README 图片、OpenDesign 徽标、第三方 Logo） | 否 | 含 OpenDesign 品牌 | 不随包发行；仓库 README 改版时替换 | M1 |
-| 7.8 | 私有依赖 `@powerformer/prism-client` 1.0.1、`@powerformer/vela-cli` 0.1.14 | 会进安装包 | **UNLICENSED**；`desktop/scripts/licenses.mjs:85-95` 把它们写进了白名单 | 两个都移除（见 3、4 节），并从白名单删掉 | ⚠️ 必须移除 |
+| 7.8 | 私有依赖 `@powerformer/prism-client` 1.0.1、`@powerformer/vela-cli` 0.1.14 | 会进安装包 | **UNLICENSED**；`desktop/scripts/licenses.mjs:85-95` 把它们写进了白名单 | 两个都移除（见 3、4 节），并从白名单删掉 | ✅ 已移除（RAI-18，见第 11 节） |
 | 7.9 | FFmpeg 8.1.4 + OpenH264 2.7.0 + zlib 1.4（从源码构建，LGPL 2.1+） | 会进安装包（`resources/app-server/media`，自带源码和许可证） | 官方文档提醒：发布前要评估 H.264/AAC 专利许可，并提供源码获取方式 | 保留 `MEDIA.txt`、`SOURCES.txt`、`sources/`；专利问题发布前请 CEO 确认 | ⚠️ 发布前确认 |
 | 7.10 | `LICENSE`、`NOTICE`、`THIRD_PARTY_LICENSES` | 会进安装包 | Apache-2.0 要求保留 | **必须保留**；NOTICE 里加上 Rainbow 的修改声明，删掉 vela/prism 相关段落 | M1 |
 
@@ -243,7 +245,7 @@ git diff v0.1.4 <新版本标签> -- shared/brand.json shared/api-environment.ts
 | 7.2 | 两段示例 `final.mp4` 和缩略图移出安装包 | `desktop/electron-builder.yml`、`desktop/scripts/package-resources.json` | 已完成（PR-A） |
 | 7.4 | `web/public/covers/*.jpg`、`stills/*.webp` 换成中性占位图 | `web/public/` | 已完成（PR-A） |
 | 7.5 | `web/public/model-icons/` 删除（只有价格页用，价格页已隐藏） | — | 已完成（PR-A） |
-| 7.8 | `@powerformer/prism-client`、`@powerformer/vela-cli` 移除 | 见 PR-B | PR-B |
+| 7.8 | `@powerformer/prism-client`、`@powerformer/vela-cli` 移除 | 见第 11 节 | 已完成（RAI-18） |
 | — | 隐藏第三方密钥入口（设置里的"模型供应商"、引导弹窗里的"自带 Key"）；价格页/充值入口隐藏（`pricingPageEnabled` 默认值） | `SettingsNavRail.tsx`、`SettingsCenter.tsx`、`ProviderSetupModal.tsx`、`useAppStore.ts`、`shared/runtime-config.ts` | 已完成（PR-A） |
 
 合并官方新版本后检查：`git grep -n "rainbow-config" -- . ':!docs'` 列出所有接入点；跑 `RAINBOW_MODE=off npm test`（官方行为）和 `node --experimental-strip-types --test tests/rainbow-*.test.ts`（Rainbow 行为）。
@@ -272,3 +274,22 @@ git diff v0.1.4 <新版本标签> -- shared/brand.json shared/api-environment.ts
 | `NodeParamDock.tsx`、`nodeModelAvailability.ts`、`shared/rainbow-config.ts` | 画布"没有可用模型"提示不再带"配置自带 Key"按钮，文案经 `rainbowizeAccountWording` 去掉 OpenDesign 和"自带 Key" | 已完成 |
 | `/api/providers` 里的"OpenDesign"官方供应商 | 该条目是 Rainbow 通道的内部载体，Rainbow 模式下名称/说明显示为 Rainbow（RAI-19 测的是 #15 之前的包，需重测确认） | 已完成，待复测 |
 | 画布点"上传"弹"网络连接异常" | 未复现、未改：需要 RAI-19 提供复现步骤和日志，怀疑是没有可用图片模型时错误被通用网络文案覆盖 | 未做 |
+
+## 11. 阶段 1（M1-B3，RAI-18）：移除 vela 私有登录程序和 prism-client，价格页/充值入口隐藏
+
+> 编写：客户端工程师，2026-12-21。PR：https://github.com/dabaiyaya211/Rainbow-TV/pull/18。自动测试：`tests/rainbow-no-private-deps.test.ts`（4 项）。
+> **检查命令**（任何构建产物都可以查）：`bash scripts/rainbow/check-no-private-deps.sh desktop/.stage desktop/dist web/dist`；Windows 安装包解包后的目录（如 `win-unpacked`）也能作为参数。退出码 0 = 找不到；脚本检查：依赖清单、源码引用、`node_modules`、产物里名字叫 vela / prism-client 的文件、`app-server/connector` 目录、以及文件内容里的包名。
+
+| 清单编号 | 改了什么 | 位置 | 状态 |
+|---|---|---|---|
+| 4.1 | 根依赖里删掉 `@powerformer/vela-cli`（连同 5 个平台包）和 `@powerformer/prism-client`，`package-lock.json` 同步（只删不加） | `package.json`、`package-lock.json` | 已完成 |
+| 4.2 | 构建前强制检查删除 | `desktop/scripts/check-vela.mjs`（已删）、`desktop/package.json` 的 `prebuild` | 已完成 |
+| 4.3 | 不再复制 vela 到 `.stage/connector/`；安装包里没有 `app-server/connector` 目录 | `desktop/scripts/build.mjs` | 已完成 |
+| 4.4 | macOS 签名列表、Windows 签名放行名单、安装后校验、CI 校验里的 vela 全部去掉；许可证白名单整段删除——今后任何 `UNLICENSED` 依赖都会让构建失败；`NOTICE` 第 3 节（vela 声明）删除并重新编号 | `desktop/electron-builder.yml`、`desktop/scripts/sign-windows.mjs`、`scripts/windows-signing/Verify-Installer.ps1`、`.github/workflows/desktop-candidate.yml`、`desktop/scripts/licenses.mjs`、`NOTICE` | 已完成 |
+| 4.5 | `resolveVelaBinary()`：Rainbow 模式（所有发行版）永远返回"没有"，所以任何 vela 调用都不可达；不再查找安装包里的 `connector/` 和 `node_modules/.bin/vela`。仅开发检出且 `RAINBOW_MODE=off` 时还能用环境变量/PATH 指向自己装的程序（给官方测试的模拟程序用）。`vela-login.ts`、`vela-profile.ts` 是我们仓库里的纯逻辑文件，不含私有程序，保留 | `server/providers/opendesign.ts` | 已完成（不可达） |
+| 4.6 | 界面和 MCP 工具里不再出现"安装 vela / @powerformer/vela-cli"：登录提示、MCP 账户工具的报错、设置里的"vela CLI 版本"徽标、模型管理里的 "vela CLI: Not detected" 都改成中性说法或删除 | `LoginNotice.tsx`、`server/mcp/account.ts`、`SettingsCenter.tsx`、`ModelManagerPanel.tsx`、`server/providers/store.ts`（说明文字） | 已完成 |
+| 7.8 / 3.1 | 价格页的 `@powerformer/prism-client` 移除：`server/pricing-client.ts` 改成不发任何请求的替身，`go-pricing.ts`/`pricing-cms.ts` 自动退回内置默认值；构建脚本里对 SDK 地址的替换插件删除 | `server/pricing-client.ts`、`desktop/scripts/build.mjs` | 已完成 |
+| 3.1 价格页/充值 | 价格页、定价弹窗、"查看会员方案"等入口在 RAI-13 已由 `pricingPageEnabled` 关闭；本任务补上余额不足时的两处"充值"入口：画布节点的"充值 / 升级""升级 Plus"按钮和对话里的"充值或升级套餐"链接，Rainbow 模式下改为文字"余额不足，请联系客服充值" | `NodeFrame.tsx`、`BillingNotice.tsx` | 已完成 |
+
+**测试改动**：`tests/go-pricing.test.ts`、`tests/pricing-cms.test.ts` 里测 SDK 远程取价的用例改成"只用内置默认值、零网络请求"；`tests/supply-chain.test.ts` 的 SBOM 用例不再拿 vela 平台包当例子，改成断言私有包不在 SBOM 里；`tests/mcp-agent.test.ts` 的账户报错断言去掉 vela 字样；`desktop/scripts/*.test.mjs` 的签名文件列表和许可证断言去掉 vela/prism。
+**构建产物里还会看到的字样**：`opentv-vela`（内部模型来源编号）、`x-vela-workspace-id`（发给模型网关的请求头名）、`vela_binary_missing`（内部错误代码）、`velaHome`（目录变量名）、`resolveVelaBinary` 里的文件名 `vela.exe`——都只是名字或不可达代码，不是私有程序；检查脚本查的是包名和文件。`skills/opentv-cli/SKILL.md` 里仍有一句"vela login"介绍文字，因其内容哈希写在技能目录 `skills/catalog.json` 里，改它要重签目录，留到后续。

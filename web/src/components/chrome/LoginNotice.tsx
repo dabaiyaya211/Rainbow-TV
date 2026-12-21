@@ -11,7 +11,7 @@ const messages: Record<LoginError | 'starting' | 'pending', [string, string]> = 
   network_error: ['无法连接登录服务，请检查网络或代理设置。', 'Cannot reach the sign-in service. Check your network or proxy.'],
   browser_open_error: ['无法打开浏览器，请重试并手动打开授权链接。', 'Browser unavailable. Retry and open the link manually.'],
   credential_persist_error: ['无法保存登录信息，请检查系统钥匙串或文件写入权限。', 'Could not save credentials. Check keychain or file permissions.'],
-  vela_binary_missing: ['登录组件缺失或无法运行，请重新安装 @powerformer/vela-cli。', 'Sign-in connector missing or unavailable. Reinstall @powerformer/vela-cli.'],
+  vela_binary_missing: ['登录组件不可用，请重新安装客户端。', 'Sign-in component unavailable. Reinstall the app.'],
   invalid_authorization_url: ['授权链接无效，请更新登录组件后重试。', 'Invalid sign-in link. Update the connector and try again.'],
   invalid_state: ['授权已失效，请重新登录。', 'Authorization is no longer valid. Please sign in again.'],
   runtime: ['登录未完成，请检查登录组件后重试。', 'Sign-in incomplete. Check the connector and try again.'],

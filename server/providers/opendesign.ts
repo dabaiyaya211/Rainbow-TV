@@ -25,7 +25,7 @@ import { emitEvent } from '../events.ts';
 import { findExecutable, pathCandidates } from '../executables.ts';
 import { validateProviderMediaInput } from '../media/validate-media.ts';
 import { MissingProviderCredentialsError, VideoPendingError, VideoRecoveryAccessError } from './errors.ts';
-import { REPO_ROOT } from '../paths.ts';
+import { rainbowModeEnabled } from '../../shared/rainbow-config.ts';
 import type { VideoSpec } from '../../shared/workflow-scope.ts';
 import { canUsePersonalSummary } from '../../shared/workspace-billing.ts';
 import { mediaLimitMessage, type MediaLimit } from '../../shared/media-limit.ts';
@@ -799,17 +799,19 @@ function sharedOpenDesignCredentialsDir(): string {
   return path.join(xdg, 'OpenDesign', 'account', 'credentials');
 }
 
+// Rainbow (RAI-18): the private `@powerformer/vela-cli` login program is no longer a dependency and no
+// longer ships in the installer (no packaged connector/, no node_modules/.bin shim). In Rainbow mode
+// (every release build) this never resolves anything, so no vela program can be started. Only a
+// development checkout with RAINBOW_MODE=off can still point at one it installed itself
+// (OPENTV_VELA_BIN / VELA_BIN / PATH) for the upstream test suite's mock.
 export async function resolveVelaBinary(): Promise<string | null> {
+  if (rainbowModeEnabled()) return null;
   const windows = process.platform === 'win32';
   const native = windows ? 'vela.exe' : 'vela';
   const shim = windows ? 'vela.cmd' : 'vela';
-  const local = import.meta.url.endsWith('.mjs')
-    ? path.join(REPO_ROOT, 'connector', native)
-    : path.resolve(process.cwd(), 'node_modules', '.bin', shim);
   return (await findExecutable([
     process.env.OPENTV_VELA_BIN,
     process.env.VELA_BIN,
-    local,
     ...pathCandidates(windows ? [native, shim] : [native]),
   ])) ?? null;
 }

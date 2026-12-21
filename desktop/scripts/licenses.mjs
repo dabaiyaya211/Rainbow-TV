@@ -69,7 +69,6 @@ function licenseText(dir, pkg) {
 // The desktop lock also covers electron-updater, which is external to esbuild.
 export function generateLicenses(desktop) {
   const licenses = new Map();
-  const proprietary = new Set();
   for (const root of [resolve(desktop, '..'), desktop]) {
     const lock = JSON.parse(read(join(root, 'package-lock.json')));
     for (const [path, entry] of Object.entries(lock.packages)) {
@@ -82,25 +81,15 @@ export function generateLicenses(desktop) {
         throw new Error(`Installed dependency does not match lockfile: ${path}`);
       }
       const id = `${pkg.name}@${pkg.version}`;
-      if (pkg.license === 'UNLICENSED') {
-        // Prism has no public license. Keep its notice separate from Vela's permission statement.
-        if (id === '@powerformer/prism-client@1.0.1') {
-          licenses.set(id, `${id} (UNLICENSED)\n\nProprietary. No public license is granted.`);
-          continue;
-        }
-        if (!['@powerformer/vela-cli', `@powerformer/vela-cli-${process.platform}-${process.arch}`].includes(pkg.name)) {
-          throw new Error(`Unrecognized private dependency: ${id}`);
-        }
-        proprietary.add(id);
-      } else {
-        licenses.set(id, `${id} (${pkg.license})\n\n${licenseText(dir, pkg)}`);
-      }
+      // Rainbow (RAI-18): no private/UNLICENSED dependency may ship. The former allowances for
+      // @powerformer/prism-client and @powerformer/vela-cli are gone; anything unlicensed fails the build.
+      if (pkg.license === 'UNLICENSED') throw new Error(`Unrecognized private dependency: ${id}`);
+      licenses.set(id, `${id} (${pkg.license})\n\n${licenseText(dir, pkg)}`);
     }
   }
   if (!licenses.size) throw new Error('No production licenses found');
   const sections = [
     BRAND.displayName + ' desktop — third-party npm licenses',
-    'Proprietary, redistributed with permission (专有，经授权再分发)\n' + [...proprietary].sort().join('\n'),
     ...[...licenses.values()].sort(),
   ];
   return sections.join('\n\n' + '='.repeat(72) + '\n\n') + '\n';
