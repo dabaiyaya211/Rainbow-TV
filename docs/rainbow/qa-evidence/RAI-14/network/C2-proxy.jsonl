@@ -1,0 +1,10 @@
+{"t":"2026-12-21T16:07:13.315Z","kind":"connect","host":"redirector.gvt1.com","port":443,"action":"blocked"}
+{"t":"2026-12-21T16:07:33.127Z","kind":"connect","host":"input.shouji.sogou.com","port":443,"action":"blocked"}
+{"t":"2026-12-21T16:07:33.373Z","kind":"connect","host":"qqdata.ab.qq.com","port":443,"action":"blocked"}
+{"t":"2026-12-21T16:08:33.669Z","kind":"connect","host":"oauth2.googleapis.com","port":443,"action":"blocked"}
+{"t":"2026-12-21T16:08:33.677Z","kind":"connect","host":"oauth2.googleapis.com","port":443,"action":"blocked"}
+{"t":"2026-12-21T16:08:36.477Z","kind":"connect","host":"chatgpt.com","port":443,"action":"blocked"}
+{"t":"2026-12-21T16:08:36.478Z","kind":"connect","host":"chatgpt.com","port":443,"action":"blocked"}
+{"t":"2026-12-21T16:08:36.480Z","kind":"connect","host":"chatgpt.com","port":443,"action":"blocked"}
+{"t":"2026-12-21T16:08:36.487Z","kind":"connect","host":"chatgpt.com","port":443,"action":"blocked"}
+{"t":"2026-12-21T16:08:38.711Z","kind":"connect","host":"api.anthropic.com","port":443,"action":"blocked"}

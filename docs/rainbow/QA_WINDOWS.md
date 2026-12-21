@@ -119,3 +119,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\rainbow\qa-windows.p
 | `qa/state-probe.js` | 在客户端页面里查 `/api/account/status`、`/api/providers` 等（旧账户检查用，用 `flow.mjs eval`） |
 
 第一轮（RAI-19）的实测记录、截图和网络证据在 `docs/rainbow/qa-evidence/RAI-19/`。
+
+## 9. 安装版整体验收的补充做法（RAI-14）
+
+第 1–8 节测的是免安装版。整体验收在其基础上加了下面几项，步骤和结果写在 [M1.md](M1.md)，证据在 `qa-evidence/RAI-14/`：
+
+- **装好的版本**：`qa-windows.ps1 -Action Start -Exe %LOCALAPPDATA%\Programs\RainbowTV\RainbowTV.exe` 同样适用；也要普通启动一次（不拦截），确认数据落在真实的 `%APPDATA%\RainbowTV`、`%USERPROFILE%\.rainbowtv`，而不是官方目录。
+- **中途强关再打开**：`qa/resume-flow.mjs start` → `qa-windows.ps1 -Action Stop` → 同一个 `-RunDir` 再 `Start` → `qa/resume-flow.mjs resume`。每次 Stop 先把 `net-report.md` 另存（再 Start 会覆盖采样文件）。
+- **中英文字样检查**：登录后运行 `node scripts\rainbow\qa\ui-wording-scan.mjs <zh|en> <输出目录>`，按位置点遍侧边栏和设置页，列出 OpenTV/OpenDesign 字样（"关于"页的来源声明允许）。
+- **共存与卸载前后对比**：`qa/data-snapshot.ps1 -Out <文件>` 只记名称、大小、时间，不读内容。单独运行一个程序前后各拍一次，看另一个程序的文件夹有没有变化。注意 Chromium 的 `Code Cache` 目录时间会在程序结束后延迟更新，不算互相写入。
+- **SmartScreen**：把安装包副本写入 `Zone.Identifier`（`ZoneId=3`），再用 `explorer.exe <路径>` 启动才会出现蓝色"Windows 已保护你的电脑"窗口；用脚本直接启动只会出现旧式"打开文件 - 安全警告"。
+- **官方 OpenTV 只在需要时才运行，且让它的网络全部走"拒绝一切"代理**：官方版会自动沿用电脑里共用的旧登录，不加代理会带着真实账号上网。
+- **卸载前先清理集成**：RainbowTV 第一次启动会往 `~/.claude.json`、`~/.codex/config.toml` 写 MCP 条目；测试后在"设置 → 通用 → 断开并清理"里清掉，再核对两个文件里 `rainbowtv` 条目数为 0。
+
