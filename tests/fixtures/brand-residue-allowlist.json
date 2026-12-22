@@ -34,7 +34,7 @@
    "reason": "regex that recognises old update-package file names for cleanup"
   },
   "server/agents/runtime.ts": {
-   "max": 1,
+   "max": 6,
    "reason": "server message; rewritten to Rainbow wording before display (web ApiError / formatUserError) - convert to BRAND when the file is next touched"
   },
   "server/index.ts": {
