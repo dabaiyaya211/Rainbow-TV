@@ -6,7 +6,7 @@
 //   RAINBOW_MODE=on CHROME_PATH=<chrome> node --experimental-strip-types --import ./tests/rainbow-test-mode.mjs \
 //     scripts/rainbow/brand-audit-shots.mjs <outDir>
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createServer } from '../../server/index.ts';
@@ -56,9 +56,14 @@ ws.addEventListener('message', (m) => { const d = JSON.parse(m.data); if (d.meth
 
 const OLD = /OpenTV|OpenDesign|Open Design|open-design|opendesign|OpenSkydive|Skydive|OpenDive|nexu|\bvela\b/i;
 const hits = []; const pages = [];
+// The app takes its language from the saved interface preferences (the config file the server serves into the page).
+const configFile = path.join(home, 'config.json');
 const setLocale = async (lang) => {
-  await send('Page.navigate', { url: `${url}/` }); await wait(800);
-  await evaluate(`localStorage.setItem('locale', ${JSON.stringify(lang)}); true`);
+  let cfg = {}; try { cfg = JSON.parse(readFileSync(configFile, 'utf8')); } catch { /* first run: no file yet */ }
+  cfg.uiPreferences = { ...(cfg.uiPreferences ?? {}), locale: lang };
+  writeFileSync(configFile, JSON.stringify(cfg));
+  await send('Page.navigate', { url: `${url}/` }); await wait(1500);
+  console.log('language', lang, '->', await evaluate('document.documentElement.lang'));
 };
 async function visit(lang, name, route, after) {
   current = `${lang}-${name}`;
@@ -91,7 +96,7 @@ try {
     await visit(lang, 'voice-expanded', '/', async () => { await click(lang === 'zh-CN' ? '展开' : 'Expand'); await wait(1500); });
     // Agent (home composer): type an idea and send it; Rainbow text AI is not connected yet, so a plain message is expected.
     await visit(lang, 'home-agent-send', '/', async () => {
-      await evaluate(`localStorage.clear(); true`); await send('Page.reload'); await wait(2500);
+      await send('Page.reload'); await wait(2500);
       await evaluate(`document.querySelector('[data-testid="home-composer-input"]')?.focus()`);
       await send('Input.insertText', { text: lang === 'zh-CN' ? '帮我做一个雨夜短剧' : 'Make a rainy-night short drama' });
       // The round arrow button is the last button in the composer box: press it with a real mouse click.
