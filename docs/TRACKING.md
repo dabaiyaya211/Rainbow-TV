@@ -1,5 +1,7 @@
 # OpenTV Tracert 埋点上报文档
 
+> RainbowTV 分支：以下是上游机制，不能据此恢复旧采集。M8-A 独立接收端只接受[固定分类和数字版本](rainbow/M8.md)，没有接入此 SDK，也不改变客户端授权状态。
+
 本文档为 `nexu-io/opentv` 仓库内 `@powerformer/lens`（底层托管 `@powerformer/tracert`）埋点集成的单一事实源，覆盖接入配置、环境与隐私门禁、跨端会话串联、全量事件总览、公参/私参字典及本地验收方式。事件结构借鉴《OpenDesign 埋点上报规范 v2》并与当前代码实现保持 1:1 一致。
 
 ---
