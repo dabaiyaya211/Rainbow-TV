@@ -20,17 +20,18 @@ export function createRainbowReports(version: string, consent: () => unknown, en
   const enabled = rainbowModeEnabled(env) && !isAutomatedTestRuntime(env) && !isTelemetryForceDisabled(env)
     && /^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(version);
   let ready = false;
-  let initialized = false;
+  let startupSent = false;
   function report(event: string) {
+    if (event === 'startup' && startupSent) return;
     if (!ready || !events.has(event) || consent() !== true) return;
     send(JSON.stringify({ event, version }));
+    if (event === 'startup') startupSent = true;
   }
   return {
     message(reason: string) {
       if (reason !== 'allow' && reason !== 'block') return report(reason);
       ready = enabled && reason === 'allow';
-      if (!initialized) report('startup');
-      initialized = true;
+      if (ready) report('startup');
     },
     fault(role: string, reason: string, fatal: boolean) {
       if (reason === 'unhandled_rejection') report(reason);
