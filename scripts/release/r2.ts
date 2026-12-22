@@ -13,6 +13,7 @@ const testInstallScriptPath = fileURLToPath(new URL('./install-test-mac.sh', imp
 export function renderTestInstaller(teamId: string | undefined) {
   if (!teamId || !/^[A-Z0-9]{10}$/.test(teamId)) throw new Error('Missing or invalid APPLE_TEAM_ID');
   return readFileSync(testInstallScriptPath, 'utf8')
+    .replace('__TEST_LATEST_URL__', `${BRAND.internal.updateFeedOrigin}/${BRAND.internal.updateFeedPrefix}/test/latest.json`)
     .replace('__APPLE_TEAM_ID__', teamId)
     .replaceAll('__ARTIFACT_PREFIXES__', artifactPrefixes().join('|'))
     .replaceAll('__DISPLAY_NAME__', BRAND.displayName);

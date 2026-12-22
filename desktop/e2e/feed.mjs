@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { parse } from 'yaml';
 import { artifactPrefixes } from '../../scripts/release/manifest.ts';
 import { compareVersions } from '../../shared/desktop-version.ts';
+import { BRAND } from '../../shared/brand.ts';
 import { compatFeedAssetName } from '../../scripts/release/channel.ts';
 
 export async function digest(path, algorithm, encoding) {
@@ -24,8 +25,8 @@ export function versionParts(version) {
   return version.split('.').map(Number);
 }
 
-const host = 'releases.open-design.ai';
-const feedPrefix = '/opentv/desktop/stable/';
+const host = new URL(BRAND.internal.updateFeedOrigin).hostname;
+const feedPrefix = `/${BRAND.internal.updateFeedPrefix}/stable/`;
 
 // Scope trust to this launch and this ephemeral key. Never edit the OS trust
 // store, the installed bundle or the updater's production URL policy.
