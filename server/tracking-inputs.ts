@@ -38,6 +38,7 @@ export interface BrowserRuntimeConfigOptions {
 }
 
 export interface OpenTvTrackerOptions {
+  rainbowReport?: (event: 'login_success' | 'generation_submitted' | 'generation_success' | 'generation_failure') => void;
   readonly configDir?: string;
   readonly configFilePath?: string;
   readonly appVersion?: string;

@@ -1,7 +1,6 @@
 import { stageMacLocalizations } from './mac-localizations.mjs';
 import { testEndpointDefine } from '../../shared/test-endpoints.ts';
 import assert from 'node:assert/strict';
-import { endpoints } from '../src/sentry.ts';
 import { collectSymbols } from './symbols.mjs';
 import { generateLicenses } from './licenses.mjs';
 import { buildWindowsTools } from './windows-tools.mjs';
@@ -20,10 +19,6 @@ for (const dir of ['dist', '.stage', 'symbols']) {
   await rm(dir, { recursive: true, force: true });
 }
 
-// Never bake a private DSN (or unrelated secret pasted into the variable)
-// into a distributable. Empty and malformed values keep reporting off.
-const configuredDsn = process.env.OPENTV_SENTRY_DSN?.trim() || '';
-const publicDsn = endpoints(configuredDsn) ? configuredDsn : '';
 const apiEnv = process.env.OPENTV_API_ENV || 'prod';
 if (!['prod', 'test'].includes(apiEnv)) throw new Error('Expected OPENTV_API_ENV=prod or test');
 const candidate = apiEnv === 'test';
@@ -46,7 +41,7 @@ const desktopDefines = {
   // Rainbow: a packaged app is always in Rainbow mode; RAINBOW_MODE=off cannot undo it.
   __RAINBOW_RELEASE__: 'true',
   __OPENTV_UPDATE_CHANNEL__: JSON.stringify(updateChannel(process.env)),
-  __OPENTV_NATIVE_REPORTS__: JSON.stringify(process.env.OPENTV_SENTRY_NATIVE_REPORTS === '1'),
+  __OPENTV_NATIVE_REPORTS__: 'false',
 };
 const banner = { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" };
 // Keep function names in application stack traces. The lazy diagnostics ZIP
@@ -74,7 +69,7 @@ const mainBuild = await build({
   keepNames: true,
   metafile: true,
   ...environment,
-  define: { ...desktopDefines, __OPENTV_MAIN_PROCESS__: 'true', __OPENTV_SENTRY_DSN__: JSON.stringify(publicDsn) },
+  define: { ...desktopDefines, __OPENTV_MAIN_PROCESS__: 'true', __OPENTV_SENTRY_DSN__: JSON.stringify('') },
   entryPoints: { main: 'src/bootstrap.ts' },
   outdir: 'dist',
   outExtension: { '.js': '.mjs' },

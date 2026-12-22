@@ -1,0 +1,1 @@
+{"t":"2026-12-22T17:44:02.641Z","method":"POST","url":"/v1/events","remote":"127.0.0.1:59995","headers":{"content-type":"application/json","host":"127.0.0.1:8787","connection":"close","content-length":"37"},"body":"{\"event\":\"startup\",\"version\":\"0.1.3\"}"}

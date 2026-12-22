@@ -15,6 +15,10 @@ export function desktopConsentChanged() {
   send('opentv:consent-changed');
 }
 
+export function desktopReport(reason: 'allow' | 'block' | 'login_success' | 'generation_submitted' | 'generation_success' | 'generation_failure') {
+  send({ type: 'rainbow-report', reason });
+}
+
 export function desktopFailure(event: DiagnosticEvent) {
   const stallMs = event.scope === 'server_error' && event.code === 'event_loop_stall' ? event.durationMs : undefined;
   const stallSince = stallMs === undefined ? undefined : Date.parse(event.ts);

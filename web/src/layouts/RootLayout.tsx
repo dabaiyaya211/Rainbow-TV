@@ -20,6 +20,7 @@ import { VoiceEntry } from '../components/voice/VoiceEntry';
 import { LazyBoundary } from '../components/common/RouteBoundary';
 import { LoginNotice } from '../components/chrome/LoginNotice';
 import { RainbowLoginPage } from '../components/chrome/RainbowLoginPage';
+const ReportsDialog = lazy(() => import('../components/settings/ReportsDialog'));
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { CanvasDraftRecovery } from '../components/chrome/CanvasDraftRecovery';
 import { LazyStyle } from '../components/common/LazyStyle';
@@ -61,6 +62,7 @@ const HOST_HOME_VIEWS = new Set<HomeTab>([
 const SESSION_CHECK_MS = 30_000;
 
 export function RootLayout() {
+  const ask = useAppStore(s => s.userSettings.rainbowReports === null);
   const rainbow = useAppStore(s => Boolean(s.accountStatus?.rainbow));
   const needsLogin = useAppStore(s => Boolean(s.accountStatus?.rainbow && !s.accountStatus.signedIn));
   const refreshAccount = useAppStore(s => s.refreshAccount);
@@ -71,7 +73,10 @@ export function RootLayout() {
     window.addEventListener('focus', check);
     return () => { window.clearInterval(timer); window.removeEventListener('focus', check); };
   }, [rainbow, needsLogin, refreshAccount]);
-  return needsLogin ? <RainbowLoginPage /> : <AppShell />;
+  return <>
+    {needsLogin ? <RainbowLoginPage /> : <AppShell />}
+    {!mountedBuild && ask && <Suspense fallback={null}><ReportsDialog /></Suspense>}
+  </>;
 }
 
 function AppShell() {
