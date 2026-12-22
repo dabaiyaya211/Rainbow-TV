@@ -359,7 +359,7 @@ export class DesktopSidecarManager {
       }
       // Keep the credential bridge and archive replies out of diagnostic events.
       if (msg === 'opentv:consent-changed' || (msg && typeof msg === 'object' && 'type' in msg &&
-          (msg.type === 'fault' || msg.type === 'diagnostic'))) this.diagnostics?.message(msg);
+          (msg.type === 'fault' || msg.type === 'diagnostic' || msg.type === 'rainbow-report'))) this.diagnostics?.message(msg);
       if (
         msg &&
         typeof msg === 'object' &&

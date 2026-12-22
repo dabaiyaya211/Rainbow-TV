@@ -156,12 +156,12 @@
 
 ## 5. 统计、错误报告、自动更新
 
-**M8-A（RAI-31）**：新增独立的 `services/ops/`，仅按北京时间、版本、固定类别计数。[本机演示与部署](M8.md)。不启用旧 SDK，不更改客户端；首次授权、撤回及上报接入归 M8-B，更新地址清理与安装演练归 M8-C。
+**M8-A（RAI-31）**：新增独立的 `services/ops/`，仅按北京时间、版本、固定类别计数。[本机演示与部署](M8.md)。M8-B 已加入中文首次同意、拒绝、撤回和白名单上报；旧 Tracert 不接 Rainbow 自建服务。客户端统计的构建地址只在 `shared/rainbow-ops.ts` 定义；M8-C 仍负责更新地址清理与安装演练。
 
 | # | 功能 | 位置 | 现状 | 建议改法 | 阶段 |
 |---|---|---|---|---|---|
-| 5.1 | 使用统计（Tracert） | 地址：`shared/tracking-config.json`（`tracert-analytics.com/t/events`）→ `shared/api-environment.ts:15`；服务端/MCP/CLI/桌面主进程都走 `server/tracking.ts`（总开关 `resolveRuntime` 第 278 行）；网页端 `web/src/tracking/tracert.ts`，加载入口 `web/src/App.tsx:6`；SDK `@powerformer/lens`/`tracert`（MIT） | **默认开启（需要用户主动关闭）**；设置 → 隐私里有开关 | 把 `API_ENDPOINTS.prod.tracert` 设为 `null`，所有端会一起关闭并锁定开关；**注意**：不能只把 json 里的地址清空，清空后会退回默认地址。可选：移除 `App.tsx:6` 的加载器和 SDK 依赖；以后要统计就接自建服务 | M1；统计后备目录见 [PR #20](https://github.com/dabaiyaya211/Rainbow-TV/pull/20) |
-| 5.2 | 错误/崩溃上报（Sentry） | `desktop/src/sentry.ts`（自写的 Sentry 客户端）、`desktop/src/observability.ts:25,63`（`crashReporter`）；DSN 在构建时注入：`desktop/scripts/build.mjs:27`（`OPENTV_SENTRY_DSN`）、`:49`（`OPENTV_SENTRY_NATIVE_REPORTS`） | **不设环境变量就不上报**（本地构建默认关闭）；官方 CI 才注入 DSN | 我方构建不设置这两个变量；以后要上报就用自建 Sentry 的 DSN；删除 `.github/workflows/desktop-release.yml` 里的 sentry-cli 步骤 | M1 |
+| 5.1 | 使用统计（Tracert） | Rainbow 发布配置将 `API_ENDPOINTS.prod.tracert` 设为 `null`；上游 SDK 与埋点代码仍保留给非 Rainbow 模式 | Rainbow 发布不连官方 Tracert | 不为 Rainbow 构建注入 Tracert 地址。匿名自建分类只向用户本机服务发送，并需首次明确同意；设置可撤回 | M8-B |
+| 5.2 | 错误/崩溃上报（Sentry） | `desktop/src/sentry.ts`（上游 Sentry 客户端）、`desktop/src/observability.ts`；发行构建在 `desktop/scripts/build.mjs` 锁空 DSN 并关闭原生 minidump 上传 | Rainbow 发行构建不连 Sentry，不发原始崩溃转储；获同意后只报 M8 允许的分类及版本 | 不向 Rainbow 发行包注入第三方 DSN 或原生上传开关。部署指引见 [M8](M8.md) | M8-B |
 | 5.3 | 自动更新 | `desktop/electron-builder.yml:4-9`（publish 地址）、`desktop/src/updateFeed.ts:5,8`（运行时更新源**写死**）、`desktop/scripts/update-channel.mjs`（`OPENTV_UPDATE_CHANNEL`，**默认 `none`**）、`cli/update-check.ts:9`（CLI 自带检查更新，默认开启） | 本地构建默认不自动更新；CLI 仍会访问官方更新源 | 构建时保持 `OPENTV_UPDATE_CHANNEL=none`，直到自建更新源上线；然后同时改这四处为我方地址 | M1 |
 | 5.4 | 远程签名配置 | 见 2.7 | 打包版默认拉取 | 公钥设为 null | M1 |
 | 5.5 | 在线技能目录 | `shared/skill-catalog.ts:6-8`、`server/skills/store.ts:473-484` | 打包版默认从 `releases.open-design.ai` 拉取；`endpoints.releases` 为 null 时改用内置 `skills/` | 随 2.1/2.2 设 null | M1 |

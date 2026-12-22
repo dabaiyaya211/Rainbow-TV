@@ -981,6 +981,7 @@ export class ProviderService {
       followUpBehavior: s.followUpBehavior ?? 'steer',
       autoGenerateMultimodal: s.autoGenerateMultimodal ?? true,
       ...telemetryConsent(cfg.settings, unreadable),
+      ...(!unreadable && typeof s.rainbowReports === 'boolean' && { rainbowReports: s.rainbowReports }),
       defaultAspectRatio: s.defaultAspectRatio ?? '16:9',
       defaultResolution: s.defaultResolution ?? '720p',
       customAgentModels: s.customAgentModels ?? {},
@@ -1029,7 +1030,7 @@ export class ProviderService {
     const hasNonUiPatchFields = [
       patch.defaultAgent, patch.defaultModels, patch.permissionMode, patch.followUpBehavior,
       patch.autoGenerateMultimodal, patch.telemetryEnabled, patch.diagnosticsEnabled, patch.defaultAspectRatio,
-      patch.defaultResolution, patch.customAgentModels,
+      patch.defaultResolution, patch.customAgentModels, patch.rainbowReports,
     ].some(value => value !== undefined);
     let nextSettings: UserSettingsConfig | undefined;
     await this.writeConfigFile((cfg, { unreadable }) => {
@@ -1065,7 +1066,9 @@ export class ProviderService {
       }
 
       const prior = telemetryConsent(cfg.settings, unreadable);
+      const reports = patch.rainbowReports === undefined && !unreadable ? prev.rainbowReports : patch.rainbowReports;
       const merged: UserSettingsConfig = {
+        ...(typeof reports === 'boolean' && { rainbowReports: reports }),
         defaultAgent: normalizeDefaultAgent(patch.defaultAgent ?? prev.defaultAgent),
         defaultModels: {
           text: patch.defaultModels?.text ?? prev.defaultModels?.text ?? DEFAULT_MODEL_BY_MODALITY.text,
@@ -1075,10 +1078,7 @@ export class ProviderService {
         },
         permissionMode: validPermissionMode(patch.permissionMode) ?? validPermissionMode(prev.permissionMode) ?? 'auto',
         followUpBehavior: patch.followUpBehavior ?? prev.followUpBehavior ?? 'steer',
-        autoGenerateMultimodal:
-          patch.autoGenerateMultimodal !== undefined
-            ? patch.autoGenerateMultimodal
-            : (prev.autoGenerateMultimodal ?? true),
+        autoGenerateMultimodal: patch.autoGenerateMultimodal ?? prev.autoGenerateMultimodal ?? true,
         ...telemetryConsent({
           telemetryEnabled: patch.telemetryEnabled === undefined ? prior.telemetryEnabled : patch.telemetryEnabled,
           // A legacy client can still revoke both channels in a single PATCH.

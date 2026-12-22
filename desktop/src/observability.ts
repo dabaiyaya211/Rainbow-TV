@@ -10,6 +10,7 @@ import { DesktopLogger } from './logger.ts';
 import { createReporter, endpoints, type Role } from './sentry.ts';
 import { isRecoveryPage } from './recoveryPage.ts';
 import { readRecord } from './sentry-session.ts';
+import { createRainbowReports } from './rainbowReports.ts';
 
 declare const __OPENTV_SENTRY_DSN__: string;
 declare const __OPENTV_NATIVE_REPORTS__: boolean;
@@ -23,6 +24,7 @@ function previousMarker(value: Marker | null): Marker | undefined {
 }
 
 export function startDiagnostics(options: {
+  env?: NodeJS.ProcessEnv;
   tracker?: Pick<OpenTvTracker, 'isActive' | 'isDiagnosticsActive' | 'capture'>;
   logs: string; crashDumps: string; config: string; dist: string; channel: string;
   locale: () => NativeLocale; window: () => BrowserWindow | null;
@@ -36,6 +38,7 @@ export function startDiagnostics(options: {
     logger.log('main', 'info', 'software_rendering_once');
   }
   const version = app.getVersion();
+  const reports = createRainbowReports(version, () => readRecord(config)?.settings?.rainbowReports, options.env ?? { OPENTV_TELEMETRY: '0' });
   const dsn = typeof __OPENTV_SENTRY_DSN__ === 'string' ? __OPENTV_SENTRY_DSN__ : '';
   const ids = readRecord(path.join(options.dist, 'debug-ids.json')) ?? {};
   const target = endpoints(dsn);
@@ -72,7 +75,7 @@ export function startDiagnostics(options: {
     });
   } catch { logger.log('main', 'warn', 'crashpad_unavailable'); }
   let gpu: ReturnType<typeof import('./gpu-snapshot.ts').gpuSnapshot> | undefined;
-  const reporter = createReporter({
+  const reporter = typeof __OPENTV_SENTRY_DSN__ === 'string' && __OPENTV_SENTRY_DSN__ ? createReporter({
     // Persist pre-ready faults immediately. Let Chromium choose the system proxy
     // or DIRECT for the ingest URL, including per-host PAC and bypass rules.
     ready: app.whenReady(),
@@ -80,7 +83,7 @@ export function startDiagnostics(options: {
     gpu: () => gpu,
     dsn, version, channel, dir: path.join(logs, 'sentry'), ids,
     allowed: () => gate?.isDiagnosticsActive() === true, hasDump: time => dumps(crashDumps).some(d => d.time >= time),
-  });
+  }) : undefined;
   let stability: ReturnType<typeof import('./stability.ts').monitorStability> | undefined;
   let ended = false;
   function refreshConsent() {
@@ -89,7 +92,7 @@ export function startDiagnostics(options: {
       try { crashReporter.setUploadToServer(false); uploading = false; }
       catch { logger.log('main', 'error', 'crashpad_opt_out_failed'); }
     }
-    reporter.sync();
+    reporter?.sync();
   }
   refreshConsent();
   if (options.tracker) watchFile(config, { persistent: false, interval: 500 }, refreshConsent);
@@ -106,6 +109,7 @@ export function startDiagnostics(options: {
   let processCrashRecorded = false;
 
   function capture(role: Role, reason: string, error: unknown, fatal = true, code?: number | null) {
+    reports.fault(role, reason, fatal);
     if (fatal && (role === 'renderer' || role === 'sidecar')) processCrashRecorded = true;
     const fault = validatedFault(error, ids);
     logger.log(role === 'renderer' || role === 'sidecar' ? role : 'main', 'error', reason, { role, code, ...fault, incidentId: id });
@@ -113,7 +117,7 @@ export function startDiagnostics(options: {
       marker = { incidentId: id, role, reason, timestamp: new Date().toISOString() };
       logger.state('crash-marker.json', marker);
     }
-    reporter.capture(role, reason, fault, id, fatal);
+    reporter?.capture(role, reason, fault, id, fatal);
   }
 
   function showMessage(message: MessageBoxOptions, win = options.window()) {
@@ -202,7 +206,7 @@ export function startDiagnostics(options: {
     ended = true;
     if (options.tracker) unwatchFile(config, refreshConsent);
     stability?.stop();
-    reporter.end();
+    reporter?.end();
     logger.state('session-state.json', { active: false, incidentId: id });
   }
   app.on('will-quit', () => {
@@ -239,6 +243,7 @@ export function startDiagnostics(options: {
       message(message: unknown) {
         const entry = message as { type: string; reason: string; fault: unknown; scope: string; category: string; status?: number; stallMs?: number; stallSince?: number };
         if (message === 'opentv:consent-changed') refreshConsent();
+        if (entry?.type === 'rainbow-report') reports.message(entry.reason);
         if (entry?.type === 'fault' && sidecarFaults.some(reason => reason === entry.reason)) {
           sidecarFailure(entry.reason, entry.fault);
         }

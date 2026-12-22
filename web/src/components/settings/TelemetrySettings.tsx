@@ -17,7 +17,11 @@ export function TelemetrySettings() {
 
   const { locked, dntBlocked } = trackingStatus;
   const diagnosticsEnabled = userSettings.diagnosticsEnabled ?? Boolean(userSettings.telemetryEnabled);
-  const channels = [
+  const channels = userSettings.rainbowReports !== undefined ? [
+    { id: 'rainbow-reports', label: t.telemetry.reports, hint: dntBlocked ? t.telemetry.dnt : t.telemetry.explain,
+      disabled: dntBlocked && !userSettings.rainbowReports, checked: userSettings.rainbowReports === true,
+      patch: { rainbowReports: !userSettings.rainbowReports } },
+  ] : [
     { id: 'telemetry-toggle', label: t.telemetry.usage, hint: dntBlocked ? t.telemetry.dnt : t.telemetry.usageHint,
       disabled: locked || dntBlocked,
       checked: Boolean(userSettings.telemetryEnabled),
@@ -33,7 +37,7 @@ export function TelemetrySettings() {
           <div className="otv-sc-row-info">
             <div className="otv-sc-row-label">{channel.label}</div>
             <div className="otv-sc-row-desc" id={channel.id + '-hint'}>
-              {locked ? t.telemetry.locked : channel.hint}
+              {locked && userSettings.rainbowReports === undefined ? t.telemetry.locked : channel.hint}
             </div>
           </div>
           <Button

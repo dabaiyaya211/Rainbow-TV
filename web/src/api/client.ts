@@ -59,10 +59,7 @@ import type {
   RestoreResult,
 } from '@shared/agent-models';
 import {
-  detectClientSurface,
-  getTrackingRequestHeaders,
-  shouldCollectNow,
-  shouldSuppressServerTracking,
+  detectClientSurface, isBrowserDntEnabled, getTrackingRequestHeaders, shouldCollectNow, shouldSuppressServerTracking,
 } from '../tracking/tracert';
 import { recordClientDiagnosticError, type ClientDiagnosticsPayload } from '../diagnostics/clientDiagnostics';
 
@@ -993,7 +990,9 @@ export const api = {
   },
 
   async getSettings(): Promise<UserSettingsConfig> {
-    const data = await request<unknown>('/settings');
+    const data = await request<unknown>('/settings', {
+      headers: { 'X-Rainbow-Privacy': isBrowserDntEnabled(false) ? 'private' : 'normal' },
+    });
     return unwrap<UserSettingsConfig>(data, 'settings');
   },
 

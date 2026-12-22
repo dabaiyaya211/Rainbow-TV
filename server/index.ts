@@ -17,7 +17,8 @@ import { defaultRuntimeConfig } from '../shared/runtime-config.ts';
 import { guardApiRequests, hasEmptyBody, localRequestPort, mediaType, peerSocket } from './request-guard.ts';
 import { monitorDesktopStalls, monitorHeap, watchDesktopParent } from './desktop-watchdog.ts';
 import { rechargeRoutes } from './recharge.ts';
-import { desktopPolicy, desktopConsentChanged, desktopFailure, desktopFault, desktopRequest, monitorDesktopFaults } from './desktop-diagnostics.ts';
+import { desktopPolicy, desktopConsentChanged, desktopFailure, desktopFault, desktopRequest, desktopReport, monitorDesktopFaults } from './desktop-diagnostics.ts';
+import { rainbowModeEnabled } from '../shared/rainbow-config.ts';
 import { mountLazyVoice } from './lazy-voice.ts';
 import { goPricing } from './go-pricing.ts';
 import { getOpenTvPricingConfig } from './pricing-cms.ts';
@@ -184,7 +185,7 @@ import { lazyRemake, mountLazyRemake } from './remake/lazy.ts';
 import { lazyInteractive, mountLazyInteractive } from './interactive/lazy.ts';
 import { startRainbowRecovery } from './rainbow-recovery.ts'; // Rainbow
 import { registerJimengRoutes } from './jimeng-routes.ts'; // Rainbow M10
-import { isRainbowAccountEnabled, RainbowLoginError, RainbowRedeemError, redeemRainbowCode, signInRainbowWithPassword } from './providers/rainbow-account.ts'; // Rainbow
+import { registerRainbowAccount } from './rainbow-account-routes.ts';
 import { HttpJobs, archiveDisposition, operationFailure, type JobLimits } from './workflows/http-jobs.ts';
 import { editorDimensions, editorRenderSettings } from './workflows/editor-render.ts';
 import { NodeValidationError, WorkflowExecutor } from './workflows/executor.ts';
@@ -331,6 +332,7 @@ export async function createServer(
   const store = new ProjectStore(options.projectsDir, { hosted: !!options.canAccessProject });
   const env = process.env;
   const desktopApp = env.OPENTV_DESKTOP_APP === '1';
+  const rainbowDesktop = desktopApp && rainbowModeEnabled(env) && !options.canAccessProject;
   const apiToken = desktopApp ? sessionToken() : undefined;
   const mcpToken = desktopApp ? sessionToken() : undefined;
   const templateStore = new TemplateStore(options.templatesPath, options.prismCatalog);
@@ -357,6 +359,7 @@ export async function createServer(
   const unavailable = (c: Context) => c.json({ error: 'Temporarily disabled' }, 503, { 'Cache-Control': 'no-store' });
 
   const tracker = new OpenTvTracker({
+    rainbowReport: rainbowDesktop ? desktopReport : undefined,
     configFilePath: providers.configPath, configDir: path.dirname(providers.configPath),
     getUserId: getCachedAccountUserId, ...options.tracking,
   });
@@ -2530,42 +2533,7 @@ export async function createServer(
     return c.json({ account });
   });
 
-  // Rainbow: sign in with an account name and password (docs/cloud/rainbow-api-v1.md §1).
-  api.post('/account/rainbow/session', async (c) => {
-    c.header('Cache-Control', 'no-store');
-    if (!isRainbowAccountEnabled()) return c.json({ error: { code: 'rainbow_disabled', message: 'Rainbow account is not enabled.' } }, 404);
-    const body = (await c.req.json().catch(() => ({}))) as { username?: unknown; password?: unknown };
-    try {
-      agentRuntime.invalidateAccountTurns();
-      const account = await signInRainbowWithPassword(
-        typeof body.username === 'string' ? body.username : '',
-        typeof body.password === 'string' ? body.password : '',
-      );
-      await agentRuntime.refreshAgentAccount();
-      return c.json({ account });
-    } catch (error) {
-      if (error instanceof RainbowLoginError) {
-        return c.json({ error: { code: error.code, message: error.message } }, error.status as 400 | 401 | 403 | 500 | 503);
-      }
-      return c.json({ error: { code: 'login_unavailable', message: '服务暂时不可用，请稍后再试。' } }, 503);
-    }
-  });
-
-  // Rainbow: top up with a redeem code (docs/cloud/M4-A.md). The code goes to the Rainbow backend only.
-  api.post('/account/rainbow/redeem', async (c) => {
-    c.header('Cache-Control', 'no-store');
-    if (!isRainbowAccountEnabled()) return c.json({ error: { code: 'rainbow_disabled', message: 'Rainbow account is not enabled.' } }, 404);
-    const body = (await c.req.json().catch(() => ({}))) as { code?: unknown };
-    try {
-      const result = await redeemRainbowCode(typeof body.code === 'string' ? body.code : '');
-      return c.json(result);
-    } catch (error) {
-      if (error instanceof RainbowRedeemError) {
-        return c.json({ error: { code: error.code, message: error.message, ...(error.retryAfterMs ? { retryAfterMs: error.retryAfterMs } : {}) } }, error.status as 400 | 401 | 404 | 409 | 410 | 429 | 503);
-      }
-      return c.json({ error: { code: 'backend_unreachable', message: '连不上 Rainbow 后台，请检查网络后再试。' } }, 503);
-    }
-  });
+  registerRainbowAccount(api, agentRuntime, tracker);
 
   api.post('/account/login/cancel', async (c) => {
     const body = await c.req.json<{ loginId?: unknown }>().catch(() => null);
@@ -2765,11 +2733,19 @@ export async function createServer(
 
   api.get('/settings', async (c) => {
     const settings = await providers.getUserSettings();
+    if (rainbowDesktop && isLocalStudio(c)) {
+      const allowed = c.req.header('X-Rainbow-Privacy') === 'normal' && c.req.header('DNT') !== '1' && c.req.header('Sec-GPC') !== '1';
+      desktopReport(allowed ? 'allow' : 'block');
+      settings.rainbowReports ??= null;
+    }
     return c.json({ settings });
   });
 
   api.patch('/settings', async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as Partial<UserSettingsConfig>;
+    if (body.rainbowReports !== undefined && (!rainbowDesktop || !isLocalStudio(c) || typeof body.rainbowReports !== 'boolean')) {
+      return c.json({ error: 'Invalid desktop preference' }, 400);
+    }
     const source = c.req.header('X-OpenTV-Settings-Source');
     if (source === 'initial-locale' || source === 'legacy-locale') {
       return c.json({ settings: await providers.updateUserSettings({ locale: body.locale }, { uiPreferenceSource: source }) });
@@ -2816,6 +2792,9 @@ export async function createServer(
     if (body.telemetryEnabled !== undefined || body.diagnosticsEnabled !== undefined) {
       tracker.setTelemetryEnabled(Boolean(settings.telemetryEnabled));
       desktopConsentChanged();
+    }
+    if (typeof body.rainbowReports === 'boolean' && rainbowDesktop) {
+      desktopReport(body.rainbowReports ? 'allow' : 'block');
     }
     if (body.customAgentModels) {
       clearAgentDiscoveryCache();
