@@ -16,6 +16,8 @@ export interface FakeRainbowOptions {
   token?: string;
   /** Polls a task stays queued/running before it succeeds. */
   pollsUntilDone?: number;
+  /** Fixed port (default: any free one). Used by scripts/rainbow/m10-owner-backend.ts. */
+  port?: number;
 }
 
 async function readBody(req: IncomingMessage): Promise<Buffer> {
@@ -187,7 +189,7 @@ export async function startFakeRainbow(opts: FakeRainbowOptions = {}) {
     }
     return json(404, { error: { code: 'not_found' } });
   });
-  server.listen(0, '127.0.0.1');
+  server.listen(opts.port ?? 0, '127.0.0.1');
   await once(server, 'listening');
   const addr = server.address();
   if (!addr || typeof addr === 'string') throw new Error('no address');
