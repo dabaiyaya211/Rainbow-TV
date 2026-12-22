@@ -1,0 +1,415 @@
+✖ #223 AtlasCloud reference routing
+✖ #223 preflights bare media catalog image IDs before upstream work
+✖ #223 resolves legacy Atlas presets to account editing capabilities before rejecting references
+✖ #7076 & #7080: OpenDesign submission clamps invalid params and resolveModel routes signed-in templates cleanly
+✖ #7116, #7120 & #7080: model-less video/image/audio execution routes to OpenDesign, keyless AtlasCloud is marked unavailable, and empty modality never leaks AtlasCloud key error
+✖ #7127, #7129 & #7131: OpenDesign-only Agent/MCP multimodal workflow (Image/Video/TTS/BGM/SFX), text-only BYOK video MissingProviderCredentialsError, and live headless Chrome UI E2E
+✖ #7204 & #7227: /stitch respects explicit empty audioPaths=[] and clipPaths=[] without falling back to disconnected canvas assets
+✖ #7205, #7207, #7228: /stitch preserves silent-shot voiceover alignment, BGM start=0 vol=0.25, and appends takeHistory
+✖ #7237: blocks editor stitch when any connected upstream video shot failed or has no video output
+✖ /api authorizes the owning project before probing media
+✖ /api client request and response contracts
+✖ /api/opentv authorizes the owning project before probing media
+✖ 180 second low-cut input keeps the whole timeline within 30 shots
+✖ CDN ports pass only for public HTTP destinations
+✖ Codex startup sync and app upgrades preserve a hosted marketplace installation
+✖ Dedicated interactive Prism resource stays physically isolated from canvas catalog, verifies SHA-256, and degrades offline
+✖ Go catalog filters non-text Link models, prevents Magi-2 duplicates across refreshes, and passes through disabled flags
+✖ Local MiniMax H3 Deployment & Provider Suite
+✖ Node capture strips project and location fields at the shared boundary
+✖ OPEND-7114 / OPEND-7117: video roles from canvas through OpenDesign HTTP
+✖ OPEND-7116, OPEND-7120 & OPEND-7080: credential-aware model availability, Agent/MCP OpenDesign auto-binding, executor routing, empty-modality guard, and BYOK preservation
+✖ OPEND-7124: invalid text fails locally and bare 400 is actionable without resubmitting
+✖ OPEND-7124: parallel speech, music and SFX keep independent keys, text and model-specific voices
+✖ OPEND-7130: Atlas alibaba/qwen-audio-3.1-tts-flash/text-to-speech voice schema {"enum":["first","chosen"],"default":"chosen"} survives a second take
+✖ OPEND-7130: Atlas alibaba/qwen-audio-3.1-tts-flash/text-to-speech voice schema {"type":"string","default":"named"} survives a second take
+✖ OPEND-7130: Atlas elevenlabs/v4-turbo/text-to-speech voice schema {"enum":["first","chosen"]} survives a second take
+✖ OPEND-7130: Atlas elevenlabs/v4-turbo/text-to-speech voice schema {"type":"string"} survives a second take
+✖ OPEND-7130: a catalog outage uses the individual schema without trusting unknown voices or retrying auth errors
+✖ OPEND-7130: a default alone is not an exhaustive voice list
+✖ OPEND-7130: a disabled or removed audio provider cannot redirect dialogue to a second provider
+✖ OPEND-7130: a stale catalog retains speech choices resolved before the outage
+✖ OPEND-7130: an empty account catalog defers a new shot to the schema without replacing historical voices
+✖ OPEND-7130: an unverified voice stops the entire workflow before any upstream generation
+✖ OPEND-7130: catalog failure during a canvas switch keeps the original canvas and custom provider
+✖ OPEND-7130: expired voice catalogs cannot override a permission error or the current schema
+✖ OPEND-7130: incomplete speech rows use the individual schema and preserve catalog text limits
+✖ OPEND-7130: native and MCP model updates reconcile speech voices across models and providers
+✖ OPEND-7130: partial catalogs preserve an unverified voice and retry the schema on refresh
+✖ OPEND-7130: speech catalog and schema fallback both use the selected workspace
+✖ OPEND-7139: personal summary supplies Plus only when the workspace snapshot lacks a tier
+✖ OPEND-7140: a recovered video keeps the original submission settings
+✖ OPEND-7140: file probe, submitted request and next video settings remain independent after reopening
+✖ OPEND-7140: persist submitted video settings per take and on the reopened node
+✖ OPEND-7140: reject a changed spec before dispatch if the catalog changed after confirmation
+✖ OPEND-7140: run-review reuses the saved gateway settings until the video request changes
+✖ OPEND-7143: distinguish settled, estimated and zero-cost videos through the gateway
+✖ OPEND-7175: CLI fallback is bound to the signed-in account even when workspaces fail
+✖ OPEND-7175: a delayed status response cannot restore a previous account or its balance
+✖ OPEND-7175: a rotated profile cannot use the previous cached Link workspace
+✖ OPEND-7175: account scope guards return account_changed when credentials rotate during status refresh
+✖ OPEND-7183 node model availability & catalog state guard
+✖ OPEND-7190: an expired catalog cannot authorize extension when refresh fails
+✖ OPEND-7190: an incompatible OpenDesign extension pin cannot fall back to configured AtlasCloud
+✖ OPEND-7190: only explicit video extension with catalog support sends the OpenDesign task type
+✖ OPEND-7190: unsupported or unavailable catalogs block extension before uploading the source
+✖ OPEND-7191: Plus -> Free blocks workspace-absent opendesign:happywan while Lite exists, preserves draft, recovers on Plus, and isolates media_catalog_failed
+✖ OPEND-7191: built-in agent (embedded pi & native runtime) and MCP block run_node for unavailable opendesign:happywan in Free workspace while preserving draft
+✖ OPEND-7193 camera and image follow canvas slots before locked references
+✖ OPEND-7193 edits and upscales send the actual source, including ordered multi-reference edits
+✖ OPEND-7193 missing references and upstream edits without results cannot send partial or private images
+✖ OPEND-7193/7194 invalid inputs never become a billable text request, including on non-Ark relays
+✖ OPEND-7193/7194 workflow checks explicit and default routes and files before generation
+✖ OPEND-7194 MCP validates Ark overrides and preserves project framing through aliases
+✖ OPEND-7194 exact sizes, auto and catalog reflect each Ark version without rewriting invalid saved settings
+✖ OPEND-7194: image takes persist actual dimensions and take spec across close/reopen and take switches
+✖ OPEND-7194: switching to a take with inherited aspectRatio preserves the next request
+✖ OPEND-7200/7201 implicit models and restricted schemas block the entire workflow before upstream generation
+✖ OPEND-7206: card re-stitch preserves node output settings and timed captions
+✖ OPEND-7210: dashboard billing notices require the current verified workspace
+✖ OPEND-7211: BYOK nodes and workflows ignore unavailable and expired workspaces with or without UI scope
+✖ OPEND-7211: an unconfirmed fallback cannot submit a pinned OpenDesign image
+✖ OPEND-7211: chained and queued workflow requests, control
+✖ OPEND-7211: chained and queued workflow requests, expired
+✖ OPEND-7211: chained and queued workflow requests, revoked
+✖ OPEND-7211: chained and queued workflow requests, switch
+✖ OPEND-7211: concurrent cold runs leave the foreground workspace and scope intact
+✖ OPEND-7211: direct text rechecks membership and rejects a workspace switch before dispatch
+✖ OPEND-7211: loss of membership returns workspace_unavailable instead of provider setup
+✖ OPEND-7211: personal accounts without workspaces bind to no header, never to a new workspace
+✖ OPEND-7211: queued HTTP workflow keeps image, video and audio on the submitting workspace
+✖ OPEND-7211: recover a video order from a bound workflow only in the submitting account and workspace
+✖ OPEND-7211: unpinned AtlasCloud images run in hybrid mode when OpenDesign is unavailable or revoked
+✖ OPEND-7211: unpinned OpenAI-compatible images run in hybrid mode when OpenDesign is unavailable or revoked
+✖ OPEND-7211: workflow submission and later retrieval use the same account identity
+✖ OPEND-7217: Free MCP and canvas use exact workspace quotes only for missing fixed-spec Lite rates
+✖ OPEND-7217: a fixed Lite workspace quote overrides conflicting description text
+✖ OPEND-7217: estimated usage follows the corrected outbound image and video specs
+✖ OPEND-7222: quote the active workspace and submitted spec without generating or reusing stale prices
+✖ OPEND-7224: only selected script lines and shots bound to the rendered clips enter the MP4
+✖ OPEND-7232: recovering a guarded run completes only its matching execution receipt
+✖ OPEND-7232: settle before download and recover the original video once
+✖ OPEND-7232: signed-out recovery returns 401 without contacting the task endpoint
+✖ OPEND-7233: a rejected submission clears the in-flight warning
+✖ OPEND-7233: cancellation after acceptance retains a queryable order
+✖ OPEND-7233: direct polling releases the guarded receipt on cancelled
+✖ OPEND-7233: direct polling releases the guarded receipt on expired
+✖ OPEND-7233: direct polling releases the guarded receipt on failed
+✖ OPEND-7233: release interrupted guarded orders only after confirming cancelled
+✖ OPEND-7233: release interrupted guarded orders only after confirming expired
+✖ OPEND-7233: release interrupted guarded orders only after confirming failed
+✖ OPEND-7233: stopping before acceptance leaves no receipt or charge
+✖ OPEND-7233: workflow cancellation warns while a child video is submitting
+✖ OPEND-7234: only one concurrent video run submits an order
+✖ OPEND-7235/7236: re-confirm after changing audio
+✖ OPEND-7235/7236: re-confirm after changing duration
+✖ OPEND-7235/7236: re-confirm after changing session
+✖ OPEND-7235/7236: re-confirm after changing workspace
+✖ OPEND-7235: a local editor card cannot cross workspaces and its grant cannot authorize BYOK
+✖ OPEND-7235: confirmed text node blocks a switch before binding
+✖ OPEND-7235: confirmed text node uses the approved workspace
+✖ OPEND-7235: losing workspace validation invalidates approval even with the same preferred ID
+✖ OPEND-7235: mixed BYOK video survives a workspace 404
+✖ OPEND-7235: mixed BYOK video survives a workspace switch
+✖ OPEND-7235: personal account can approve without a workspace list (404)
+✖ OPEND-7235: personal account can approve without a workspace list (empty)
+✖ OPEND-7235: require fresh confirmation in the same workspace for another user
+✖ OPEND-7235: require fresh confirmation in the same workspace for expired scope
+✖ OPEND-7235: switching after executor validation cannot redirect a video submission
+✖ OPEND-7236: confirming new settings cannot authorize concurrent prompt edits
+✖ OPEND-7236: the executor rejects a resolution edit after confirmation
+✖ OPEND-7239: media input preflight blocks empty and corrupt files before outbound model calls
+✖ OPEND-7241: settled zero and fractional costs survive generation, take history and usage
+✖ OPEND-7245: classify video 429 tier_limit_exceeded and allow retry
+✖ OPEND-7245: classify video 429 video_concurrency_limit_exceeded and allow retry
+✖ OPEND-7249: a settled agent order survives repeated download failures and recovers once
+✖ OPEND-7249: a single approval still allows the user to decline the second call
+✖ OPEND-7249: repeated video call after disconnect
+✖ OPEND-7249: repeated video call after download
+✖ OPEND-7249: repeated video call after reject
+✖ OPEND-7249: repeated video call after success
+✖ OPEND-7249: repeated video call after versions
+✖ OPEND-7254: a CLI account switch revokes session grants even in the same workspace
+✖ OPEND-7254: a login change just before video dispatch cannot charge either account
+✖ OPEND-7254: a pending card is invalid while account logout is still in progress
+✖ OPEND-7254: a second click cannot approve a card while its denial checks the active login
+✖ OPEND-7254: changing login after tool execution prevents the next model POST
+✖ OPEND-7254: invalidate pending card on deny
+✖ OPEND-7254: invalidate pending card on legacy logout
+✖ OPEND-7254: invalidate pending card on logout
+✖ OPEND-7254: invalidate pending card on logout then switch
+✖ OPEND-7254: invalidate pending card on switch without logout
+✖ OPEND-7254: signed-out native sessions and legacy drafts stay local across sign-in
+✖ OPEND-7289 a rejected compatible sync reports failure even with saved custom rows
+✖ OPEND-7289 custom media catalogs keep their own hosts, credentials and provider bindings
+✖ OPEND-7289 keeps same-address toggles, kind changes and env fallback keys bound to their endpoint
+✖ OPEND-7289 save rejects rebinding a saved key and accepts an explicit replacement
+✖ OPEND-7321: generateOpenDesignVideo recovers HTTP 409 request_state_unknown by polling task_id without duplicate submission
+✖ OPEND-7354: a CLI-recovered user ID cannot authorize Link until membership is verified
+✖ OPEND-7354: a cached default read invalidated mid-flight cannot overwrite a new workspace
+✖ OPEND-7354: a missing user ID cannot replace a saved selection with an environment default
+✖ OPEND-7354: a personal member snapshot fails closed and recovers without the default summary
+✖ OPEND-7354: incomplete personal snapshots never borrow fields from another workspace
+✖ OPEND-7354: only a default personal workspace can use the unscoped CLI balance
+✖ OPEND-7354: unresolved selections block direct and cold workflow charges before dispatch
+✖ OPEND-7356 retries a checkout at the pinned revision and reports a failed rebuild
+✖ OPEND-7356 stops before git, make or registration on low disk or an unusable SDK
+✖ OPEND-7358: explicit billing permission takes priority over workspace role and plan
+✖ OPEND-7383: Featured templates refresh feedback, cache bypass, and error handling
+✖ OPEND-7395 QA Comment #2: concurrent Agent TurnGuard runWorkflow + manual UI runNode share queue with zero 409 conflict, while real user edit still throws 409
+✖ OPEND-7395 review: batchCount > 1 clears videoTask/runningStartedAt when queueing take 2 and releases guarded receipt if cancelled before dispatch
+✖ OPEND-7395: 6-node batch on quota=1 clears stale errors upfront, queues cleanly, reuses uploads, rotates key on 429, and never double-bills
+✖ OPEND-7395: cancelling a queued child and manually re-running it alongside active workflow, plus reconcileCanvasExecutionState during active runs, never triggers 409
+✖ OPEND-7395: cloud-lag grace retries once after local slot release, while cold-start 429 and non-429 errors fail fast with zero retries
+✖ OPEND-7395: multi-level workflow clears downstream stale red errors upfront while earlier level runs
+✖ OPEND-7395: single queued child cancel restores completed take, releases receipt, preserves siblings; workflow cancel populates cancelledSummary
+✖ OPEND-7395: wake-up re-checks logout before POST, stopOnError aborts queued siblings while active settles, and HttpJobs accepts >8 queued nodes
+✖ OPEND-7403: accepted video survives a local timeout, restart, workspace switch and recovery
+✖ OPEND-7403: batch retries recover the interrupted item without buying the rest
+✖ OPEND-7403: built-in Agent retries read the same cloud task until it succeeds
+✖ OPEND-7403: terminal failure on recheck requires explicit confirmation for a new order
+✖ OPEND-7433: director shots persist the model default and blank legacy shots pass voice preflight
+✖ OPEND-7525: Quick Stitch downloads once, validates and reuses project-local video and audio
+✖ OPEND-7525: invalid paths cannot silently drop an audio track from a valid mix
+✖ OPEND-7525: legacy trusted template origins share the restricted video and audio cache
+✖ OPEND-7565 model switch: a confirmed new order without a receipt still supersedes the original order
+✖ OPEND-7565 model switch: a node keeps running normally after a confirmed order without a receipt
+✖ OPEND-7565 model switch: a pending original order is only checked until the user confirms one new order
+✖ OPEND-7565 model switch: a rejected original order ends and the switched model is ordered exactly once
+✖ OPEND-7565 model switch: a superseded order does not pause an adaptation run after another failure
+✖ OPEND-7565 model switch: a workflow run checks the original order and orders a switched shot only once
+✖ OPEND-7565 model switch: an unchanged rerun, including an edited prompt, only checks the original order
+✖ OPEND-7565 model switch: confirming one new order submits one task even with a batch count
+✖ OPEND-7565: a workflow keeps running its other shots while some submissions are unconfirmed
+✖ OPEND-7565: an adaptation run stops its queue before the unconfirmed shot releases the slot
+✖ OPEND-7565: callers without a recoverable order keep polling through needs_reconciliation
+✖ OPEND-7565: needs_reconciliation releases the video slot, keeps the original order, and recovers it later without a new order
+✖ OS Machine ID Hashing & Automated/Dev Traffic Guards
+✖ OpenCode Go keeps model calls inside native tools in the originating session only
+✖ OpenCode Go lists models without a session and keeps native turns, tools and compaction in one session
+✖ OpenDesign TV CLI (opentv)
+✖ OpenDesign TV Skill Marketplace MVP Tests
+✖ OpenDesign TV Stage B Unit Tests
+✖ OpenDesign TV Stage C MCP, Local Agent & Stitch Gate
+✖ OpenDesign TV Stage D E2E Drama Deliverables
+✖ OpenDesign TV Super Agent performance regressions
+✖ OpenDesign TV Template CMS + Storage Guardrails
+✖ OpenDesign TV Tracert Tracking Integration Tests
+✖ OpenDesign TV v2 Reference Scenarios (SC-01..SC-12)
+✖ OpenDesign family matching and capability pools honor requested sub-modality modes
+✖ OpenDesign keeps longer durations unless the model advertises a restriction
+✖ OpenDesign rechecks consent after reference uploads and before each media submission
+✖ POST /api/account/workspace rejects with 400 when the profile has no user identity to persist
+✖ PR verifies against the checked-out merge parent
+✖ Plane QA Batch A Regressions (#7204, #7205, #7207, #7215, #7225, #7227, #7228, #7237)
+✖ Plane QA Regression Suite (#7055, #7056, #7062, #7069, #7073)
+✖ Plane QA Wave 3 Regressions (OPEND-7321, OPEND-7325)
+✖ Release agent choices and one-shot CLI execution
+✖ Remake telemetry reports paid invalid keyframes and portraits as failures
+✖ Remake telemetry totals every pass and times saving the generated keyframe
+✖ SC-01 & SC-05: verifies Neon Rain (9:16), Cyber ChangAn (16:9), SRT streams & /api/analytics/usage
+✖ SC-02, SC-06 & SC-07: entity extraction, consistency lock, take history, SRT stitch, extended modes & cancelJob
+✖ Settings API rejects disabled default models and persists valid OpenDesign defaults
+✖ Studio SEO TDK, OG tags, Structured Data, and Icon Assets
+✖ Studio sends the selected shot, local graph and prior user request to native and Codex
+✖ TV-60: dynamic text-only images reject references in HTTP, MCP and workflow preflight
+✖ URL validation rejects private, mixed DNS, mapped, link-local and non-HTTP destinations
+✖ a ZIP copy with a new project ID keeps its own assets and editable session
+✖ a c8153df ZIP imported alongside its source can start a separate chat without inheriting history
+✖ a cancelled waiter cannot cache an empty catalog ahead of the shared fetch
+✖ a catalog rejection leaves the guarded video node available for a corrected request
+✖ a delayed automatic catalog cannot overwrite manual recovery
+✖ a delayed background catalog cannot overwrite manual recovery
+✖ a failed platform download preserves the audio estimate without a settlement
+✖ a failed platform download preserves the image estimate without a settlement
+✖ a hidden catalog lookup cannot block foreground recovery (overlap=false)
+✖ a hidden catalog lookup cannot block foreground recovery (overlap=true)
+✖ a late offline read cannot replace the successful manual refresh in memory
+✖ a late response from a second store cannot roll back a completed catalog write
+✖ a new recipient cannot inherit a native conversation, even at the same model and provider ID
+✖ a newer manual refresh can cache a recovered provider while another stays offline
+✖ a provider-specific sync only overrides that provider’s backoff
+✖ a response between the bundle and disk revisions or conflicting on a tie cannot overwrite disk
+✖ a session poll during the final canvas commit sees the completed remake job
+✖ a single-image model rejects extra references before uploading
+✖ a successful connection test releases partial aggregate catalogs before their deadline
+✖ a suppressed foreground lookup keeps the original recovery deadline
+✖ account status syncs workspaces and balances, switches to team workspace, propagates x-vela-workspace-id, and computes non-zero OpenDesign costs
+✖ an explicit MCP catalog refresh can recover a failed provider immediately
+✖ attributes MCP clients per handshake and links only trusted Studio turns and anonymous projects
+✖ attributes bare native model IDs to the actual bound text target
+✖ attributes cold and warm launches to one session and keeps the original release on exit
+✖ batch generates parent first, inherits its white final scene, persists each node and skips completed videos
+✖ blocks empty, corrupt and half-truncated faststart inputs for upscale and lipsync across HTTP and MCP, and resumes after restore
+✖ blocks headless UA and local dev ports on prod HTTP routes and isolates deviceId in hosted/public mode
+✖ blocks old opendesign:byteplus-tts-2 audio node when HTTP 200 catalog returns only magi-2 (0 audio models)
+✖ browser sign-in accepts only trusted HTTPS authorization links without credentials
+✖ bypasses TTL cache with no-store on refresh=1 and surfaces upstream syncError without dropping cached templates
+✖ caches ProviderService.listModels and invalidates on refresh=true or provider config change
+✖ cancel saves an already paid response and stops subsequent phases
+✖ cancels publication of staged video and restores any original subtitles
+✖ canvas linking is idempotent and sync ignores inputs, then prefers active video over image output
+✖ cast route registers a reusable material and swapping from another project copies the portrait
+✖ channel payloads ship the exact built-in defaults
+✖ checks declared samples and final pages when EOF lands on an intact packet
+✖ closing pricing during checkout replaces the finalized intent response with an uncached 503
+✖ cold offline desktop lists every bundled skill and reads its files
+✖ connector authorization accepts only trusted origins for the active AMR profile
+✖ counts all samples in complete 16 kHz FLAC audio
+✖ counts rear-channel FLAC samples without requiring a mono downmix
+✖ delivers bounded desktop stall and outage facts through Tracert only during usage consent
+✖ desktop migrates once, binds the key to the endpoint and preserves it during unrelated CLI writes
+✖ desktop rejects same-origin prefix changes and cross-origin bases before caching
+✖ desktop ships only the cover and analysis video resolved for each built-in sample
+✖ detected cuts bound evenly subdivided long takes
+✖ direct URLs stream media by MIME, reject private redirects and enforce size before saving
+✖ direct provider rejects distinct references even without a cached catalog
+✖ doctor-h3.mjs --json returns a valid LocalH3DoctorReport
+✖ doctor-h3.mjs does not report h3c as running while transformer shards are still downloading
+✖ drops pending and active health records when permission is lost or telemetry is locked
+✖ editor runs and quick stitches use video duration when metadata is missing and bound captions to the cut
+✖ enforces dev-mode silent gate, app version override, privacy normalizers, page enum, and 402/403/401 error splits
+✖ executes one-liner image, video (first+last frame), and audio generation onto Quick Studio canvas and routes over live HTTP
+✖ existing drafts and bare version aliases prevent duplicate uploads
+✖ expires pending vela confirmation once after five minutes
+✖ exports diagnostics safely with malformed provider fields and unavailable home lookup
+✖ failed keyframes and videos remain errors with no fallback or private diagnostics
+✖ failing tests:
+✖ fails closed without querying personal billing summary when /api/v1/workspaces fails and no workspace preference exists
+✖ first pushes and dispatches compare with the default branch fork point
+✖ forks never fall back to the default star snapshot and honor an explicit snapshot including zero
+✖ full rewrite synthesizes uncached dialogue and fails honestly on a speech provider error
+✖ future, unzoned and impossible revisions cannot become the desktop baseline
+✖ getAgentLinkProfile isolates accounts without user.id, reconciles revoked workspaces, and tolerates malformed config
+✖ getAgentLinkProfile requires confirmation before using a fallback for a revoked preference
+✖ github stars relay backs off on rate limit and keeps last known count
+✖ github stars relay caches successful fetches and honors refresh window
+✖ happywan image-to-video submits only the intended inputs
+✖ inherits only the consented W3C sampling flag and never inbound IDs
+✖ injected capabilities handle missing catalogs, events, errors, guest upgrades and disposal
+✖ install reuses only matching bundled hashes and verifies changed objects before writing
+✖ invalid library entries fail before allocation and failed initialization removes imported files
+✖ keeps locked prompts on text-only images and sends the locked image to an edit endpoint
+✖ known decisions in a legacy session survive multiple sends to the same service
+✖ legacy OpenCode Go turns keep their original session scope
+✖ limits every diagnostics ZIP entry to public support metadata
+✖ loads default spmA=9 config and fails closed when unconfigured, in tests, or locked by env
+✖ local stills and inline storyboards render together without writing outside the asset directory
+✖ magi-2 first-last-frame submits only the intended inputs
+✖ magi-2 reference-to-video submits only the intended inputs
+✖ magi-2 text-to-video submits only the intended inputs
+✖ missing runtimeKey and Link failures emit safe warnings while preserving media models and signed-out silence
+✖ missing sample files return 404 on streaming and creation
+✖ missing, malformed, mismatched or stale approval fails before any R2 write
+✖ mutations require a loopback host, local origin and a valid JSON or upload body
+✖ native aliases and padded model IDs are checked before a PATCH changes the session
+✖ neon rain cuts portrait footage and supplies an audio track for the silent second shot
+✖ newer hosted skills survive restart with custom skills, disabled state and local install targets
+✖ no-binary fallback validates header-only and wrong-kind media fixtures deterministically
+✖ normalizes camera uploads and reports fallback without losing the original video
+✖ official Link text keeps the native fetch path when a BYOK proxy is configured
+✖ offline or unreachable AMR API degrades gracefully without throwing 500
+✖ offline preview lists exactly the keys and SHA-256 digests verified during promotion
+✖ older, ambiguous and invalid timestamps cannot replace the bundle over the network or from disk
+✖ one unreadable BYOK blocks only that provider until its key is replaced
+✖ original visual reuse requires explicit keepOriginal and rewrite never restores the source soundtrack
+✖ overlapping reads keep independent timeouts (automatic first)
+✖ overlapping reads keep independent timeouts (manual first)
+✖ packInteractiveTemplate transcodes real MP4/WebP assets into a verified CMS bundle
+✖ packaged desktop pins the release catalog, while development and repository overrides stay local
+✖ paid image and audio tasks retain charges when assets are missing
+✖ parallel generation steps down after 429 and preserves every asset index entry
+✖ partial catalogs replace stale fast results and retain the aggregate throttle for other providers
+✖ pause drains work, resume continues and cancel interrupts the job
+✖ persists install utm_source on first startup without overwriting on ordinary launches and writes nothing when disabled
+✖ preflights the default endpoint before submitting a planned upstream image
+✖ preserves closely spaced VFR presentation timestamps during decode
+✖ prompt locks one portrait, library copies it and portable canvas references match the asset index
+✖ publishes immutable blobs, snapshot, and moving pointer in scripts/publish-skills-r2.ts with readback verification
+✖ reads the MP3 length after ID3 metadata larger than the header window
+✖ recharge binds the active control key to the exact signed-in workspace scope
+✖ recognizes JPEG-LS stuffed bits while still requiring the outer EOI
+✖ rejects a truncated gif and accepts the restored original
+✖ rejects a truncated jpg and accepts the restored original
+✖ rejects a truncated m4a and accepts the restored original
+✖ rejects a truncated mp3 and accepts the restored original
+✖ rejects a truncated ogg and accepts the restored original
+✖ rejects a truncated png and accepts the restored original
+✖ rejects a truncated unindexed.mp3 and accepts the restored original
+✖ rejects a truncated wav and accepts the restored original
+✖ rejects a truncated webm and accepts the restored original
+✖ rejects late damage even when the first frame and the container lengths look valid
+✖ rejects non-HTTP gateway redirects before a second fetch
+✖ rejects video containers with audio streams during audio validation
+✖ reports one turn_finished per executed turn with its original attribution, including delayed queue drains
+✖ reports only bounded Vela stages and terminal reasons, including legacy exits and explicit cancellation
+✖ reports server & MCP events to mock Tracert Collector with session correlation and opt-out gate
+✖ repository links and star requests follow the Vite override without using the default relay
+✖ requires an explicit HTTPS preview origin and keeps production on the public CDN
+✖ reuses SDK event IDs after an acknowledged install shares a pending batch
+✖ rewrite uses a structured template, validates LLM indices and replaces source audio in audition, final and comparison
+✖ rolling the clock back can hide a verified snapshot but cannot lower its revision
+✖ routing and fallback skip unavailable models, reject explicit disabled requests, and recover from stale defaults
+✖ row 10: without Vela, sign in again reports the missing connector
+✖ row 11: reusing a pending login keeps the snapshot after Vela rotates the key
+✖ row 12: a concurrent status refresh cannot satisfy sign in again
+✖ row 13: signing out clears the record
+✖ row 14: a login that keeps a runtime key the catalog accepts completes
+✖ row 15: a login that keeps a runtime key the catalog rejects asks to sign in again
+✖ row 1: replacing the runtime key completes sign in again
+✖ row 2: while sign in again is pending, the rejected key is unreadable
+✖ row 3: a failed login keeps the rejected credentials signed out
+✖ row 4: after a cancel, another sign-in entry starts a new login
+✖ row 5: an empty, unreadable, or pending-only profile during login keeps the record
+✖ row 6: replacing only the control key does not complete sign in again
+✖ row 7: a control key rejected by whoami must also be replaced
+✖ row 8: removing the runtime key does not complete sign in again
+✖ row 9: an account without a runtime key completes by replacing the control key
+✖ same-query catalog caching respects retry deadlines for network and HTTP failures
+✖ scopes fresh AMR trace headers to account requests and keeps BYOK and redirects clean
+✖ sends only bounded desktop update facts and consumes an install marker once across launches
+✖ separates desktop diagnostics from analytics and preserves legacy opt-outs across settings writes
+✖ session attachments, camera captures and templates store paths through legacy ZIP import
+✖ shares the active desktop installation and launch only with a consented renderer
+✖ short generated media loops to cover long shots without cumulative A/V drift
+✖ sidecar projects verified settings, blocks checkout, and switches a warm hosted skill store live
+✖ signs in with mock vela over http without exposing credentials
+✖ slow automatic catalog reads share one short deadline and reuse the fallback
+✖ stamps platform context on all terminal events for Node and stdio MCP
+✖ standalone home streams the remake videos and uses compressed posters
+✖ standalone store uses the account, catalog, pricing and settings boundaries
+✖ standalone writes remain usable without Electron
+✖ station renders only requested shots with real motion, playable timings and reusable local clips
+✖ stdio check and managed setup probes honor the signed skills switch without changing the launcher
+✖ stdio discards pending events on disk opt-out before flush
+✖ stdio discards pending events on disk opt-out before timer
+✖ stdio drops the old queue even when usage is re-enabled before the next call
+✖ stdio rechecks consent on SDK retry during shutdown
+✖ stitches synthetic video + audio clips with FFmpeg and probes valid MP4 output
+✖ storyboard captions follow exported video order and measured durations instead of draft timings
+✖ strict routes reject legacy paths, oversized bodies, disguised playlists and invalid uploads
+✖ structured findings fail with exit 1 and a diagnostic summary
+✖ supports explicit OPENTV_AMR_PROFILE=test and feature-test while blocking cross-environment origins
+✖ supports hosted R2/CDN catalog fetch, SHA-256 tamper rejection, offline disk cache, and cold bundled fallback
+✖ supports the 6 headless MCP tools (doctor, get_node, import_asset, jobs, inspect_media) & model inputContract
+✖ syncs Prism CMS catalog, falls back to disk snapshot, and instantiates verified remote .opentv.zip bundles
+✖ tests/ark-video.test.ts
+✖ timeline export resolves video and audio in their source projects and rejects unsafe paths
+✖ tracks outbound placementId/recommendedPlan, Sculta provider route, pre-stitch failures, and remake/adapt sources
+✖ tracks single-emitter executor generations (single + batch zero double-count), external MCP business events, and turn feedback
+✖ unchanged edits and reruns reuse paid media, audio edits only replace speech
+✖ unchanged: an account without a runtime key signs in
+✖ unchanged: first sign-in
+✖ unchanged: sign out, then sign in again
+✖ unchanged: status polls without a 401 stay signed in
+✖ unifies identity across configDirs via hashed OS machine ID while staying strictly fail-closed when disabled
+✖ unsupported local and compatible routes fail before dispatch without locking the node for later requests
+✖ unusable explicit OpenDesign provider rejects instead of falling back to keyless AtlasCloud
+✖ validates UTM parsing, whitelist sanitization, effective-touch resolution, and outbound conversion URLs
+✖ validates real media decodability accurately (no false positives on valid formats, blocks disguised/truncated/wrong-kind inputs)
+✖ verifies Case 1: Short Drama (examples/short-drama-neon-rain) 9:16 final.mp4 + cost-report.json + thumbnails
+✖ verifies Case 2: Motion Comic (examples/comic-drama-cyber-changan) driven by real Local Agent + final.mp4
+✖ verifies HTTP /mcp, local agent discovery, native session, and FFmpeg /stitch endpoint
+✖ video downloads without a workflow receipt handler retain the settled estimate
+✖ video uses a keyframe first, real clip timing and a separate poster outside the image library
+✖ workflow preflight and dispatch both honor an Ark lock over a stale provider hint
