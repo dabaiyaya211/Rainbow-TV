@@ -1,12 +1,13 @@
-// System-level always-on-top click-through OpenSkydive cursor overlay.
+// System-level always-on-top click-through voice-assistant cursor overlay.
 // Renders across the full OS display (including other apps like Chrome/Feishu)
 // using an Electron transparent non-focusable BrowserWindow with Hyperframes-inspired
 // Dart + Agent kinetic choreography: camera-depth dive-in, curved arc flight,
 // nose-first heading rotation, directional SVG motion-blur smear, dynamic altitude shadow,
-// squash click, and live-typing edge-aware OpenSkydive badge with dot-to-check morph.
+// squash click, and live-typing edge-aware voice-assistant badge with dot-to-check morph.
 
 import { app, BrowserWindow, screen } from 'electron';
 import type { BrowserWindow as ElectronBrowserWindow, BrowserWindowConstructorOptions, Screen } from 'electron';
+import { voiceAssistantName } from '../../shared/voice-assistant.ts';
 
 export type CursorOverlayMode = 'drive' | 'guide' | 'dry-run';
 
@@ -180,7 +181,7 @@ function buildCursorOverlayHtml(): string {
           </svg>
         </span>
       </span>
-      <span class="ag-name">OpenSkydive</span>
+      <span class="ag-name">${voiceAssistantName(app.getLocale().toLowerCase().startsWith('zh'))}</span>
       <span class="ag-sep">·</span>
       <span class="ag-status" id="agStatus"></span>
     </div>

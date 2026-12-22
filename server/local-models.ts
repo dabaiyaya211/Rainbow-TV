@@ -16,6 +16,7 @@ import { currentJobSignal, currentRegistrySignal, spawnManaged, stopChild, withJ
 import pins from '../shared/local-models.json' with { type: 'json' };
 import { downloadModel, expectedBytes, modelAvailable, modelInstalled, modelState, modelProgress, modelTransport, removeModelFiles, reserveModelUse, stopModelVerification, verifiedModel, type ModelLocation } from './local-model-weights.ts';
 import { resolveOpenSkydiveHome } from './openskydive-home.ts';
+import { VOICE_ASSISTANT_NAME } from '../shared/voice-assistant.ts';
 
 const OPENSKYDIVE_DIR = resolveOpenSkydiveHome();
 const localEnv = process.env;
@@ -832,7 +833,7 @@ export async function ensureLocalVlmReady(
   if (signal?.aborted) return { ok: false, error: '已取消' };
   if (st.running) return { ok: true };
   if (!st.installed) {
-    return { ok: false, error: '内置离线视觉模型 Qwen2.5-VL-7B 尚未下载，请在「设置 → OpenSkydive」中一键下载。' };
+    return { ok: false, error: `内置离线视觉模型 Qwen2.5-VL-7B 尚未下载，请在「设置 → ${VOICE_ASSISTANT_NAME.zh}」中一键下载。` };
   }
   const started = await startLocalVlmServer();
   if (!started.ok) {

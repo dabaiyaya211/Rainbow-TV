@@ -12,6 +12,7 @@ import { currentJobSignal } from './child-processes.ts';
 import type { ProviderService } from './providers/store.ts';
 import type { ChatMessage } from './providers/atlascloud.ts';
 import { localVisionSession, BUILTIN_LOCAL_VLM_MODEL_ID, ensureLocalVlmReady, getLocalVlmStatus } from './local-models.ts';
+import { VOICE_ASSISTANT_NAME } from '../shared/voice-assistant.ts';
 
 export type FreefallMode = 'drive' | 'guide' | 'dry-run';
 
@@ -883,7 +884,7 @@ function resolveModelTarget(
     const rest = spec.slice('provider:'.length);
     const sep = rest.indexOf(':');
     if (sep <= 0) {
-      return { error: '无效的供应商模型配置，请在「设置 → OpenSkydive」重新选择模型。' };
+      return { error: `无效的供应商模型配置，请在「设置 → ${VOICE_ASSISTANT_NAME.zh}」重新选择模型。` };
     }
     const providerId = rest.slice(0, sep).trim();
     const modelId = rest.slice(sep + 1).trim();

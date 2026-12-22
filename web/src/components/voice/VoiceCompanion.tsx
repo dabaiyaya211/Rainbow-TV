@@ -1,4 +1,5 @@
 import { BRAND } from '../../../../shared/brand.ts';
+import { VOICE_ASSISTANT_NAME, voiceAssistantName } from '../../../../shared/voice-assistant.ts';
 import { getVoiceStatus, transcribeVoice, type VoiceStatus } from '../../api/voice';
 import { useI18n } from '../../store/useI18n';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -429,7 +430,7 @@ export function VoiceCompanion({ position, startListening, temporaryExpansion, o
             flyCursorTo('[data-testid="agent-composer-send-btn"]', action.label || '中止 Agent');
             if (pid && sid) {
               await state.stopAgentSession(pid, sid).catch(() => undefined);
-              state.pushToast('OpenSkydive：已中止当前 Agent 执行', 'info');
+              state.pushToast(`${VOICE_ASSISTANT_NAME.zh}：已中止当前 Agent 执行`, 'info');
             }
             break;
           }
@@ -2760,7 +2761,7 @@ export function VoiceCompanion({ position, startListening, temporaryExpansion, o
           const cid = s.activeCanvasId;
           const sid = pid ? (cid ? s.activeSessionId[canvasKey(pid, cid)] : undefined) || s.activeSessionId[pid] : undefined;
           if (pid && sid) void s.stopAgentSession(pid, sid).catch(() => undefined);
-          s.pushToast(isZh ? '已急停 OpenSkydive 与 Agent' : 'Emergency stopped OpenSkydive & Agent', 'info');
+          s.pushToast(isZh ? `已急停${VOICE_ASSISTANT_NAME.zh}与 Agent` : `Emergency stopped ${VOICE_ASSISTANT_NAME.en} & Agent`, 'info');
         } else {
           lastEscAtRef.current = now;
         }
@@ -2975,7 +2976,7 @@ export function VoiceCompanion({ position, startListening, temporaryExpansion, o
             </span>
             <span className="otv-sk-meta" role={micNotice && micNotice !== 'checking' ? 'status' : undefined}>
               <span className="otv-sk-meta-top">
-                <span className="otv-sk-phase">{needsModel ? voiceCopy.model : phase === 'idle' ? 'OpenSkydive' : phaseLabel}</span>
+                <span className="otv-sk-phase">{needsModel ? voiceCopy.model : phase === 'idle' ? voiceAssistantName(isZh) : phaseLabel}</span>
                 {micOn && <span className="otv-sk-sensor is-mic" title={isZh ? '麦克风收音中' : 'Microphone active'} />}
                 {controlMode === 'dexter' && screenReady && (
                   <span className="otv-sk-sensor is-screen" title={isZh ? '实时看屏已开启' : 'Live screen view active'} />
@@ -3161,7 +3162,7 @@ export function VoiceCompanion({ position, startListening, temporaryExpansion, o
                   size="xs"
                   className="otv-sk-ghost-btn otv-sk-inline-btn otv-tip-below"
                   data-tip={isZh ? '收起为迷你圆球（不挡画布，点击或按 ⌥Space 随时展开）' : 'Collapse into a compact orb (click or press ⌥Space to expand)'}
-                  aria-label={isZh ? '收起 OpenSkydive' : 'Collapse OpenSkydive'}
+                  aria-label={isZh ? `收起${VOICE_ASSISTANT_NAME.zh}` : `Collapse ${VOICE_ASSISTANT_NAME.en}`}
                   onClick={handleCollapsePill}
                 >
                   <svg
@@ -3189,10 +3190,10 @@ export function VoiceCompanion({ position, startListening, temporaryExpansion, o
                   className="otv-sk-ghost-btn otv-sk-inline-btn otv-tip-below otv-tip-right"
                   data-tip={
                     isZh
-                      ? '打开总设置 → OpenSkydive，统一管理视觉模型、系统权限与本地模型库'
-                      : 'Open Settings -> OpenSkydive for permissions, vision models & local weights'
+                      ? `打开总设置 → ${VOICE_ASSISTANT_NAME.zh}，统一管理视觉模型、系统权限与本地模型库`
+                      : `Open Settings -> ${VOICE_ASSISTANT_NAME.en} for permissions, vision models & local weights`
                   }
-                  aria-label={isZh ? 'OpenSkydive 设置' : 'OpenSkydive Settings'}
+                  aria-label={isZh ? `${VOICE_ASSISTANT_NAME.zh}设置` : `${VOICE_ASSISTANT_NAME.en} Settings`}
                   onClick={() => {
                     setOpen(false);
                     useAppStore.getState().openSettings('openskydive');
