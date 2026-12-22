@@ -1,4 +1,7 @@
 import { BRAND } from '../../shared/brand.ts';
+import { rainbowModeEnabled } from '../../shared/rainbow-config.ts';
+import { TEXT_SERVICE_NOT_OPEN_MESSAGE } from '../providers/link.ts';
+
 import { KEY_REQUIRED_PRESETS } from '../../shared/compatible-provider.ts';
 import { DEFAULT_MODEL_BY_MODALITY } from '../../shared/model-defaults.ts';
 import { agentModelRequest } from '../../shared/agent-model-id.ts';
@@ -12,6 +15,10 @@ import { appendTextPath } from '../providers/text-url.ts';
 import { getAgentLinkProfile } from '../providers/opendesign.ts';
 import type { ProviderService } from '../providers/store.ts';
 import type { AgentModelInfo, AgentModelSource } from './pi-contract.ts';
+// Rainbow beta (RAI-35): the customer IS signed in, the text gateway just is not connected yet, so do not ask them to sign in.
+const textGatewayError = () => rainbowModeEnabled()
+  ? new AgentTurnError('text_not_open', TEXT_SERVICE_NOT_OPEN_MESSAGE)
+  : new AgentTurnError('not_signed_in', `Sign in to ${BRAND.accountName}.`);
 
 type LinkModel = Awaited<ReturnType<ReturnType<typeof createLink>['loadCatalog']>>['data'][number];
 
@@ -48,7 +55,7 @@ export function createVelaModelSource(profile = getAgentLinkProfile()): AgentMod
       }
     },
     async listModels(signal) {
-      if (!(await profile)?.runtimeKey) throw new AgentTurnError('not_signed_in', `Sign in to ${BRAND.accountName}.`);
+      if (!(await profile)?.runtimeKey) throw textGatewayError();
       const { data } = await link.loadCatalog(signal);
       return data.filter((row) => isLinkTextOutputModel(row) && parseUpstreamAvailability(row).available)
         .map(modelInfo);
@@ -110,7 +117,7 @@ export async function selectAgentModel(
     if (matches.length === 1) return matches[0];
     if (!automatic || matches.length > 1) throw unavailable();
   }
-  if (!signedIn || !account) throw new AgentTurnError('not_signed_in', `Sign in to ${BRAND.accountName}.`);
+  if (!signedIn || !account) throw textGatewayError();
   const models = await account.listModels(signal).catch(() => {
     signal.throwIfAborted();
     throw new AgentTurnError('model_unavailable', 'Cannot load the account model catalog.');

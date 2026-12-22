@@ -84,16 +84,19 @@ try {
   for (const lang of ['zh-CN', 'en-US']) {
     await setLocale(lang);
     for (const [name, route] of routes) if (!process.env.AUDIT_ONLY || process.env.AUDIT_ONLY.split(',').includes(name)) await visit(lang, name, route);
-    if (process.env.AUDIT_ONLY) continue;
+    if (process.env.AUDIT_ONLY && process.env.AUDIT_ONLY !== 'none') continue; // AUDIT_ONLY=<route names> checks only those routes; =none checks only the extra states
     // extra states: Agent panel, adaptation "start" button, voice assistant, new-project dialog
     await visit(lang, 'canvas-agent', `/projects/${project.id}/canvas/${canvas.id}`, async () => { await click(lang === 'zh-CN' ? 'Agent' : 'Agent'); });
     await visit(lang, 'remake-story', '/remake', async () => { await click(lang === 'zh-CN' ? '故事' : 'Story'); });
     await visit(lang, 'voice-expanded', '/', async () => { await click(lang === 'zh-CN' ? '展开' : 'Expand'); await wait(1500); });
     // Agent (home composer): type an idea and send it; Rainbow text AI is not connected yet, so a plain message is expected.
     await visit(lang, 'home-agent-send', '/', async () => {
+      await evaluate(`localStorage.clear(); true`); await send('Page.reload'); await wait(2500);
       await evaluate(`document.querySelector('[data-testid="home-composer-input"]')?.focus()`);
       await send('Input.insertText', { text: lang === 'zh-CN' ? '帮我做一个雨夜短剧' : 'Make a rainy-night short drama' });
-      for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+      // The round arrow button is the last button in the composer box: press it with a real mouse click.
+      const pt = await evaluate(`(()=>{let el=document.querySelector('[data-testid="home-composer-input"]');for(let i=0;i<8&&el;i++){el=el.parentElement;const bs=[...el.querySelectorAll('button')].filter(b=>b.getBoundingClientRect().width>0);if(bs.length>=4){const r=bs[bs.length-1].getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}}}return null})()`);
+      if (pt) for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: pt.x, y: pt.y, button: 'left', clickCount: 1 });
       await wait(5000);
     });
   }

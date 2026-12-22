@@ -29,6 +29,7 @@ export const zh = {
     dshConfigError: 'Agent 启动失败，请检查安装和配置后重试。',
     authTitle: '请先登录',
     auth: '请先登录，再使用账户模型。',
+    notOpen: 'Agent 的 AI 文字功能内测期间暂未开放，敬请期待。',
     signIn: `登录 ${BRAND.accountName} 账户`,
     slow: '请求过于频繁，请稍后重试。',
     model: '当前模型不可用，请选择其他模型。',

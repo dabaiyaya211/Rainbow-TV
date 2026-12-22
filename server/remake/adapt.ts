@@ -137,10 +137,10 @@ async function callLinkLlmJson(
     }
   }
   if (lastError instanceof LinkError && lastError.notOpen) {
-    throw new RemakeError(503, 'ADAPT_TEXT_NOT_OPEN', 'AI 拆解/改编功能内测期间暂未开放，请稍后再试。');
+    throw new RemakeError(502, 'ADAPT_TEXT_NOT_OPEN', 'AI 拆解/改编功能内测期间暂未开放，请稍后再试。');
   }
   if (lastError instanceof LinkError && lastError.status === 401) {
-    throw new RemakeError(401, 'ADAPT_LOGIN_EXPIRED', '登录状态已失效，请重新登录后再试。');
+    throw new RemakeError(502, 'ADAPT_LOGIN_EXPIRED', '登录状态已失效，请重新登录后再试。');
   }
   const msg = lastError instanceof Error ? lastError.message : String(lastError);
   throw new RemakeError(502, 'ADAPT_LLM_FAILED', `AI 拆解/改编服务暂时不可用，请稍后再试。（${msg.slice(0, 180)}）`);

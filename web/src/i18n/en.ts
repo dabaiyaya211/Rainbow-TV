@@ -30,6 +30,7 @@ export const en = {
     dshConfigError: 'The agent could not start. Check the installation and settings.',
     authTitle: 'Sign-in required',
     auth: 'Sign in to use your account models.',
+    notOpen: 'The Agent text features are not available during the beta. Stay tuned.',
     signIn: `Sign in to ${BRAND.accountName}`,
     slow: 'Too many requests. Please try again later.',
     model: 'This model is unavailable. Please choose another model.',
