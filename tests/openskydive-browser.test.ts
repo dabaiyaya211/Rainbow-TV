@@ -3,6 +3,7 @@ import path from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { build } from 'vite';
 import { launchBrowser, resolveChromeBinary } from './helpers/browser.ts';
+import { VOICE_ASSISTANT_NAME } from '../shared/voice-assistant.ts';
 
 declare global {
   interface Window {
@@ -382,8 +383,8 @@ test('double Escape still stops the Agent after the first press cancels a mic-of
     await page.waitForSelector('.otv-ff-action-pill.is-warn');
     assert.equal(await page.$('.otv-sk-sensor.is-mic'), null);
     assert.deepEqual(await escapeAt(ms), []);
-    await page.waitForFunction(() => !document.querySelector('.otv-ff-action-pill.is-warn') &&
-      document.querySelector('.otv-sk-phase')?.textContent === 'OpenSkydive');
+    await page.waitForFunction((names: string[]) => !document.querySelector('.otv-ff-action-pill.is-warn') &&
+      names.includes(document.querySelector('.otv-sk-phase')?.textContent ?? ''), {}, Object.values(VOICE_ASSISTANT_NAME));
   };
   await cancelDrive(1000);
   assert.deepEqual(await escapeAt(1450), []);
