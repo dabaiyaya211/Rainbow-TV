@@ -1,21 +1,30 @@
 import { BRAND } from '../../shared/brand.ts';
+import { RAINBOW_OPS_ORIGIN } from '../../shared/rainbow-ops.ts';
 import { compareVersions, releaseTag } from '../../shared/desktop-version.ts';
 
 export type UpdateChannel = 'stable' | 'test' | 'none';
 
-export function feedUrl(channel: UpdateChannel) {
+function publishedChannelUrl(channel: UpdateChannel) {
   return `${BRAND.internal.updateFeedOrigin}/${BRAND.internal.updateFeedPrefix}/${channel}/`;
 }
 
-// Apply the same rules to every redirect. Keep the channel boundary intact
-// even when an approved CDN places it under a different path prefix.
+export function feedUrl(channel: UpdateChannel) {
+  if (channel === 'test') return `${RAINBOW_OPS_ORIGIN}/${BRAND.internal.updateFeedPrefix}/test/`;
+  return publishedChannelUrl(channel);
+}
+
 export function trustedUpdateUrl(value: string, channel: UpdateChannel) {
   const url = URL.parse(value);
   if (!url) return false;
+  if (channel === 'test') {
+    const base = feedUrl(channel);
+    return url.href.startsWith(base) && !url.hash && !/%|\\/.test(url.pathname) &&
+      /^127\.0\.0\.1$/.test(url.hostname) && url.protocol === 'http:';
+  }
   const parts = url.pathname.split('/');
   return channel !== 'none' && url.protocol === 'https:' && url.origin === BRAND.internal.updateFeedOrigin && !url.username && !url.password &&
     !url.hash && !/%|\\/.test(url.pathname) && parts.includes(channel) &&
-    !parts.includes(channel === 'stable' ? 'test' : 'stable');
+    !parts.includes('test');
 }
 
 export function validPayload(url: unknown, version: string, platform: NodeJS.Platform, arch = process.arch) {
@@ -46,5 +55,5 @@ export function manualInstaller(channel: UpdateChannel, platform: NodeJS.Platfor
   // Windows currently publishes only the x64 installer, including for ARM emulation.
   const suffix = platform === 'darwin' ? 'mac-' + arch + '.dmg' :
     platform === 'win32' ? 'win-x64-setup.exe' : 'linux-x86_64.AppImage';
-  return feedUrl(channel) + 'latest/' + BRAND.artifactPrefix + '-' + suffix;
+  return publishedChannelUrl(channel) + 'latest/' + BRAND.artifactPrefix + '-' + suffix;
 }

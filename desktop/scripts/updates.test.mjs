@@ -33,6 +33,7 @@ import { createClient } from 'electron-updater/out/providerFactory.js';
 import { parse } from 'yaml';
 import JSZip from 'jszip';
 import './canvas-leave.test.mjs';
+import './rainbow-updates.test.mjs';
 import { DesktopSidecarManager } from '../src/sidecar.ts';
 import { feedUrl, manualInstaller, requirePublisher, requiresUpdate, trustedUpdateUrl, validPayload } from '../src/updateFeed.ts';
 import { updateReadiness } from '../src/updatePolicy.ts';
@@ -2465,8 +2466,7 @@ test('only development sidecars mirror stdout and stderr, and restarts retain th
   assert.doesNotMatch(log, /private/);
 });
 
-test('redirects stay on the selected HTTPS channel, with flexible product names and strict payloads', () => {
-  assert.equal(feedUrl('test'), stable.replace('stable/', 'test/'));
+test('redirects stay on the selected channel, with flexible product names and strict payloads', () => {
   assert.equal(trustedUpdateUrl(stable + 'latest.yml', 'test'), false);
   assert.equal(trustedUpdateUrl('https://releases-cn.open-design.ai/new/test/latest.yml', 'test'), false);
   for (const url of ['blob:https://releases.open-design.ai/test/', 'http://releases.open-design.ai/test/', 'https://releases.open-design.ai.invalid/test/',
@@ -2503,7 +2503,7 @@ test('test prereleases enforce a reachable floor, with manual fallback when down
     });
     await updates.check('startup');
     assert.equal(updates.mandatory, true);
-    assert.deepEqual(prompts, [['1.0.0-test.10', !failed, feedUrl('test') + `latest/${BRAND.artifactPrefix}-win-x64-setup.exe`]]);
+    assert.deepEqual(prompts, [['1.0.0-test.10', !failed, stable.replace('/stable/', '/test/') + `latest/${BRAND.artifactPrefix}-win-x64-setup.exe`]]);
   }
 });
 
@@ -2564,7 +2564,7 @@ test('NSIS requires concrete publisher names before enabling downloads', () => {
 
 test('manual installers use the packaged channel, Mac architecture and the available Windows installer', () => {
   for (const arch of ['x64', 'arm64']) {
-    assert.equal(manualInstaller('test', 'darwin', arch), feedUrl('test') + `latest/${BRAND.artifactPrefix}-mac-` + arch + '.dmg');
+    assert.equal(manualInstaller('test', 'darwin', arch), stable.replace('/stable/', '/test/') + `latest/${BRAND.artifactPrefix}-mac-` + arch + '.dmg');
     assert.equal(manualInstaller('stable', 'win32', arch), stable + `latest/${BRAND.artifactPrefix}-win-x64-setup.exe`);
   }
 });

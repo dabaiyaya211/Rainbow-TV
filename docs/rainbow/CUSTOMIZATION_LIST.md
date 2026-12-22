@@ -156,13 +156,13 @@
 
 ## 5. 统计、错误报告、自动更新
 
-**M8-A（RAI-31）**：新增独立的 `services/ops/`，仅按北京时间、版本、固定类别计数。[本机演示与部署](M8.md)。M8-B 已加入中文首次同意、拒绝、撤回和白名单上报；旧 Tracert 不接 Rainbow 自建服务。客户端统计的构建地址只在 `shared/rainbow-ops.ts` 定义；M8-C 仍负责更新地址清理与安装演练。
+**M8-A（RAI-31）**：新增独立的 `services/ops/`，仅按北京时间、版本、固定类别计数。[本机演示与部署](M8.md)。M8-B 已加入中文首次同意、拒绝、撤回和白名单上报；旧 Tracert 不接 Rainbow 自建服务。M8-C 与上报共用 `shared/rainbow-ops.ts` 本机构建地址，实装须独立取证。
 
 | # | 功能 | 位置 | 现状 | 建议改法 | 阶段 |
 |---|---|---|---|---|---|
 | 5.1 | 使用统计（Tracert） | Rainbow 发布配置将 `API_ENDPOINTS.prod.tracert` 设为 `null`；上游 SDK 与埋点代码仍保留给非 Rainbow 模式 | Rainbow 发布不连官方 Tracert | 不为 Rainbow 构建注入 Tracert 地址。匿名自建分类只向用户本机服务发送，并需首次明确同意；设置可撤回 | M8-B |
 | 5.2 | 错误/崩溃上报（Sentry） | `desktop/src/sentry.ts`（上游 Sentry 客户端）、`desktop/src/observability.ts`；发行构建在 `desktop/scripts/build.mjs` 锁空 DSN 并关闭原生 minidump 上传 | Rainbow 发行构建不连 Sentry，不发原始崩溃转储；获同意后只报 M8 允许的分类及版本 | 不向 Rainbow 发行包注入第三方 DSN 或原生上传开关。部署指引见 [M8](M8.md) | M8-B |
-| 5.3 | 自动更新 | `desktop/electron-builder.yml:4-9`（publish 地址）、`desktop/src/updateFeed.ts:5,8`（运行时更新源**写死**）、`desktop/scripts/update-channel.mjs`（`OPENTV_UPDATE_CHANNEL`，**默认 `none`**）、`cli/update-check.ts:9`（CLI 自带检查更新，默认开启） | 本地构建默认不自动更新；CLI 仍会访问官方更新源 | 构建时保持 `OPENTV_UPDATE_CHANNEL=none`，直到自建更新源上线；然后同时改这四处为我方地址 | M1 |
+| 5.3 | 自动更新 | `desktop/src/updateFeed.ts`、`desktop/scripts/update-channel.mjs`、`scripts/rainbow/update-feed.mjs`、`services/ops/updates.ts` | 普通包默认关闭，Rainbow CLI 跳过检查；`build-windows.ps1 -LocalUpdateTest` 使用本机测试源、独立缓存与预置下一包指纹；手动下载地址按发布通道生成 | [验收与证书步骤](M8.md)，仅限未签名本机单跳演练 | M8-C（RAI-38，[PR #35](https://github.com/dabaiyaya211/Rainbow-TV/pull/35)） |
 | 5.4 | 远程签名配置 | 见 2.7 | 打包版默认拉取 | 公钥设为 null | M1 |
 | 5.5 | 在线技能目录 | `shared/skill-catalog.ts:6-8`、`server/skills/store.ts:473-484` | 打包版默认从 `releases.open-design.ai` 拉取；`endpoints.releases` 为 null 时改用内置 `skills/` | 随 2.1/2.2 设 null | M1 |
 | 5.6 | 在线模板库 | `server/projects/prism-templates.ts`（`resolvePrismMode` 第 80 行默认 `prod`） | 首页"精选模板"（实测显示 139 个）来自 OpenDesign CMS | 设 `OPENTV_PRISM_ENV=off` 或默认改为 off；`endpoints.prism` 设为 null 前要检查第 314 行的空值处理 | M1 |

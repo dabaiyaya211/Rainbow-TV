@@ -18,6 +18,8 @@ param(
   [switch]$DirOnly,
   [switch]$DevRun,
   [switch]$SkipMedia,
+  [switch]$LocalUpdateTest,
+  [string]$NextInstallerSha512,
   [int]$Jobs = [Math]::Max(2, [Environment]::ProcessorCount - 2)
 )
 
@@ -45,6 +47,10 @@ function Invoke-Msys([string]$Command) {
 }
 
 Step 'Check prerequisites'
+if ($NextInstallerSha512 -and (-not $LocalUpdateTest -or $NextInstallerSha512 -cnotmatch '^[A-Za-z0-9+/]{86}==$')) {
+  throw 'Expected -LocalUpdateTest and the base64 SHA-512 of the next installer'
+}
+if ($LocalUpdateTest -and ($DirOnly -or $DevRun)) { throw 'Local updates require NSIS' }
 if ($Repo -match '\s') { throw "Repository path must not contain spaces: $Repo (upstream media build requirement)" }
 if ($Msys2Dir -match '\s') { throw "MSYS2 path must not contain spaces: $Msys2Dir. Pass -Msys2Dir C:\rtv-msys64" }
 $nodeVersion = [Version]((& node -v).TrimStart('v'))
@@ -96,13 +102,34 @@ Step 'Package the Windows client'
 if ($DirOnly) {
   Invoke-Checked 'npm.cmd' @('--prefix', 'desktop', 'run', 'pack:dir')
 } else {
-  Invoke-Checked 'npm.cmd' @('--prefix', 'desktop', 'run', 'pack:win')
+  if ($LocalUpdateTest) {
+    $channel = $env:OPENTV_UPDATE_CHANNEL
+    $pin = $env:RAINBOW_TEST_SHA512
+    $config = Join-Path $Repo 'desktop\electron-builder.yml'
+    $package = Join-Path $Repo 'desktop\package.json'
+    $originalConfig = [IO.File]::ReadAllBytes($config)
+    $originalPackage = [IO.File]::ReadAllBytes($package)
+    try {
+      $env:OPENTV_UPDATE_CHANNEL = 'test'
+      $env:RAINBOW_TEST_SHA512 = $NextInstallerSha512
+      Invoke-Checked 'node' @('desktop/scripts/update-channel.mjs')
+      Invoke-Checked 'npm.cmd' @('--prefix', 'desktop', 'run', 'pack:win')
+    } finally {
+      [IO.File]::WriteAllBytes($config, $originalConfig)
+      [IO.File]::WriteAllBytes($package, $originalPackage)
+      $env:OPENTV_UPDATE_CHANNEL = $channel
+      $env:RAINBOW_TEST_SHA512 = $pin
+    }
+  } else {
+    Invoke-Checked 'npm.cmd' @('--prefix', 'desktop', 'run', 'pack:win')
+  }
   Step 'Generate and verify release files'
   $prefix = (Get-Content -Raw -Encoding UTF8 (Join-Path $Repo 'shared\brand.json') | ConvertFrom-Json).brand.artifactPrefix
   $version = (Get-Content -Raw -Encoding UTF8 (Join-Path $Repo 'desktop\package.json') | ConvertFrom-Json).version
   $installer = Join-Path $Repo "desktop\release\$prefix-$version-win-x64-setup.exe"
   $status = (Get-AuthenticodeSignature -LiteralPath $installer).Status.ToString()
   Invoke-Checked 'node' @('scripts/rainbow/release-manifest.mjs', $installer, $status)
+  if ($LocalUpdateTest) { Invoke-Checked 'node' @('scripts/rainbow/update-feed.mjs', (Split-Path $installer)) }
 }
 
 Step 'Done'

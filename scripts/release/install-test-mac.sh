@@ -4,7 +4,7 @@ set -euo pipefail
 # __DISPLAY_NAME__ macOS test-channel installer
 # Installs a Developer ID signed test build without Apple notarization quarantine prompts.
 
-DEFAULT_LATEST_URL="https://releases.open-design.ai/opentv/desktop/test/latest.json"
+DEFAULT_LATEST_URL="__TEST_LATEST_URL__"
 # Rendered by release sync. Never accept the signing identity from the caller.
 PINNED_TEAM_ID="__APPLE_TEAM_ID__"
 MIRROR_ORIGIN="${OPENTV_TEST_MIRROR_URL:-}"

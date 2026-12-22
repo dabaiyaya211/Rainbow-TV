@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { BRAND } from '../../shared/brand.ts';
 import { channelObjects, compatPayloadPairs, isLatestRelease, partial, rollout, setFloor } from './channel.ts';
 import { checkInstalledClients } from './compatibility.ts';
 import { buildCard, send } from './feishu-release-card.ts';
@@ -40,7 +41,7 @@ function promoted(release: Release) {
 }
 
 async function servedRollout(manifest: Manifest) {
-  const root = new URL(`/opentv/desktop/${manifest.channel}/`, env.PUBLIC_ORIGIN || 'https://releases.open-design.ai');
+  const root = new URL(`/${BRAND.internal.updateFeedPrefix}/${manifest.channel}/`, env.PUBLIC_ORIGIN || BRAND.internal.updateFeedOrigin);
   const read = async (name: string) => {
     const path = join(dir, 'live-' + name);
     return await downloadPublic(new URL(name, root), path, true) === false ? undefined : readFileSync(path, 'utf8');
