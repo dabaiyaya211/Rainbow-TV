@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { getTranslations } from '../web/src/i18n/index.ts';
 import { formatUserError } from '../web/src/utils/errorDisplay.ts';
 import { LinkError, TEXT_SERVICE_NOT_OPEN_MESSAGE } from '../server/providers/link.ts';
+import { textGatewayError } from '../server/agents/pi-models.ts';
 import { rainbowizeAccountWording } from '../shared/rainbow-config.ts';
 import { VOICE_ASSISTANT_NAME } from '../shared/voice-assistant.ts';
 
@@ -128,3 +129,13 @@ test('text AI gateway errors are plain Chinese and carry no old brand (RAI-35 sh
   assert.equal(formatUserError(notOpen.message, 'zh-CN'), '该功能内测期间暂未开放，请稍后再试');
   assert.doesNotMatch(new LinkError(503).message, OLD_BRAND);
 }));
+
+test('a signed-in Rainbow customer sending to the Agent is told the text feature is not open, not asked to sign in again', () => {
+  withRainbowMode(() => {
+    const error = textGatewayError();
+    assert.equal(error.code, 'text_not_open');
+    assert.doesNotMatch(error.message, OLD_BRAND);
+  });
+  // Official behavior (Rainbow mode off) is unchanged: asks for sign-in.
+  assert.equal(textGatewayError().code, 'not_signed_in');
+});

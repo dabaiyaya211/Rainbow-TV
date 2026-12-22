@@ -16,7 +16,7 @@ import { getAgentLinkProfile } from '../providers/opendesign.ts';
 import type { ProviderService } from '../providers/store.ts';
 import type { AgentModelInfo, AgentModelSource } from './pi-contract.ts';
 // Rainbow beta (RAI-35): the customer IS signed in, the text gateway just is not connected yet, so do not ask them to sign in.
-const textGatewayError = () => rainbowModeEnabled()
+export const textGatewayError = () => rainbowModeEnabled()
   ? new AgentTurnError('text_not_open', TEXT_SERVICE_NOT_OPEN_MESSAGE)
   : new AgentTurnError('not_signed_in', `Sign in to ${BRAND.accountName}.`);
 

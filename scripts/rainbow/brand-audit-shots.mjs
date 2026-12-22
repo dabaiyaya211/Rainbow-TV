@@ -66,8 +66,8 @@ async function visit(lang, name, route, after) {
   if (after) { try { await after(); } catch (e) { console.log('step failed', name, String(e).slice(0, 120)); } await wait(900); }
   const text = await evaluate(`document.body.innerText + '\\n' + [...document.querySelectorAll('[title],[aria-label],[placeholder],[data-tip]')].map(e=>[e.title,e.getAttribute('aria-label'),e.placeholder,e.getAttribute('data-tip')].filter(Boolean).join('\\n')).join('\\n')`);
   const file = `${lang}-${name}`;
-  const r = await send('Page.captureScreenshot', { format: 'png' });
-  writeFileSync(path.join(outDir, `${file}.png`), Buffer.from(r.data, 'base64'));
+  const r = await send('Page.captureScreenshot', { format: 'jpeg', quality: 60 });
+  writeFileSync(path.join(outDir, `${file}.jpg`), Buffer.from(r.data, 'base64'));
   const bad = [...new Set(text.split('\n').map((l) => l.trim()).filter((l) => OLD.test(l)))];
   pages.push(file); for (const l of bad) hits.push({ page: file, line: l.slice(0, 160) });
   console.log(file, bad.length ? `HITS ${bad.length}` : 'ok');
