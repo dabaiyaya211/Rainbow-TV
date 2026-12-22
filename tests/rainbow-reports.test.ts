@@ -25,6 +25,31 @@ test('legacy flags never opt in; decline, grant and withdrawal survive unrelated
   }
 });
 
+test('first consent sends startup once in this launch, even after an initial privacy block', () => {
+  for (const initial of ['allow', 'block']) {
+    let choice: boolean | undefined;
+    const sent: string[] = [];
+    const reports = createRainbowReports(version, () => choice, env, body => sent.push(body));
+    reports.message(initial);
+    reports.message('login_success');
+    assert.deepEqual(sent, []);
+    choice = true;
+    reports.message('allow');
+    assert.deepEqual(sent, [JSON.stringify({ event: 'startup', version })]);
+    reports.message('allow');
+    reports.message('startup');
+    assert.equal(sent.length, 1);
+  }
+});
+
+test('declining keeps startup and other events silent across settings reads', () => {
+  const reports = createRainbowReports(version, () => false, env, () => assert.fail());
+  reports.message('block');
+  reports.message('allow');
+  reports.message('login_success');
+  reports.fault('renderer', 'crashed', true);
+});
+
 test('only fresh, explicitly permitted events reach transport; no queue or raw fault details', () => {
   const sent: string[] = [];
   let choice: unknown;
@@ -43,7 +68,7 @@ test('only fresh, explicitly permitted events reach transport; no queue or raw f
   reports.message('block');
   reports.message('generation_success');
   reports.message('allow');
-  assert.deepEqual(sent, ['login_success', 'renderer_crash', 'unhandled_rejection'].map(event => JSON.stringify({ event, version })));
+  assert.deepEqual(sent, ['startup', 'login_success', 'renderer_crash', 'unhandled_rejection'].map(event => JSON.stringify({ event, version })));
 });
 
 test('no bootstrap, automation, opt-out, DNT, invalid version or upstream mode prevents sending', () => {
