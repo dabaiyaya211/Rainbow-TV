@@ -88,7 +88,14 @@ try {
     // extra states: Agent panel, adaptation "start" button, voice assistant, new-project dialog
     await visit(lang, 'canvas-agent', `/projects/${project.id}/canvas/${canvas.id}`, async () => { await click(lang === 'zh-CN' ? 'Agent' : 'Agent'); });
     await visit(lang, 'remake-story', '/remake', async () => { await click(lang === 'zh-CN' ? '故事' : 'Story'); });
-    await visit(lang, 'voice-expand', '/', async () => { await evaluate(`document.querySelector('.otv-sk-orb, .otv-sk-pill, [data-testid*="voice"]')?.click()`); });
+    await visit(lang, 'voice-expanded', '/', async () => { await click(lang === 'zh-CN' ? '展开' : 'Expand'); await wait(1500); });
+    // Agent (home composer): type an idea and send it; Rainbow text AI is not connected yet, so a plain message is expected.
+    await visit(lang, 'home-agent-send', '/', async () => {
+      await evaluate(`document.querySelector('[data-testid="home-composer-input"]')?.focus()`);
+      await send('Input.insertText', { text: lang === 'zh-CN' ? '帮我做一个雨夜短剧' : 'Make a rainy-night short drama' });
+      for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+      await wait(5000);
+    });
   }
 } finally {
   writeFileSync(path.join(outDir, 'audit-result.json'), JSON.stringify({ pages, hits, requestHosts: [...hosts].sort(), outsideRequests: outside }, null, 1));
