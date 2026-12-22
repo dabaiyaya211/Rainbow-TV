@@ -73,7 +73,7 @@ import type {
   UserSettingsConfig,
 } from '../../shared/types.ts';
 import { rainbowModeEnabled } from '../../shared/rainbow-config.ts';
-// Rainbow M10: the customer's own Jimeng account, through the official `dreamina` tool (see docs/rainbow/M10.md).
+// Rainbow M10: the customer's own Jimeng account, through the official `dreamina-canvas` tool (see docs/rainbow/M10.md).
 import { JIMENG_COPY, JIMENG_PROVIDER_ID, JimengError, isJimengModelId } from '../../shared/jimeng.ts';
 import { generateJimengImage, generateJimengVideo, getJimengStatusCached, listJimengModels } from './jimeng-cli.ts';
 import {
@@ -614,7 +614,7 @@ function buildDefaultProviders(): ProviderConfig[] {
       kind: 'jimeng-cli' as const,
       name: JIMENG_COPY['zh-CN'].models.namePrefix,
       enabled: true,
-      notes: 'Your own Jimeng account through the official dreamina tool. Spends Jimeng points, not Rainbow quota.',
+      notes: 'Your own Jimeng account through the official Jimeng canvas component (dreamina-canvas). Spends Jimeng points, not Rainbow quota.',
       updatedAt: now,
     }] : []),
     {
@@ -1627,7 +1627,7 @@ export class ProviderService {
           // Only after the customer has signed in to Jimeng on this computer.
           if (opts.modality === 'text' || opts.modality === 'audio') return [];
           if ((await getJimengStatusCached(undefined, opts.signal)).state !== 'logged_in') return [];
-          return listJimengModels();
+          return listJimengModels(undefined, opts.signal);
         }
         return [];
       }),

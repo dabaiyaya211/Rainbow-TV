@@ -1432,3 +1432,29 @@
   margin: var(--od-space-6) 0 0;
   padding-inline-start: var(--od-space-16);
 }
+
+/* Rainbow M10 (RAI-34): authorization window and action row of the Jimeng card. */
+.otv-jimeng-link {
+  display: flex;
+  gap: var(--od-space-8);
+  align-items: center;
+  margin-top: var(--od-space-8);
+}
+
+.otv-jimeng-link input {
+  flex: 1;
+  min-width: 0;
+  padding: var(--od-space-6) var(--od-space-8);
+  font: inherit;
+  font-size: var(--od-text-sm);
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--otv-border);
+  border-radius: var(--od-radius-sm);
+}
+
+.otv-jimeng-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--od-space-8);
+}

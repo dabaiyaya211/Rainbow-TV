@@ -2710,7 +2710,7 @@ export async function createServer(
     });
   });
 
-  // Rainbow M10: the customer's own Jimeng account (official dreamina tool).
+  // Rainbow M10: the customer's own Jimeng account (official dreamina-canvas tool).
   registerJimengRoutes(api, env);
 
   // ==================== LOCAL MINIMAX H3 ====================

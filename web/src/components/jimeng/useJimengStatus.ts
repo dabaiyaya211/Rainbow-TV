@@ -1,24 +1,28 @@
-// M10 (RAI-30): the Jimeng (即梦) connection state, read from the local server. Rainbow-only file.
-// The server asks the official `dreamina` tool; this hook only shows what it says. No account data is kept here.
+// M10 (RAI-30, reworked in RAI-34): the Jimeng (即梦) connection state, read from the local server. Rainbow-only file.
+// The server asks the official `dreamina-canvas` tool; this hook only shows what it says. No account data is kept here.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { JimengLoginProgress, JimengStatus } from '@shared/jimeng';
+import type { JimengComponentProgress, JimengLoginProgress, JimengStatus } from '@shared/jimeng';
 import { apiFetch } from '@/api/transport';
 
 export interface JimengView extends JimengStatus {
   login: JimengLoginProgress;
+  component: JimengComponentProgress;
 }
 
-const JSON_HEADERS = { 'Content-Type': 'application/json' };
+export type JimengComponentRoute = 'install' | 'update' | 'repair' | 'uninstall' | 'check-update';
 
-async function call(path: string, method: 'GET' | 'POST'): Promise<Partial<JimengView> & { login?: JimengLoginProgress }> {
+const JSON_HEADERS = { 'Content-Type': 'application/json' };
+type Answer = Partial<JimengView>;
+
+async function call(path: string, method: 'GET' | 'POST'): Promise<Answer> {
   const response = await apiFetch(path, method === 'POST' ? { method, body: '{}', headers: JSON_HEADERS } : { method });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
 }
 
 /**
- * `watch` makes the hook re-check while a sign-in is waiting (every 2 s) so the page flips to
- * "已登录" by itself once the browser step is done.
+ * The hook re-checks every 2 s while a sign-in is waiting or a component action is running, so the card
+ * flips to "已连接" / finishes by itself.
  */
 export function useJimengStatus(options: { enabled?: boolean } = {}) {
   const enabled = options.enabled ?? true;
@@ -31,14 +35,20 @@ export function useJimengStatus(options: { enabled?: boolean } = {}) {
     return () => { alive.current = false; };
   }, []);
 
-  // A status answer replaces everything (a missing `credits` means "not readable now"); a login-only answer
-  // just updates the sign-in progress.
-  const apply = useCallback((next: Partial<JimengView>) => {
+  // A status answer replaces everything (a missing `credits` means "not readable now"); a partial answer
+  // (login-only or component-only) just updates its own part.
+  const apply = useCallback((next: Answer) => {
     if (!alive.current) return;
     setFailed(false);
     setView((prev) => {
-      if (next.state) return { ...next, login: next.login ?? prev?.login ?? { phase: 'idle' } } as JimengView;
-      return prev ? { ...prev, login: next.login ?? prev.login } : prev;
+      if (next.state) {
+        return {
+          ...next,
+          login: next.login ?? prev?.login ?? { phase: 'idle' },
+          component: next.component ?? prev?.component ?? { phase: 'idle' },
+        } as JimengView;
+      }
+      return prev ? { ...prev, login: next.login ?? prev.login, component: next.component ?? prev.component } : prev;
     });
   }, []);
 
@@ -54,18 +64,20 @@ export function useJimengStatus(options: { enabled?: boolean } = {}) {
     if (enabled) void refresh();
   }, [enabled, refresh]);
 
-  const waiting = view?.login.phase === 'waiting';
+  const active = view?.login.phase === 'waiting' || view?.component.phase === 'running';
+  // Faster while the authorization link is still being fetched, so the window shows it right away.
+  const everyMs = view?.login.phase === 'waiting' && !view.login.authUrl ? 600 : 2000;
   useEffect(() => {
-    if (!enabled || !waiting) return undefined;
-    const timer = window.setInterval(() => { void refresh(); }, 2000);
+    if (!enabled || !active) return undefined;
+    const timer = window.setInterval(() => { void refresh(); }, everyMs);
     return () => window.clearInterval(timer);
-  }, [enabled, waiting, refresh]);
+  }, [enabled, active, everyMs, refresh]);
 
-  const act = useCallback(async (path: string) => {
+  const act = useCallback(async (path: string, after: 'refresh' | 'none' = 'refresh') => {
     setBusy(true);
     try {
       apply(await call(path, 'POST'));
-      if (path !== '/jimeng/logout') await refresh();
+      if (after === 'refresh') await refresh();
     } catch {
       if (alive.current) setFailed(true);
     } finally {
@@ -79,7 +91,11 @@ export function useJimengStatus(options: { enabled?: boolean } = {}) {
     busy,
     refresh,
     login: () => act('/jimeng/login'),
+    openAuthPage: () => act('/jimeng/login/open', 'none'),
     cancelLogin: () => act('/jimeng/login/cancel'),
-    logout: () => act('/jimeng/logout'),
+    dismissLogin: () => act('/jimeng/login/dismiss', 'none'),
+    logout: () => act('/jimeng/logout', 'none'),
+    component: (route: JimengComponentRoute) => act(`/jimeng/component/${route}`),
+    dismissComponent: () => act('/jimeng/component/dismiss', 'none'),
   };
 }
