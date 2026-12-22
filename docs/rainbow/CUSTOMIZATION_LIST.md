@@ -344,11 +344,11 @@ git diff v0.1.4 <新版本标签> -- shared/brand.json shared/api-environment.ts
 
 ---
 
-## 14. M10（RAI-30）：即梦账号连接入口（方案 A，官方命令行工具 dreamina）
+## 14. M10（RAI-30、RAI-34）：即梦账号连接入口（方案 A，官方「即梦全能画布 CLI」dreamina-canvas）
 
 验收说明见 [M10.md](M10.md)，截图见 `qa-evidence/M10/`。只在 Rainbow 模式生效；`RAINBOW_MODE=off` 时全部不出现。
 
-**新增文件（不影响合并官方版本）**：`shared/jimeng.ts`、`shared/jimeng-copy.json`、`server/providers/jimeng-cli.ts`、`server/jimeng-routes.ts`、`web/src/components/jimeng/`（`JimengCard.tsx`、`SpendSourceChip.tsx`、`useJimengStatus.ts`）、`web/src/i18n/jimeng.ts`、`tests/jimeng-cli.test.ts`、`tests/jimeng-canvas.test.ts`、`tests/fixtures/fake-dreamina.mjs`（仅测试）、`scripts/rainbow/m10-shots.mjs`、`docs/rainbow/M10.md`。
+**新增文件（不影响合并官方版本）**：`shared/jimeng.ts`、`shared/jimeng-copy.json`、`server/providers/jimeng-cli.ts`、`server/providers/jimeng-install.ts`（RAI-34 新增：安装/更新/修复/卸载）、`server/jimeng-routes.ts`、`web/src/components/jimeng/`（`JimengCard.tsx`、`SpendSourceChip.tsx`、`useJimengStatus.ts`）、`web/src/i18n/jimeng.ts`、`tests/jimeng-cli.test.ts`、`tests/jimeng-canvas.test.ts`、`tests/fixtures/fake-dreamina-canvas.mjs`（仅测试）、`scripts/rainbow/m10-shots.mjs`、`docs/rainbow/M10.md`。
 
 **改动官方文件（合并官方新版本时要留意）**：
 
@@ -362,8 +362,12 @@ git diff v0.1.4 <新版本标签> -- shared/brand.json shared/api-environment.ts
 | 14.6 | `web/src/store/useAppStore.ts`、`SettingsCenter.tsx`、`SettingsNavRail.tsx`、`web/src/i18n/settings-nav.ts`、`settings-center.css` | 设置里新增"即梦账号"页和导航项（仅 Rainbow 模式） |
 | 14.7 | `tests/rainbow-login.test.ts` | "只有 Rainbow 通道启用"的断言改为允许 `jimeng-cli` |
 
-**不做**：不打包/不下载官方 dreamina；不读、不存、不转发即梦登录凭据；不做账号池；不对即梦生成计费。
+**不做**：不打包官方组件，安装只在客户点同意后运行**官方安装脚本**（只从 jimeng.jianying.com 与 *.vlabstatic.com 下载）；不读、不存、不转发即梦登录凭据；不做账号池；不对即梦生成计费。
 
-**已知限制（Windows）**：`resolveDreamina` 优先找 `dreamina.exe`；如果客户机器上只有 `dreamina.cmd` 形式的启动器，新版 Node 不开 shell 无法启动 `.cmd`，界面会提示"即梦官方工具出错"。官方安装页给的是 exe 的话不受影响；真实实测（M10.md 第 B 部分）时请确认一下。
+**RAI-34 改动说明**：旧的 `dreamina` 方案（命令 `login`/`text2image`/`query_result`…）已被官方「全能画布 CLI」完全取代并移除，不并存（两者命令体系不同）。登录改为网页授权（`auth login --no-browser` → 校验链接只在 `https://jimeng.jianying.com/` → 系统浏览器打开 → `auth wait`）。设置页卡片、授权弹窗、安装/更新/修复/删除按钮在 `web/src/components/jimeng/JimengCard.tsx`。官方文件改动无新增（仍是上表 14.1–14.7）；`settings-center.css` 末尾追加了授权弹窗样式。
 
-**路由快照**：`tests/http-contract.test.ts.snapshot` 新增 8 条（`/api/jimeng/*` 和 `/api/opentv/jimeng/*` 各 4 条）。
+**测试替身**：`tests/fixtures/fake-dreamina-canvas.mjs` 是 Node 脚本，通过 `DREAMINA_CANVAS_BIN` 指向它，应用对 `.mjs` 用 Node 启动，所以 Windows 上也能跑（旧替身在 Windows 上被跳过）。
+
+**已知限制**：Windows 上若官方只给 `.cmd` 启动器，Node 不开 shell 无法启动；官方安装脚本装的是 `dreamina-canvas.exe`，不受影响。
+
+**路由快照**：`tests/http-contract.test.ts.snapshot` 新增 16 条（`/api/jimeng/*` 和 `/api/opentv/jimeng/*` 各 8 条；RAI-34 新增 `login/open`、`login/dismiss`、`component/:action`、`component/dismiss` 各两套）。

@@ -1,9 +1,10 @@
-// M10 (RAI-30): the customer's own Jimeng account through the official `dreamina` tool.
-// Everything here talks to a test stand-in (tests/fixtures/fake-dreamina.mjs). No real account,
-// no network, no Jimeng points. The stand-in only exists in tests and is never shipped.
+// M10 (RAI-30, reworked in RAI-34): the customer's own Jimeng account through the official
+// "全能画布 CLI" (`dreamina-canvas`). Everything here talks to a test stand-in
+// (tests/fixtures/fake-dreamina-canvas.mjs). No real account, no network, no Jimeng points.
+// The stand-in only exists in tests and is never shipped. It is a Node script, so these tests run on Windows too.
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { chmod, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { chmod, copyFile, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test, type TestContext } from 'node:test';
@@ -12,62 +13,117 @@ import { manageOpenDesignFixture } from './opendesign-fixture.ts';
 import { startFakeRainbow } from './fixtures/rainbow-backend.ts';
 import { clearOpenDesignCaches } from '../server/providers/opendesign.ts';
 import {
-  buildGenerationArgs, cancelJimengLogin, classifyDreaminaText, dreaminaEnv, extractLoginUrl, forgetJimengStatus,
-  generateJimengImage, generateJimengVideo, getJimengLoginProgress, getJimengStatus, listJimengModels,
-  logoutJimeng, parseCredits, resolveDreamina, startJimengLogin,
+  buildNodeArgs, cancelJimengLogin, canvasCliEnv, classifyToolText, configureJimengBrowser, creditCeiling, forgetJimengStatus,
+  generateJimengImage, generateJimengVideo, getJimengLoginProgress, getJimengStatus, listJimengModels, logoutJimeng,
+  parseAccount, parseEnvelope, parseLoginAnswer, reopenJimengAuthPage, resolveCanvasCli, startJimengLogin, toModelDescriptors,
 } from '../server/providers/jimeng-cli.ts';
-import { JIMENG_ERROR_MESSAGES_ZH, JimengError, spendSourceNotice } from '../shared/jimeng.ts';
+import {
+  configureJimengInstaller, dismissJimengComponentProgress, getJimengComponentProgress, isOfficialDownloadHost, startJimengComponentAction,
+} from '../server/providers/jimeng-install.ts';
+import {
+  JIMENG_ERROR_MESSAGES_ZH, JimengError, isAllowedJimengAuthUrl, spendSourceNotice, type JimengComponentAction,
+} from '../shared/jimeng.ts';
 import type { CanvasNode } from '../shared/types.ts';
 
-const FAKE = path.resolve('tests/fixtures/fake-dreamina.mjs');
-// The stand-in is started through a POSIX shell wrapper; Windows runs are covered by the manual QA script.
-const skip = process.platform === 'win32';
+const FAKE = path.resolve('tests/fixtures/fake-dreamina-canvas.mjs');
 
-async function fakeTool(t: TestContext, scenario: Record<string, unknown> = { loggedIn: true }) {
+async function until(check: () => boolean, ms = 8000): Promise<void> {
+  for (let waited = 0; waited < ms && !check(); waited += 25) await new Promise(r => setTimeout(r, 25));
+}
+
+/** A fake official tool in a private folder. `installed: false` leaves the program out, as on a fresh computer. */
+async function fakeTool(t: TestContext, scenario: Record<string, unknown> = { loggedIn: true }, opts: { installed?: boolean } = {}) {
   const home = await mkdtemp(path.join(os.tmpdir(), 'jimeng-test-'));
   const dir = path.join(home, 'fake-state');
+  const binDir = path.join(home, 'bin');
+  const skills = path.join(home, 'skills');
+  const bin = path.join(binDir, 'dreamina-canvas.mjs');
   await mkdir(dir, { recursive: true });
-  // The "dreamina" the app finds is a one-line wrapper that runs the test stand-in on this scenario folder.
-  const bin = path.join(home, 'dreamina');
-  await writeFile(bin, `#!/bin/sh\nexec "${process.execPath}" "${FAKE}" "--state=${dir}" "$@"\n`);
-  await chmod(bin, 0o755);
+  await mkdir(binDir, { recursive: true });
+  const install = async () => {
+    await copyFile(FAKE, bin);
+    await chmod(bin, 0o755);
+    await mkdir(path.join(skills, 'dreamina-canvas-cli'), { recursive: true });
+    await writeFile(path.join(skills, 'dreamina-canvas-cli', 'SKILL.md'), 'guide');
+  };
+  if (opts.installed !== false) await install();
   const write = (patch: Record<string, unknown>) => writeFile(path.join(dir, 'scenario.json'), JSON.stringify(patch));
   await write(scenario);
   const env: NodeJS.ProcessEnv = {
-    HOME: home, USERPROFILE: home, PATH: path.dirname(process.execPath), DREAMINA_BIN: bin,
+    HOME: home, USERPROFILE: home, PATH: path.dirname(process.execPath), SystemRoot: process.platform === 'win32' ? path.join(path.parse(os.homedir()).root, 'Windows') : undefined,
+    DREAMINA_CANVAS_BIN: bin, DREAMINA_CANVAS_INSTALL_DIR: binDir, DREAMINA_CANVAS_SKILL_DIR: skills,
     // A secret that must never reach the official tool.
     RAINBOW_ACCOUNT_TOKEN: 'synthetic-rainbow-token-DO-NOT-LEAK',
   };
   forgetJimengStatus();
-  t.after(() => { forgetJimengStatus(); return cancelJimengLogin(); });
+  const opened: string[] = [];
+  configureJimengBrowser(async (url) => { opened.push(url); return true; });
+  t.after(async () => {
+    configureJimengBrowser(undefined);
+    configureJimengInstaller(undefined);
+    forgetJimengStatus();
+    await cancelJimengLogin();
+    await until(() => getJimengComponentProgress().phase !== 'running');
+    dismissJimengComponentProgress();
+  });
   const log = path.join(dir, 'calls.log');
   const calls = async () => (existsSync(log) ? (await readFile(log, 'utf8')) : '')
     .split('\n').filter(Boolean).map(l => JSON.parse(l) as string[]);
-  return { home, dir, env, write, calls };
+  return { home, dir, bin, binDir, skills, env, write, calls, opened, install };
 }
 
-test('status: no tool on this computer is reported as not installed, with the install page', { skip }, async t => {
-  const { env } = await fakeTool(t);
-  const status = await getJimengStatus({ ...env, DREAMINA_BIN: '/nonexistent/dreamina', PATH: '' });
+/** The "official installer" used in tests: a Node script that puts the stand-in where the real one would go. */
+function useFakeInstaller(install: boolean | 'fail'): void {
+  const text = install === 'fail' ? 'process.exit(1);\n' : `
+import { chmodSync, copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+const dir = process.env.DREAMINA_CANVAS_INSTALL_DIR;
+mkdirSync(dir, { recursive: true });
+copyFileSync(${JSON.stringify(FAKE)}, path.join(dir, 'dreamina-canvas.mjs'));
+chmodSync(path.join(dir, 'dreamina-canvas.mjs'), 0o755);
+const skill = path.join(process.env.DREAMINA_CANVAS_SKILL_DIR, 'dreamina-canvas-cli');
+mkdirSync(skill, { recursive: true });
+writeFileSync(path.join(skill, 'SKILL.md'), 'guide');
+`;
+  configureJimengInstaller({ fetchScript: async () => ({ text, ext: '.mjs' }), command: (script) => ({ file: process.execPath, args: [script] }) });
+}
+
+async function runComponent(action: JimengComponentAction, env: NodeJS.ProcessEnv) {
+  dismissJimengComponentProgress();
+  const started = startJimengComponentAction(action, env);
+  assert.equal(started.phase, 'running');
+  await until(() => getJimengComponentProgress().phase !== 'running');
+  return getJimengComponentProgress();
+}
+
+// ---------------------------------------------------------------------------------------------
+// Finding the tool and reading its status
+
+test('status: no component on this computer is reported as not installed', async t => {
+  const { env } = await fakeTool(t, { loggedIn: true }, { installed: false });
+  const status = await getJimengStatus(env);
   assert.equal(status.state, 'not_installed');
   assert.match(status.installUrl, /^https:\/\/jimeng\.jianying\.com\//);
-  assert.equal(await resolveDreamina({ PATH: '', HOME: '/nonexistent' }), undefined);
+  assert.equal(await resolveCanvasCli({ PATH: '', HOME: '/nonexistent' }), undefined);
 });
 
-test('status: installed but signed out, then signed in with version and points', { skip }, async t => {
-  const { env, write } = await fakeTool(t, { loggedIn: false });
+test('status: installed but signed out, then signed in with account, membership, models, points and version', async t => {
+  const { env, write } = await fakeTool(t, { loggedIn: false, version: '1.6.0' });
   const out = await getJimengStatus(env);
   assert.equal(out.state, 'logged_out');
-  assert.equal(out.version, 'dreamina 0.0.0-fake');
-  assert.equal(out.credits, undefined);
-  await write({ loggedIn: true, credit: 321 });
+  assert.equal(out.version, '1.6.0');
+  assert.equal(out.account, undefined);
+  await write({ loggedIn: true, credit: 321, name: '小彩', vip: true });
+  forgetJimengStatus();
   const inn = await getJimengStatus(env);
   assert.equal(inn.state, 'logged_in');
   assert.equal(inn.credits, 321);
+  assert.deepEqual(inn.account, { name: '小彩', vip: true, vipLevel: 'standard' });
+  assert.deepEqual(inn.models, ['Seedream 5.5', 'Seedance 2.5']);
 });
 
-test('status: points that cannot be read do not hide the login; a broken tool is an error, not a crash', { skip }, async t => {
-  const { env, write } = await fakeTool(t, { loggedIn: true, creditText: 'ok' });
+test('status: details that cannot be read do not hide the login; a broken tool is an error, not a crash', async t => {
+  const { env, write } = await fakeTool(t, { loggedIn: true, accountError: true, modelsError: true });
   const inn = await getJimengStatus(env);
   assert.equal(inn.state, 'logged_in');
   assert.equal(inn.credits, undefined);
@@ -78,100 +134,267 @@ test('status: points that cannot be read do not hide the login; a broken tool is
   assert.ok(!JSON.stringify(broken).includes('secret'));
 });
 
-test('parsing: points from JSON or plain text, known failures to Chinese hints, login page only on official hosts', { skip }, () => {
-  assert.equal(parseCredits('{"data":{"total_credit":1280}}'), 1280);
-  assert.equal(parseCredits('积分余额: 42'), 42);
-  assert.equal(parseCredits('nothing here'), undefined);
-  assert.equal(classifyDreaminaText('Error: AigcComplianceConfirmationRequired'), 'compliance_required');
-  assert.equal(classifyDreaminaText('insufficient credit'), 'insufficient_credit');
-  assert.equal(classifyDreaminaText('积分不足'), 'insufficient_credit');
-  assert.equal(classifyDreaminaText('not vip error'), 'vip_required');
-  assert.equal(classifyDreaminaText('not logged in'), 'not_logged_in');
-  assert.equal(classifyDreaminaText('dial tcp: ECONNREFUSED'), 'network');
-  assert.equal(classifyDreaminaText('something odd'), 'tool_error');
-  assert.equal(extractLoginUrl('open https://jimeng.jianying.com/dreamina/cli/login?code=1.'), 'https://jimeng.jianying.com/dreamina/cli/login?code=1');
-  assert.equal(extractLoginUrl('open https://evil.example/jianying.com'), undefined);
-  assert.equal(extractLoginUrl('open http://jimeng.jianying.com/x'), undefined);
+test('parsing: tool answers, known failures to Chinese hints, authorization link only on the official site', () => {
+  assert.equal(parseEnvelope('{"ok":true,"data":{"a":1}}')?.data?.a, 1);
+  assert.equal(parseEnvelope('log line\n{"ok":false,"error":{"code":40014,"message":"x"}}')?.error?.code, 40014);
+  assert.equal(parseEnvelope('not json'), undefined);
+  assert.deepEqual(parseAccount({ displayName: 'A', isVip: false, credits: { available: '12' } }), { account: { name: 'A', vip: false, vipLevel: undefined }, credits: 12 });
+  assert.equal(parseAccount({ availableCredits: '7' }).credits, 7);
+  assert.equal(classifyToolText('Error: AigcComplianceConfirmationRequired'), 'compliance_required');
+  assert.equal(classifyToolText('insufficient credit'), 'insufficient_credit');
+  assert.equal(classifyToolText('积分不足'), 'insufficient_credit');
+  assert.equal(classifyToolText('not vip error'), 'vip_required');
+  assert.equal(classifyToolText('Authentication is required.'), 'not_logged_in');
+  assert.equal(classifyToolText('The user denied it'), 'login_denied');
+  assert.equal(classifyToolText('dial tcp: ECONNREFUSED'), 'network');
+  assert.equal(classifyToolText('something odd'), 'tool_error');
+  assert.equal(isAllowedJimengAuthUrl('https://jimeng.jianying.com/ai-tool/cli-auth?cli_name=canvas_cli'), true);
+  for (const bad of ['http://jimeng.jianying.com/x', 'https://evil.example/jimeng.jianying.com', 'https://jimeng.jianying.com.evil.example/x',
+    'https://user@jimeng.jianying.com/x', 'https://jimeng.jianying.com:8443/x', 'javascript:alert(1)', 'file:///etc/passwd', '', undefined]) {
+    assert.equal(isAllowedJimengAuthUrl(bad), false, String(bad));
+  }
+  const challenge = (url: string) => ({ ok: true, body: {}, data: { status: 'authorization_required', challenge: { deviceCode: 'd', verificationUriComplete: url } } });
+  assert.equal(parseLoginAnswer(challenge('https://evil.example/x'))?.status, 'unsafe');
+  assert.equal(parseLoginAnswer(challenge('https://jimeng.jianying.com/ai-tool/cli-auth?x=1'))?.status, 'challenge');
+  assert.equal(parseLoginAnswer({ ok: true, body: {}, data: { status: 'reused' } })?.status, 'logged_in');
   for (const message of Object.values(JIMENG_ERROR_MESSAGES_ZH)) assert.match(message, /[一-鿿]/);
   assert.match(spendSourceNotice('jimeng'), /不扣 Rainbow 额度/);
   assert.match(spendSourceNotice('rainbow'), /Rainbow 额度/);
 });
 
-test('the official tool gets a small environment: no Rainbow token, no model keys', { skip }, () => {
-  const out = dreaminaEnv({
-    PATH: '/bin', HOME: '/h', RAINBOW_ACCOUNT_TOKEN: 'x', OPENAI_API_KEY: 'y', DREAMINA_REGION: 'cn', DREAMINA_BIN: '/b',
+test('the official tool gets a small environment: no Rainbow token, no model keys, no override of where it downloads from', () => {
+  const out = canvasCliEnv({
+    PATH: '/bin', HOME: '/h', RAINBOW_ACCOUNT_TOKEN: 'x', OPENAI_API_KEY: 'y', DREAMINA_CANVAS_STATE_DIR: '/s',
+    DREAMINA_CANVAS_BIN: '/b', DREAMINA_CANVAS_DOWNLOAD_BASE: 'https://evil.example',
   });
-  assert.deepEqual(Object.keys(out).sort(), ['DREAMINA_REGION', 'HOME', 'PATH']);
+  assert.deepEqual(Object.keys(out).sort(), ['DREAMINA_CANVAS_STATE_DIR', 'HOME', 'PATH']);
 });
 
-test('login: the official sign-in is started, shows its page, and ends signed in', { skip }, async t => {
-  const { env, write } = await fakeTool(t, { loggedIn: false, loginOutcome: 'success' });
+// ---------------------------------------------------------------------------------------------
+// Sign-in (web authorization)
+
+test('login: the authorization page is opened in the browser, shown for copying, and the sign-in ends connected', async t => {
+  const { env, opened } = await fakeTool(t, { loggedIn: false, waitOutcome: 'success' });
   const started = await startJimengLogin(env);
   assert.equal(started.phase, 'waiting');
-  for (let i = 0; i < 100 && getJimengLoginProgress().phase === 'waiting'; i++) await new Promise(r => setTimeout(r, 50));
-  assert.equal(getJimengLoginProgress().phase, 'success');
+  await until(() => !!getJimengLoginProgress().authUrl);
+  const waiting = getJimengLoginProgress();
+  assert.equal(waiting.phase, 'waiting');
+  assert.match(waiting.authUrl ?? '', /^https:\/\/jimeng\.jianying\.com\/ai-tool\/cli-auth/);
+  assert.ok(!JSON.stringify(waiting).includes('fake-device-code'), 'the device code never leaves the server');
+  await until(() => getJimengLoginProgress().phase !== 'waiting');
+  assert.deepEqual(getJimengLoginProgress(), { phase: 'success' });
+  assert.deepEqual(opened, [waiting.authUrl]);
   assert.equal((await getJimengStatus(env)).state, 'logged_in');
-  await write({ loggedIn: true });
 });
 
-test('login: cancelled, failed and not-installed are told apart; cancel stops a waiting sign-in', { skip }, async t => {
-  const { env, write } = await fakeTool(t, { loggedIn: false, loginOutcome: 'cancel' });
+test('login: "打开授权网页" opens the same official page again, and nothing else', async t => {
+  const { env, opened } = await fakeTool(t, { loggedIn: false, waitOutcome: 'hang' });
   await startJimengLogin(env);
-  for (let i = 0; i < 100 && getJimengLoginProgress().phase === 'waiting'; i++) await new Promise(r => setTimeout(r, 50));
-  assert.deepEqual(getJimengLoginProgress(), { phase: 'failed', error: 'login_cancelled' });
+  await until(() => getJimengLoginProgress().browserOpened === true);
+  const again = await reopenJimengAuthPage();
+  assert.equal(again.phase, 'waiting');
+  assert.equal(opened.length, 2);
+  assert.equal(opened[0], opened[1]);
+  await cancelJimengLogin();
+  const afterCancel = opened.length;
+  await reopenJimengAuthPage();
+  assert.equal(opened.length, afterCancel, 'nothing to open once the sign-in is cancelled');
+});
 
-  await write({ loggedIn: false, loginOutcome: 'hang' });
+test('login: a link that is not on jimeng.jianying.com is refused and never opened', async t => {
+  const { env, opened, calls } = await fakeTool(t, { loggedIn: false, loginAnswer: 'unsafe' });
   await startJimengLogin(env);
-  await new Promise(r => setTimeout(r, 300));
-  assert.equal(getJimengLoginProgress().phase, 'waiting');
-  assert.match(getJimengLoginProgress().verificationUrl ?? '', /^https:\/\/jimeng\.jianying\.com\//);
-  const stopped = await cancelJimengLogin();
-  assert.deepEqual(stopped, { phase: 'failed', error: 'login_cancelled' });
+  await until(() => getJimengLoginProgress().phase !== 'waiting');
+  assert.deepEqual(getJimengLoginProgress(), { phase: 'failed', error: 'unsafe_auth_url' });
+  assert.deepEqual(opened, []);
+  assert.equal((await calls()).filter(c => c[1] === 'wait').length, 0, 'no waiting for an authorization we did not open');
+});
 
-  const missing = await startJimengLogin({ ...env, DREAMINA_BIN: '/nonexistent/dreamina', PATH: '' });
+test('login: denied, expired, timeout, cancel and not-installed are told apart', async t => {
+  const run = async (scenario: Record<string, unknown>) => {
+    const { env } = await fakeTool(t, { loggedIn: false, ...scenario });
+    await startJimengLogin(env);
+    await until(() => getJimengLoginProgress().phase !== 'waiting');
+    return getJimengLoginProgress();
+  };
+  assert.deepEqual(await run({ waitOutcome: 'denied' }), { phase: 'failed', error: 'login_denied' });
+  assert.deepEqual(await run({ waitOutcome: 'expired' }), { phase: 'failed', error: 'login_expired' });
+  assert.deepEqual(await run({ waitOutcome: 'error' }), { phase: 'failed', error: 'tool_error' });
+  assert.deepEqual(await run({ loginAnswer: 'error' }), { phase: 'failed', error: 'tool_error' });
+  // One wait ending early (the tool's per-call budget) does not end the sign-in: it waits again.
+  assert.deepEqual(await run({ waitOutcome: 'budget', budgetRounds: 2 }), { phase: 'success' });
+
+  const { env } = await fakeTool(t, { loggedIn: false, waitOutcome: 'hang' });
+  await startJimengLogin(env);
+  await until(() => getJimengLoginProgress().browserOpened === true);
+  assert.deepEqual(await cancelJimengLogin(), { phase: 'failed', error: 'login_cancelled' });
+
+  const missing = await startJimengLogin({ ...env, DREAMINA_CANVAS_BIN: '/nonexistent/dreamina-canvas', PATH: '', DREAMINA_CANVAS_INSTALL_DIR: undefined, HOME: '/nonexistent', USERPROFILE: undefined });
   assert.deepEqual(missing, { phase: 'failed', error: 'not_installed' });
 });
 
-test('logout: clears the sign-in and the status says signed out', { skip }, async t => {
+test('login: already signed in is reported as connected without opening a page', async t => {
+  const { env, opened } = await fakeTool(t, { loggedIn: true });
+  await startJimengLogin(env);
+  await until(() => getJimengLoginProgress().phase !== 'waiting');
+  assert.deepEqual(getJimengLoginProgress(), { phase: 'success' });
+  assert.deepEqual(opened, []);
+});
+
+test('logout: clears the sign-in and the status says signed out', async t => {
   const { env } = await fakeTool(t, { loggedIn: true });
   assert.equal((await getJimengStatus(env)).state, 'logged_in');
   assert.deepEqual(await logoutJimeng(env), { ok: true });
+  forgetJimengStatus();
   assert.equal((await getJimengStatus(env)).state, 'logged_out');
 });
 
-test('generation: one image is submitted once, polled with the same task, and returned', { skip }, async t => {
+// ---------------------------------------------------------------------------------------------
+// Component: install / update / repair / remove
+
+test('install: the official installer runs, the component is found, and the sign-in is still a separate step', async t => {
+  const { env, bin, skills } = await fakeTool(t, { loggedIn: false }, { installed: false });
+  useFakeInstaller(true);
+  assert.equal((await getJimengStatus(env)).state, 'not_installed');
+  const done = await runComponent('install', env);
+  assert.deepEqual(done, { phase: 'success', action: 'install' });
+  assert.ok(existsSync(bin) && existsSync(path.join(skills, 'dreamina-canvas-cli', 'SKILL.md')));
+  assert.equal((await getJimengStatus(env)).state, 'logged_out');
+});
+
+test('install: a failing installer, or one that leaves nothing runnable, gives a Chinese reason', async t => {
+  const { env } = await fakeTool(t, { loggedIn: false }, { installed: false });
+  useFakeInstaller('fail');
+  assert.deepEqual(await runComponent('install', env), { phase: 'failed', action: 'install', error: 'install_failed' });
+  configureJimengInstaller({ fetchScript: async () => ({ text: '', ext: '.mjs' }), command: (script) => ({ file: process.execPath, args: [script] }) });
+  assert.deepEqual(await runComponent('install', env), { phase: 'failed', action: 'install', error: 'install_failed' });
+  configureJimengInstaller({ fetchScript: async () => { throw new Error('offline'); } });
+  const unexpected = await runComponent('install', env);
+  assert.equal(unexpected.phase, 'failed');
+  assert.ok(unexpected.error && JIMENG_ERROR_MESSAGES_ZH[unexpected.error]);
+});
+
+test('install: only official download addresses are accepted', () => {
+  for (const ok of ['https://jimeng.jianying.com/canvas-cli/install.sh', 'https://lf3-lv-buz.vlabstatic.com/obj/x/install.sh']) {
+    assert.equal(isOfficialDownloadHost(new URL(ok)), true, ok);
+  }
+  for (const bad of ['http://jimeng.jianying.com/x', 'https://evil.example/install.sh', 'https://jimeng.jianying.com.evil.example/x',
+    'https://notvlabstatic.com/x', 'https://u:p@jimeng.jianying.com/x']) {
+    assert.equal(isOfficialDownloadHost(new URL(bad)), false, bad);
+  }
+});
+
+test('update: "检查更新" reports the newest version; "更新" installs it; a failed update leaves the old one', async t => {
+  const { env, write } = await fakeTool(t, { loggedIn: true, version: '1.6.0', latest: '1.7.0' });
+  assert.equal((await runComponent('check_update', env)).phase, 'success');
+  assert.deepEqual((await getJimengStatus(env)).update, { latest: '1.7.0', available: true });
+
+  await write({ loggedIn: true, version: '1.6.0', latest: '1.7.0', updateError: true });
+  assert.deepEqual(await runComponent('update', env), { phase: 'failed', action: 'update', error: 'update_failed' });
+  assert.equal((await getJimengStatus(env)).version, '1.6.0');
+
+  await write({ loggedIn: true, version: '1.6.0', latest: '1.7.0' });
+  assert.deepEqual(await runComponent('update', env), { phase: 'success', action: 'update' });
+  forgetJimengStatus();
+  const after = await getJimengStatus(env);
+  assert.equal(after.version, '1.7.0');
+  assert.equal(after.update, undefined, 'the old "new version" note is dropped once updated');
+
+  await write({ loggedIn: true, updateCheckError: true });
+  assert.deepEqual(await runComponent('check_update', env), { phase: 'failed', action: 'check_update', error: 'update_failed' });
+});
+
+test('repair: installs the component again over the old one; remove signs out and deletes it', async t => {
+  const { env, bin, skills, calls } = await fakeTool(t, { loggedIn: true });
+  useFakeInstaller(true);
+  assert.deepEqual(await runComponent('repair', env), { phase: 'success', action: 'repair' });
+  assert.equal((await getJimengStatus(env)).state, 'logged_in');
+
+  assert.deepEqual(await runComponent('uninstall', env), { phase: 'success', action: 'uninstall' });
+  assert.ok(!existsSync(bin), 'the program is gone');
+  assert.ok(!existsSync(path.join(skills, 'dreamina-canvas-cli')), 'its guide folder is gone');
+  assert.ok((await calls()).some(c => c[0] === 'auth' && c[1] === 'logout'), 'signed out first');
+  assert.equal((await getJimengStatus(env)).state, 'not_installed');
+  assert.deepEqual(await runComponent('uninstall', env), { phase: 'failed', action: 'uninstall', error: 'not_installed' });
+});
+
+test('remove: refuses to delete a file that is not the Jimeng component', async t => {
+  const { env, home } = await fakeTool(t, { loggedIn: false }, { installed: false });
+  const stranger = path.join(home, 'bin', 'some-other-tool.mjs');
+  await copyFile(FAKE, stranger);
+  await chmod(stranger, 0o755);
+  const done = await runComponent('uninstall', { ...env, DREAMINA_CANVAS_BIN: stranger });
+  assert.deepEqual(done, { phase: 'failed', action: 'uninstall', error: 'uninstall_failed' });
+  assert.ok(existsSync(stranger));
+});
+
+test('component actions run one at a time', async t => {
+  const { env } = await fakeTool(t, { loggedIn: true });
+  useFakeInstaller(true);
+  const first = startJimengComponentAction('repair', env);
+  const second = startJimengComponentAction('uninstall', env);
+  assert.equal(first.phase, 'running');
+  assert.equal(second.error, 'busy');
+  await until(() => getJimengComponentProgress().phase !== 'running');
+  assert.equal(getJimengComponentProgress().action, 'repair');
+});
+
+// ---------------------------------------------------------------------------------------------
+// Generation
+
+test('generation: one image is saved, quoted within the ceiling and run once, waited for with the same task, and downloaded', async t => {
   const { env, calls } = await fakeTool(t, { loggedIn: true, pollsBeforeDone: 2 });
   const steps: string[] = [];
   const res = await generateJimengImage({
-    env, model: 'jimeng/4.0', prompt: '--looks-like-a-flag 一只猫', aspectRatio: '16:9', resolution: '2K', pollMs: 10,
+    env, model: 'jimeng/seedream_5.5', prompt: '--looks-like-a-flag 一只猫', aspectRatio: '16:9', resolution: '2k', pollMs: 10,
     onProgress: s => { steps.push(s); },
   });
   assert.equal(res.outputs.length, 1);
   assert.equal(res.outputs[0].mimeType, 'image/png');
   assert.equal(res.predictionId, 'fake-submit-1');
   const log = await calls();
-  const submits = log.filter(c => c[0] === 'text2image');
+  const submits = log.filter(c => c[0] === 'node' && c[1] === 'create');
   assert.equal(submits.length, 1, 'never submitted twice');
-  assert.deepEqual(submits[0].slice(1), ['--prompt=--looks-like-a-flag 一只猫', '--ratio=16:9', '--model_version=4.0', '--resolution_type=2k']);
-  assert.equal(log.filter(c => c[0] === 'query_result').length, 3);
+  assert.ok(submits[0].includes('--prompt=--looks-like-a-flag 一只猫'));
+  assert.deepEqual(submits[0].slice(submits[0].indexOf('--mode'), submits[0].indexOf('--mode') + 4), ['--mode', 't2i', '--model', 'seedream_5.5']);
+  assert.ok(submits[0].includes('2K') && submits[0].includes('16:9'));
+  assert.equal(submits[0][submits[0].indexOf('--credit-ceiling') + 1], String(creditCeiling(env)));
+  assert.ok(submits[0].includes('--run'));
+  assert.equal(log.filter(c => c[0] === 'operation' && c[1] === 'wait').length, 3);
   assert.ok(steps.includes('submitting') && steps.includes('waiting'));
 });
 
-test('generation: a video from first and last frame; unsupported inputs are refused before the tool runs', { skip }, async t => {
+test('generation: a video from first and last frame uploads both images; unsupported inputs are refused before the tool runs', async t => {
   const { env, write, calls } = await fakeTool(t, { loggedIn: true, video: true, pollsBeforeDone: 0 });
   const png = Buffer.from('89504e470d0a1a0a', 'hex');
-  const res = await generateJimengVideo({ env, model: 'jimeng/seedance2.0fast', prompt: 'walk', image: png, lastImage: png, duration: 99, pollMs: 10 });
+  const res = await generateJimengVideo({ env, model: 'jimeng/seedance_2.5', prompt: 'walk', image: png, lastImage: png, duration: 99, pollMs: 10 });
   assert.equal(res.outputs[0].mimeType, 'video/mp4');
-  const call = (await calls()).find(c => c[0] === 'frames2video');
-  assert.ok(call?.some(a => a === '--duration=15'));
-  assert.ok(call?.some(a => a.startsWith('--first=') && a.endsWith('first.png')));
+  const log = await calls();
+  const call = log.find(c => c[0] === 'node' && c[2] === 'video');
+  assert.ok(call);
+  assert.equal(call[call.indexOf('--mode') + 1], 'first_last_frame');
+  assert.equal(call[call.indexOf('--duration') + 1], '15');
+  assert.deepEqual(call.filter((_, i) => call[i - 1] === '--ref'), ['res:res-upload-1', 'res:res-upload-2']);
+  assert.equal(log.filter(c => c[0] === 'resource' && c[1] === 'upload').length, 2);
   await write({ loggedIn: true });
-  await assert.rejects(generateJimengVideo({ env, model: 'jimeng/seedance2.0', prompt: 'x', referenceImages: ['a'] }),
+  await assert.rejects(generateJimengVideo({ env, model: 'jimeng/seedance_2.5', prompt: 'x', referenceImages: ['a'] }),
     (e: unknown) => e instanceof JimengError && e.kind === 'unsupported_input');
-  assert.equal((await calls()).filter(c => c[0] === 'text2video').length, 0);
+  assert.equal((await calls()).filter(c => c[0] === 'node').length, 1);
 });
 
-test('generation errors become Chinese hints and never carry raw tool output', { skip }, async t => {
+test('generation: a price above the Rainbow ceiling stops before anything is charged', async t => {
+  const { env, calls } = await fakeTool(t, { loggedIn: true, quote: 999 });
+  await assert.rejects(generateJimengImage({ env: { ...env, RAINBOW_JIMENG_CREDIT_CEILING: '50' }, model: 'jimeng/seedream_5.5', prompt: 'x', pollMs: 5 }), (e: unknown) => {
+    assert.ok(e instanceof JimengError);
+    assert.equal(e.kind, 'credit_limit');
+    assert.match(e.message, /50 积分/);
+    return true;
+  });
+  assert.equal((await calls()).filter(c => c[0] === 'operation').length, 0, 'never went on to wait for a run');
+});
+
+test('generation errors become Chinese hints and never carry raw tool output', async t => {
   const cases: Array<[Record<string, unknown>, string]> = [
     [{ loggedIn: false }, 'not_logged_in'],
     [{ loggedIn: true, generateError: 'insufficient credit /home/secret/path' }, 'insufficient_credit'],
@@ -180,42 +403,59 @@ test('generation errors become Chinese hints and never carry raw tool output', {
     [{ loggedIn: true, generateError: 'dial tcp ECONNREFUSED' }, 'network'],
     [{ loggedIn: true, generateError: 'panic at /home/secret/path' }, 'tool_error'],
     [{ loggedIn: true, pollsBeforeDone: 0, resultFail: '积分不足' }, 'insufficient_credit'],
-    [{ loggedIn: true, pollsBeforeDone: 0, emptyResult: true, }, 'empty_result'],
+    [{ loggedIn: true, pollsBeforeDone: 0, emptyResult: true }, 'empty_result'],
   ];
   for (const [scenario, kind] of cases) {
     const { env } = await fakeTool(t, scenario);
-    await assert.rejects(generateJimengImage({ env, model: 'jimeng/4.0', prompt: 'x', pollMs: 5 }), (e: unknown) => {
+    await assert.rejects(generateJimengImage({ env, model: 'jimeng/seedream_5.5', prompt: 'x', pollMs: 5 }), (e: unknown) => {
       assert.ok(e instanceof JimengError, String(e));
       assert.equal(e.kind, kind);
       assert.equal(e.message, JIMENG_ERROR_MESSAGES_ZH[e.kind]);
       return true;
     });
   }
-  await assert.rejects(generateJimengImage({ env: { PATH: '', HOME: '/nonexistent' }, model: 'jimeng/4.0', prompt: 'x' }),
+  await assert.rejects(generateJimengImage({ env: { PATH: '', HOME: '/nonexistent' }, model: 'jimeng/seedream_5.5', prompt: 'x' }),
     (e: unknown) => e instanceof JimengError && e.kind === 'not_installed');
 });
 
-test('arguments: ratio and resolution are checked, video defaults to text-to-video', { skip }, () => {
-  assert.deepEqual(buildGenerationArgs('video', { model: 'jimeng/3.5pro', prompt: 'p', aspectRatio: '9;16; rm' }),
-    ['text2video', '--prompt=p', '--model_version=3.5pro']);
-  assert.deepEqual(buildGenerationArgs('video', { model: 'jimeng/3.5pro', prompt: 'p', imagePath: '/a.png', duration: 1 }),
-    ['image2video', '--image=/a.png', '--prompt=p', '--model_version=3.5pro', '--duration=4']);
+test('arguments: ratio and resolution are checked, video without images is text-to-video', () => {
+  const base = { project: 'p-1234567', model: 'jimeng/seedance_2.5', prompt: 'p', ceiling: 200 };
+  const args = buildNodeArgs('video', { ...base, aspectRatio: '9;16; rm', resolution: 'weird' });
+  assert.equal(args[args.indexOf('--mode') + 1], 't2v');
+  assert.ok(!args.includes('--ratio') && !args.includes('--resolution'));
+  const withImage = buildNodeArgs('video', { ...base, refs: ['r1'], duration: 1 });
+  assert.equal(withImage[withImage.indexOf('--mode') + 1], 'first_last_frame');
+  assert.equal(withImage[withImage.indexOf('--duration') + 1], '3');
 });
 
-test('models: every Jimeng model is marked as spending Jimeng points', { skip }, () => {
-  const models = listJimengModels();
-  assert.ok(models.some(m => m.modality === 'image') && models.some(m => m.modality === 'video'));
+test('models: what the account lists is offered, each one marked as spending Jimeng points', async t => {
+  const { env } = await fakeTool(t, { loggedIn: true });
+  const models = await listJimengModels(env);
+  assert.deepEqual(models.map(m => m.id), ['jimeng/seedream_5.5', 'jimeng/seedance_2.5']);
   for (const m of models) {
     assert.equal(m.providerKind, 'jimeng-cli');
     assert.equal(m.providerId, 'jimeng-cli');
-    assert.match(m.id, /^jimeng\//);
     assert.match(m.priceLabel ?? '', /即梦积分/);
     assert.equal(m.priceUsd, 0);
   }
+  assert.ok(models.find(m => m.modality === 'video')?.supportsFirstLastFrame);
+  // The pre-selected model follows the official guide: members get the newer one, others the lighter one.
+  const list = [
+    { id: 'seedream_5.5', name: 'a', type: 'image' as const, modes: ['t2i'] }, { id: 'seedream_5.0_lite', name: 'b', type: 'image' as const, modes: ['t2i'] },
+    { id: 'seedance_2.5', name: 'c', type: 'video' as const, modes: ['t2v'] }, { id: 'seedance_pro_fast', name: 'd', type: 'video' as const, modes: ['t2v'] },
+  ];
+  const defaults = (vip: boolean) => toModelDescriptors(list, vip).filter(m => m.isDefault).map(m => m.id);
+  assert.deepEqual(defaults(true), ['jimeng/seedream_5.5', 'jimeng/seedance_2.5']);
+  assert.deepEqual(defaults(false), ['jimeng/seedream_5.0_lite', 'jimeng/seedance_pro_fast']);
+  // Without a readable list the documented image models are still offered.
+  assert.ok(toModelDescriptors([]).some(m => m.modality === 'image' && m.id === 'jimeng/seedream_5.5'));
 });
 
-async function studioWithFake(t: TestContext, scenario: Record<string, unknown>) {
-  const fake = await fakeTool(t, scenario);
+// ---------------------------------------------------------------------------------------------
+// Through the local server
+
+async function studioWithFake(t: TestContext, scenario: Record<string, unknown>, opts: { installed?: boolean } = {}) {
+  const fake = await fakeTool(t, scenario, opts);
   const runtime = manageOpenDesignFixture(t, fake.home);
   const backend = await startFakeRainbow();
   t.after(() => backend.close());
@@ -230,46 +470,73 @@ async function studioWithFake(t: TestContext, scenario: Record<string, unknown>)
   return { ...fake, studio };
 }
 
-test('server: Jimeng models appear in the model list only after sign-in, and the status route reports the state', { skip }, async t => {
+test('server: Jimeng models appear in the model list only after sign-in, and the status route reports the state', async t => {
   const { studio, write } = await studioWithFake(t, { loggedIn: false });
   const ids = async () => {
     forgetJimengStatus();
     return (await studio.providers.listModels({ modality: 'image', refresh: true })).map(m => m.id);
   };
   assert.ok(!(await ids()).some(id => id.startsWith('jimeng/')));
-  const out = await (await studio.app.request('/api/jimeng/status')).json() as { state: string; login: { phase: string } };
+  const out = await (await studio.app.request('/api/jimeng/status')).json() as { state: string; login: { phase: string }; component: { phase: string } };
   assert.equal(out.state, 'logged_out');
   assert.equal(out.login.phase, 'idle');
+  assert.equal(out.component.phase, 'idle');
   await write({ loggedIn: true, credit: 77 });
-  assert.ok((await ids()).includes('jimeng/4.0'));
-  const inn = await (await studio.app.request('/api/jimeng/status')).json() as { state: string; credits: number };
-  assert.deepEqual([inn.state, inn.credits], ['logged_in', 77]);
+  assert.ok((await ids()).includes('jimeng/seedream_5.5'));
+  forgetJimengStatus();
+  const inn = await (await studio.app.request('/api/jimeng/status')).json() as { state: string; credits: number; account: { name: string } };
+  assert.deepEqual([inn.state, inn.credits, inn.account.name], ['logged_in', 77, '测试用户']);
 });
 
-test('server: an image node on Jimeng runs through the official tool and is saved, with no Rainbow cost', { skip }, async t => {
+test('server: the sign-in and component routes drive the whole flow', async t => {
+  const { studio, opened } = await studioWithFake(t, { loggedIn: false, waitOutcome: 'success' }, { installed: false });
+  const post = async (p: string) => (await studio.app.request(`/api/jimeng/${p}`, { method: 'POST', body: '{}', headers: { 'Content-Type': 'application/json' } })).json() as Promise<Record<string, any>>;
+  const status = async () => (await studio.app.request('/api/jimeng/status')).json() as Promise<Record<string, any>>;
+  assert.equal((await status()).state, 'not_installed');
+  assert.equal((await studio.app.request('/api/jimeng/component/nonsense', { method: 'POST', body: '{}', headers: { 'Content-Type': 'application/json' } })).status, 404);
+
+  useFakeInstaller(true);
+  assert.equal((await post('component/install')).component.phase, 'running');
+  await until(() => getJimengComponentProgress().phase !== 'running');
+  const afterInstall = await status();
+  assert.equal(afterInstall.state, 'logged_out');
+  assert.deepEqual(afterInstall.component, { phase: 'success', action: 'install' });
+  assert.equal((await post('component/dismiss')).component.phase, 'idle');
+
+  assert.equal((await post('login')).login.phase, 'waiting');
+  await until(() => getJimengLoginProgress().phase !== 'waiting');
+  const connected = await status();
+  assert.equal(connected.state, 'logged_in');
+  assert.equal(connected.login.phase, 'success');
+  assert.equal(opened.length, 1);
+  assert.equal((await post('login/dismiss')).login.phase, 'idle');
+  assert.equal((await post('logout')).state, 'logged_out');
+});
+
+test('server: an image node on Jimeng runs through the official tool and is saved, with no Rainbow cost', async t => {
   const { studio, calls } = await studioWithFake(t, { loggedIn: true, pollsBeforeDone: 0 });
   const { project, canvas } = await studio.store.createProject({ name: 'Jimeng test', aspectRatio: '1:1' });
   const node: CanvasNode = {
     id: 'img', type: 'image', position: { x: 0, y: 0 },
-    data: { label: '图', nodeType: 'image', status: 'idle', mode: 'text-to-image', model: 'jimeng/4.0', providerId: 'jimeng-cli', prompt: 'a red apple', aspectRatio: '1:1' },
+    data: { label: '图', nodeType: 'image', status: 'idle', mode: 'text-to-image', model: 'jimeng/seedream_5.5', providerId: 'jimeng-cli', prompt: 'a red apple', aspectRatio: '1:1' },
   };
   await studio.store.updateCanvas(project.id, canvas.id, { nodes: [node] });
   const { node: done } = await studio.executor.runNode(project.id, canvas.id, 'img');
   assert.equal(done.data.status, 'completed', done.data.errorMessage);
   assert.equal(done.data.outputAssets?.length, 1);
-  assert.equal((await calls()).filter(c => c[0] === 'text2image').length, 1);
+  assert.equal((await calls()).filter(c => c[0] === 'node' && c[1] === 'create').length, 1);
 });
 
-test('server: signed out, the node fails with a Chinese hint instead of crashing', { skip }, async t => {
+test('server: signed out, the node fails with a Chinese hint instead of crashing', async t => {
   const { studio } = await studioWithFake(t, { loggedIn: false });
   const { project, canvas } = await studio.store.createProject({ name: 'Jimeng test', aspectRatio: '1:1' });
   const node: CanvasNode = {
     id: 'img', type: 'image', position: { x: 0, y: 0 },
-    data: { label: '图', nodeType: 'image', status: 'idle', mode: 'text-to-image', model: 'jimeng/4.0', providerId: 'jimeng-cli', prompt: 'a red apple', aspectRatio: '1:1' },
+    data: { label: '图', nodeType: 'image', status: 'idle', mode: 'text-to-image', model: 'jimeng/seedream_5.5', providerId: 'jimeng-cli', prompt: 'a red apple', aspectRatio: '1:1' },
   };
   await studio.store.updateCanvas(project.id, canvas.id, { nodes: [node] });
-  await assert.rejects(studio.executor.runNode(project.id, canvas.id, 'img'), /登录即梦/);
+  await assert.rejects(studio.executor.runNode(project.id, canvas.id, 'img'), /点“登录”/);
   const after = (await studio.store.getCanvas(project.id, canvas.id)).nodes[0];
   assert.equal(after.data.status, 'error');
-  assert.match(after.data.errorMessage ?? '', /还没有登录即梦账号/);
+  assert.match(after.data.errorMessage ?? '', /还没有连接即梦账号/);
 });
