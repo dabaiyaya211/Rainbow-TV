@@ -170,6 +170,8 @@
 
 ## 5. 统计、错误报告、自动更新
 
+**M8-A（RAI-31）**：新增独立的 `services/ops/`，仅按北京时间、版本、固定类别计数。[本机演示与部署](M8.md)。不启用旧 SDK，不更改客户端；首次授权、撤回及上报接入归 M8-B，更新地址清理与安装演练归 M8-C。
+
 | # | 功能 | 位置 | 现状 | 建议改法 | 阶段 |
 |---|---|---|---|---|---|
 | 5.1 | 使用统计（Tracert） | 地址：`shared/tracking-config.json`（`tracert-analytics.com/t/events`）→ `shared/api-environment.ts:15`；服务端/MCP/CLI/桌面主进程都走 `server/tracking.ts`（总开关 `resolveRuntime` 第 278 行）；网页端 `web/src/tracking/tracert.ts`，加载入口 `web/src/App.tsx:6`；SDK `@powerformer/lens`/`tracert`（MIT） | **默认开启（需要用户主动关闭）**；设置 → 隐私里有开关 | 把 `API_ENDPOINTS.prod.tracert` 设为 `null`，所有端会一起关闭并锁定开关；**注意**：不能只把 json 里的地址清空，清空后会退回默认地址。可选：移除 `App.tsx:6` 的加载器和 SDK 依赖；以后要统计就接自建服务 | M1；统计后备目录见 [PR #20](https://github.com/dabaiyaya211/Rainbow-TV/pull/20) |
