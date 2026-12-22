@@ -870,6 +870,15 @@ export const api = {
     return readAccount(data);
   },
 
+  /** Rainbow: top up with a redeem code. Rejects with ApiError; `body.error.code` is the reason (docs/cloud/M4-A.md). */
+  async redeemRainbowCode(code: string): Promise<{ faceValueCny: string; balanceCny?: string; balanceUsd?: number }> {
+    const data = await request<{ faceValueCny?: string; balanceCny?: string; balanceUsd?: number }>('/account/rainbow/redeem', {
+      method: 'POST',
+      body: JSON.stringify({ code }),
+    });
+    return { faceValueCny: data.faceValueCny ?? '', balanceCny: data.balanceCny, balanceUsd: data.balanceUsd };
+  },
+
   async cancelAccountLogin(loginId: string): Promise<void> {
     await request('/account/login/cancel', { method: 'POST', body: JSON.stringify({ loginId }) });
   },

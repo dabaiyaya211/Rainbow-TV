@@ -118,7 +118,7 @@ import type { CanvasInputMode, CanvasScrollbarMode } from '../utils/canvasInput'
 import { isHostChromeMode } from '../utils/hostChrome';
 import { clearUploadPreviewUrl } from '../utils/uploadPreviewCache';
 import { sanitizeUserErrorMessage } from '@shared/media-limit';
-import { SHOW_THIRD_PARTY_KEY_ENTRIES } from '../../../shared/rainbow-config.ts';
+import { rainbowModeEnabled, SHOW_THIRD_PARTY_KEY_ENTRIES } from '../../../shared/rainbow-config.ts';
 import type { ProviderSetupPendingAction } from '../components/modals/ProviderSetupModal';
 import type { WorkflowErrors } from './runPreflight';
 import type { WorkflowActionContext } from './workflowActions';
@@ -130,6 +130,7 @@ export type SettingsSection =
   | 'usage'
   | 'providers'
   | 'local-h3'
+  | 'jimeng'
   | 'openskydive'
   | 'defaults'
   | 'local'
@@ -154,6 +155,8 @@ export function normalizeSettingsSection(section?: string): SettingsSection {
     case 'local-h3':
     case 'h3':
       return 'local-h3';
+    case 'jimeng':
+      return rainbowModeEnabled() ? 'jimeng' : 'account'; // Rainbow M10: only in the Rainbow build
     case 'openskydive':
     case 'opendive':
     case 'voice':

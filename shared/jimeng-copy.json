@@ -1,0 +1,136 @@
+{
+  "zh-CN": {
+    "errors": {
+      "not_installed": "这台电脑上还没有安装即梦官方命令行工具（dreamina）。请先按页面里的步骤安装。",
+      "not_logged_in": "还没有登录即梦账号，或登录已过期。请在“设置 → 即梦账号”里点“登录即梦”。",
+      "insufficient_credit": "你的即梦积分不够了。请到即梦官网充值或领取积分后再试；这次没有扣 Rainbow 额度。",
+      "vip_required": "这个即梦功能需要即梦会员。请在即梦官网开通会员，或换一个模型再试。",
+      "compliance_required": "这个模型第一次使用前，需要先在即梦网页上完成官方授权确认。完成后再回来重试。",
+      "login_cancelled": "登录已取消。需要时可以再点一次“登录即梦”。",
+      "login_timeout": "登录等待时间太长，已经停止。请再点一次“登录即梦”，并在浏览器里尽快完成。",
+      "network": "连不上即梦服务，请检查网络后再试。",
+      "unsupported_input": "这个即梦模型不支持当前的参考素材（例如多图参考、视频或音频输入）。请换成纯文字或首尾帧再试。",
+      "empty_result": "即梦没有返回结果文件。请稍后再试，积分是否被扣请以即梦账号里的记录为准。",
+      "tool_error": "即梦官方工具出错了，这次没有生成成功。请稍后再试；如果一直这样，请把现象告诉客服。"
+    },
+    "sources": {
+      "rainbow": "Rainbow 额度",
+      "jimeng": "即梦积分",
+      "noticeRainbow": "消耗 Rainbow 额度",
+      "noticeJimeng": "消耗你自己的即梦积分，不扣 Rainbow 额度"
+    },
+    "models": {
+      "namePrefix": "即梦",
+      "description": "使用你自己的即梦账号和即梦积分，不扣 Rainbow 额度。",
+      "priceLabel": "消耗即梦积分",
+      "image": "图片",
+      "video": "视频",
+      "seedanceFast": "Seedance 2.0 快速"
+    },
+    "page": {
+      "title": "即梦账号",
+      "desc": "用你自己的即梦账号和即梦积分生成图片、视频。通过即梦官方命令行工具连接，账号只留在这台电脑上。"
+    },
+    "card": {
+      "connection": "连接状态",
+      "checking": "正在检测…",
+      "statusNotInstalled": "未安装即梦官方工具",
+      "statusLoggedIn": "已登录即梦账号",
+      "statusLoggedOut": "已安装，未登录",
+      "statusError": "即梦官方工具出错",
+      "recheck": "重新检测",
+      "privacy": "使用你自己的即梦账号。账号和登录状态只保存在这台电脑上，不经过 Rainbow 服务器。",
+      "readFailed": "读取即梦状态失败，请点“重新检测”。",
+      "installTitle": "第一步：安装即梦官方命令行工具",
+      "installStep1": "点右边的按钮，打开即梦官方安装页面。",
+      "installStep2": "按页面上的说明安装（程序名叫 dreamina）。Rainbow 不自带、也不代你安装它。",
+      "installStep3": "装好后回到这里，点“重新检测”。",
+      "installButton": "打开即梦安装页面",
+      "loginTitle": "第二步：登录即梦",
+      "loginDescIdle": "点按钮后会打开浏览器，用手机号或抖音扫码登录你自己的即梦账号。",
+      "loginDescWaiting": "已打开浏览器，请在即梦页面用手机号或抖音扫码登录，完成后这里会自动变成“已登录”。",
+      "loginLinkFallback": "浏览器没有打开？点这里",
+      "loginButton": "登录即梦",
+      "cancelLogin": "取消登录",
+      "creditsUnavailable": "暂时读不到",
+      "creditsDesc": "这是你自己的即梦积分。选“即梦”模型生成时只消耗它，不扣 Rainbow 额度，Rainbow 也不收费。",
+      "logout": "退出登录",
+      "canvasTitle": "在画布里使用",
+      "canvasDesc": "在图片或视频节点的模型列表里，选名字以“即梦”开头的模型。运行前，节点上会写明这次花的是“即梦积分”还是“Rainbow 额度”。",
+      "sourcesTitle": "两种“钱”的区别",
+      "sourcesDesc": "{rainbow}：用 Rainbow 账号里的模型生成时扣，在“订阅与用量”里看。{jimeng}：用“即梦”模型生成时扣你自己即梦账号里的积分，Rainbow 不计费。部分功能需要即梦会员，部分模型第一次用要先在即梦网页上做一次授权。"
+    },
+    "chip": {
+      "spends": "花的是：",
+      "left": "（剩 {credits}）",
+      "notRainbow": " · 不扣 Rainbow 额度"
+    }
+  },
+  "en-US": {
+    "errors": {
+      "not_installed": "The official Jimeng command-line tool (dreamina) is not installed on this computer.",
+      "not_logged_in": "Not signed in to Jimeng, or the sign-in expired. Use \"Sign in to Jimeng\" in Settings.",
+      "insufficient_credit": "Not enough Jimeng points. Top up on the Jimeng site and retry. No Rainbow quota was charged.",
+      "vip_required": "This Jimeng feature needs a Jimeng membership, or pick another model.",
+      "compliance_required": "This model needs a one-time authorization on the Jimeng website first. Then retry.",
+      "login_cancelled": "Sign-in cancelled.",
+      "login_timeout": "Sign-in took too long and was stopped. Try again.",
+      "network": "Cannot reach the Jimeng service. Check the network and retry.",
+      "unsupported_input": "This Jimeng model does not support the current reference inputs.",
+      "empty_result": "Jimeng returned no result file. Check the Jimeng account record for points.",
+      "tool_error": "The official Jimeng tool failed. Try again later."
+    },
+    "sources": {
+      "rainbow": "Rainbow quota",
+      "jimeng": "Jimeng points",
+      "noticeRainbow": "Uses Rainbow quota",
+      "noticeJimeng": "Uses your own Jimeng points, not Rainbow quota"
+    },
+    "models": {
+      "namePrefix": "Jimeng",
+      "description": "Uses your own Jimeng account and points, not Rainbow quota.",
+      "priceLabel": "Uses Jimeng points",
+      "image": "Image",
+      "video": "Video",
+      "seedanceFast": "Seedance 2.0 Fast"
+    },
+    "page": {
+      "title": "Jimeng account",
+      "desc": "Generate images and videos with your own Jimeng account and points, through the official Jimeng command-line tool. The account stays on this computer."
+    },
+    "card": {
+      "connection": "Connection",
+      "checking": "Checking…",
+      "statusNotInstalled": "Official tool not installed",
+      "statusLoggedIn": "Signed in to Jimeng",
+      "statusLoggedOut": "Installed, not signed in",
+      "statusError": "Official tool error",
+      "recheck": "Re-check",
+      "privacy": "Uses your own Jimeng account. The sign-in stays on this computer and never passes through Rainbow servers.",
+      "readFailed": "Could not read the Jimeng state. Press Re-check.",
+      "installTitle": "Step 1: install the official Jimeng tool",
+      "installStep1": "Open the official Jimeng install page with the button.",
+      "installStep2": "Follow its steps (the program is called dreamina). Rainbow does not bundle or install it.",
+      "installStep3": "Come back and press Re-check.",
+      "installButton": "Open install page",
+      "loginTitle": "Step 2: sign in to Jimeng",
+      "loginDescIdle": "A browser opens. Sign in to your own Jimeng account with your phone number or a Douyin scan.",
+      "loginDescWaiting": "Finish signing in in the browser. This page updates by itself.",
+      "loginLinkFallback": "Browser did not open? Click here",
+      "loginButton": "Sign in to Jimeng",
+      "cancelLogin": "Cancel",
+      "creditsUnavailable": "unavailable",
+      "creditsDesc": "These are your own Jimeng points. Jimeng models spend them only: no Rainbow quota, no Rainbow charge.",
+      "logout": "Sign out",
+      "canvasTitle": "Use it on the canvas",
+      "canvasDesc": "Pick a Jimeng model in an image or video node. The node says which balance a run spends before you run it.",
+      "sourcesTitle": "Two different balances",
+      "sourcesDesc": "{rainbow}: spent by Rainbow account models. {jimeng}: spent from your own Jimeng account by Jimeng models; Rainbow does not charge. Some features need a Jimeng membership, and some models need a one-time authorization on the Jimeng website."
+    },
+    "chip": {
+      "spends": "Spends: ",
+      "left": " ({credits} left)",
+      "notRainbow": " · not Rainbow quota"
+    }
+  }
+}

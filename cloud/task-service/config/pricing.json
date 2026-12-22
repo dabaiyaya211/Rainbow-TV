@@ -2,6 +2,11 @@
   "_comment": "Selling prices for the TEST environment only. The list of models comes from each supplier's GET /v1/models; this file says what each model costs us, what we charge, its documented limits (造片工厂's /v1/models does not report them), and whether it is on sale. A model the supplier lists but that has no cost here (and no cost in the supplier's catalog) is not shown to customers. Customers only see models that are on sale (priced and not hidden). Set \"hidden\": true to take a model off sale; \"alias_of\" marks an old supplier name for another model (always hidden) (not listed, no new tasks; running tasks finish). Edits apply without a restart; a broken edit is ignored and reported at GET /admin/catalog. Keys are <supplier>/<model>. Amounts in USD per generated second.",
   "_comment_fields": "Per model: cost_usd_per_second, price_usd_per_second, min_seconds, max_seconds, resolutions (any order; listed lowest first), allowed_seconds (fixed lengths, optional), qualities (lowest first; default [\"standard\"] when the supplier has no quality setting), ratios (optional), inputs (reference_images / input_reference / last_frame the model accepts), display_name, hidden, alias_of. Client defaults are derived: 5 s (nearest allowed), lowest quality, lowest resolution.",
   "quota_per_usd": 500000,
+  "cny": {
+    "_comment": "PLACEHOLDER sale rate (owner has not fixed the real price). Yuan the customer pays for 1 USD of generation quota; used to show balances/prices in yuan and to turn a redeem code's yuan face value into quota. Changing it needs a restart and a new version label.",
+    "cny_per_usd": 7.2,
+    "version": "placeholder-2026-12-22"
+  },
   "default_markup": 1.5,
   "models": {
     "tokenfree/muse-video-2.0": {

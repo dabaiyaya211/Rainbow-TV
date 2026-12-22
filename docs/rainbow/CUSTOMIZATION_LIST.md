@@ -35,6 +35,9 @@
 | `server/rainbow-recovery.ts` | 新增 | 启动后自动恢复未完成订单、存好后删除后台副本 | 原型完成（RAI-4） |
 | `server/providers/opendesign.ts` | **官方文件** | +28 行：13 个入口各一行委托给 Rainbow（每行上方有 `// Rainbow` 注释）+ 1 行 import。入口：`withWorkflowAccount`、`clearOpenDesignCaches`、`getAgentLinkProfile`、`getAgentSessionIdentity`、`getOpenDesignBearer`、`getAccountStatus`、`startLogin`、`logoutOpenDesign`、`listOpenDesignModelsWithWarnings`、`listOpenDesignMediaModelsDetailed`、`recoverOpenDesignVideo`、`generateOpenDesignVideo` | 原型完成（RAI-4） |
 | `server/index.ts` | **官方文件** | +4 行：import、启动和停止自动恢复（带 `// Rainbow` 注释） | 原型完成（RAI-4） |
+| `server/index.ts`（兑换码入口） | **官方文件** | M4-A（RAI-32）再加一个路由 `POST /account/rainbow/redeem`（带 `// Rainbow` 注释）和 1 处 import；逻辑在 `server/providers/rainbow-account.ts` 末尾的 `redeemRainbowCode` | M4-A |
+| `web/src/components/home/RainbowRedeemCard.tsx`、`rainbow-redeem.css`、`web/src/i18n/rainbow-redeem.ts` | 新增 | "兑换码充值"卡片（用量与费用页），中英文案和错误码对应 | M4-A |
+| `web/src/utils/accountBilling.ts`（`formatBalance`、`formatCnyFen`）、`UsageView.tsx`、`HomeShell.tsx`、`GlobalAccountMenu.tsx` | **官方文件** | 余额有 `balanceCnyFen` 时显示人民币（¥）；`UsageView.tsx` 里加一行 `<RainbowRedeemCard />`；`NodeFrame.tsx`、`i18n/account-channel.ts` 的"余额不足"提示改为指向兑换码 | M4-A |
 | `scripts/rainbow/start-rainbow-client.ps1` | 新增 | Windows 启动脚本：向 Rainbow 后台登录、隔离设置和项目目录 | 原型完成（RAI-4） |
 | `scripts/rainbow/client-e2e.ts` | 新增 | 连真实 Rainbow 后台的端到端检查，生成验收记录 | 原型完成（RAI-4） |
 | `tests/rainbow-account.test.ts`、`tests/fixtures/rainbow-backend.ts` | 新增 | 自动化测试 15 项 | 原型完成（RAI-4） |
@@ -341,3 +344,28 @@ git diff v0.1.4 <新版本标签> -- shared/brand.json shared/api-environment.ts
 
 **RAI-14 新发现、尚无归属的问题**：第一次启动会写入真实 Claude Code / Codex 配置、卸载程序不清理（M1.md 问题 2）；一次运行里出现第三方 AI 厂商域名连接尝试（问题 3）。
 
+---
+
+## 14. M10（RAI-30）：即梦账号连接入口（方案 A，官方命令行工具 dreamina）
+
+验收说明见 [M10.md](M10.md)，截图见 `qa-evidence/M10/`。只在 Rainbow 模式生效；`RAINBOW_MODE=off` 时全部不出现。
+
+**新增文件（不影响合并官方版本）**：`shared/jimeng.ts`、`shared/jimeng-copy.json`、`server/providers/jimeng-cli.ts`、`server/jimeng-routes.ts`、`web/src/components/jimeng/`（`JimengCard.tsx`、`SpendSourceChip.tsx`、`useJimengStatus.ts`）、`web/src/i18n/jimeng.ts`、`tests/jimeng-cli.test.ts`、`tests/jimeng-canvas.test.ts`、`tests/fixtures/fake-dreamina.mjs`（仅测试）、`scripts/rainbow/m10-shots.mjs`、`docs/rainbow/M10.md`。
+
+**改动官方文件（合并官方新版本时要留意）**：
+
+| # | 文件 | 改了什么 |
+|---|---|---|
+| 14.1 | `shared/types.ts` | `ProviderKind` 加 `'jimeng-cli'` |
+| 14.2 | `server/providers/store.ts` | ① 默认供应商列表在 Rainbow 模式加一条 `jimeng-cli`；② Rainbow 模式的"关闭自带密钥供应商"过滤放行它；③ 模型目录：已登录即梦才列出即梦模型；④ `checkProviderSupport` 不支持文本/音频；⑤ `generateImage` / `generateVideo` 各加一段分发到 `jimeng-cli.ts`（成本记 0，不碰 Rainbow 额度）；⑥ `resolveModel` 里即梦模型不可用时给出"没装/没登录"的中文原因 |
+| 14.3 | `server/index.ts` | 一行 import + 一行 `registerJimengRoutes(api, env)` |
+| 14.4 | `shared/model-capabilities.ts`、`web/src/components/canvas/nodeModelAvailability.ts` | 把 `jimeng-cli` 当作"本地已就绪的通道"（共 4 处判断） |
+| 14.5 | `web/src/components/canvas/NodeParamDock.tsx`、`workspace-panels.css` | 运行按钮旁加 `<SpendSourceChip>`（"花的是：即梦积分 / Rainbow 额度"）和样式 |
+| 14.6 | `web/src/store/useAppStore.ts`、`SettingsCenter.tsx`、`SettingsNavRail.tsx`、`web/src/i18n/settings-nav.ts`、`settings-center.css` | 设置里新增"即梦账号"页和导航项（仅 Rainbow 模式） |
+| 14.7 | `tests/rainbow-login.test.ts` | "只有 Rainbow 通道启用"的断言改为允许 `jimeng-cli` |
+
+**不做**：不打包/不下载官方 dreamina；不读、不存、不转发即梦登录凭据；不做账号池；不对即梦生成计费。
+
+**已知限制（Windows）**：`resolveDreamina` 优先找 `dreamina.exe`；如果客户机器上只有 `dreamina.cmd` 形式的启动器，新版 Node 不开 shell 无法启动 `.cmd`，界面会提示"即梦官方工具出错"。官方安装页给的是 exe 的话不受影响；真实实测（M10.md 第 B 部分）时请确认一下。
+
+**路由快照**：`tests/http-contract.test.ts.snapshot` 新增 8 条（`/api/jimeng/*` 和 `/api/opentv/jimeng/*` 各 4 条）。

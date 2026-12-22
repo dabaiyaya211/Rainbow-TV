@@ -12,12 +12,13 @@ import RiPlugLine from 'open-design-ui/icons/plug-line';
 import RiQuestionLine from 'open-design-ui/icons/question-line';
 import RiSearchLine from 'open-design-ui/icons/search-line';
 import RiShieldLine from 'open-design-ui/icons/shield-line';
+import RiMagicLine from 'open-design-ui/icons/magic-line';
 import RiSlideshow3Line from 'open-design-ui/icons/slideshow-3-line';
 import RiStackLine from 'open-design-ui/icons/stack-line';
 import RiUserLine from 'open-design-ui/icons/user-line';
 import { Button } from 'open-design-ui/button';
 import { Menu } from 'open-design-ui/menu';
-import { SHOW_THIRD_PARTY_KEY_ENTRIES } from '../../../../shared/rainbow-config.ts';
+import { rainbowModeEnabled, SHOW_THIRD_PARTY_KEY_ENTRIES } from '../../../../shared/rainbow-config.ts';
 import { settingsNavFor } from '../../i18n/settings-nav';
 import { useAppStore, type SettingsSection } from '../../store/useAppStore';
 
@@ -47,6 +48,7 @@ const NAV_GROUPS: NavGroupDef[] = [
     items: [
       { id: 'providers', testId: 'settings-nav-models', icon: RiArchiveStackLine },
       { id: 'local-h3', testId: 'settings-nav-local-h3', icon: RiSlideshow3Line },
+      { id: 'jimeng', testId: 'settings-nav-jimeng', icon: RiMagicLine },
       { id: 'openskydive', testId: 'settings-nav-openskydive', icon: RiMicLine },
       { id: 'defaults', testId: 'settings-nav-defaults', icon: RiStackLine },
       { id: 'local', testId: 'settings-nav-agents', icon: RiComputerLine },
@@ -90,7 +92,8 @@ export function SettingsNavRail({ windowsUpdates, section, onSelectSection, onCl
     const groups = NAV_GROUPS.map(group => ({
       ...group,
       items: group.items.filter(item => (voiceEnabled || item.id !== 'openskydive')
-        && (SHOW_THIRD_PARTY_KEY_ENTRIES || item.id !== 'providers')), // Rainbow: no bring-your-own-key entry
+        && (SHOW_THIRD_PARTY_KEY_ENTRIES || item.id !== 'providers') // Rainbow: no bring-your-own-key entry
+        && (rainbowModeEnabled() || item.id !== 'jimeng')), // Rainbow M10: Jimeng account entry only in the Rainbow build
     }));
     if (!q) return groups;
     return groups.map((g) => {

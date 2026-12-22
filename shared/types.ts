@@ -589,7 +589,8 @@ export type ProviderKind =
   | 'fal'
   | 'wavespeed'
   | 'local-video'
-  | 'local-agent';
+  | 'local-agent'
+  | 'jimeng-cli'; // Rainbow M10: the customer's own Jimeng account through the official `dreamina` tool
 
 export interface ProviderConfig {
   credentialError?: 'KEYCHAIN_UNAVAILABLE' | 'API_KEY_UNREADABLE';
@@ -735,6 +736,8 @@ export interface OpenDesignWorkspaceSummary {
 
 export interface OpenDesignBillingOverview {
   balanceUsd: number;
+  /** Rainbow beta: the balance in fen (1/100 yuan). When present, the client shows yuan instead of dollars. */
+  balanceCnyFen?: number;
   subscriptionCreditsUsd?: number;
   rechargeCreditsUsd?: number;
   planTier?: string;

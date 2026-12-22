@@ -48,6 +48,9 @@ export async function startFakeRainbow(opts: FakeRainbowOptions = {}) {
     /** Login answer to force: 'verification' (403), 'unavailable' (503), 'junk' (201 without a token). */
     loginMode: undefined as undefined | 'verification' | 'unavailable' | 'junk',
     logins: [] as Array<{ username: string; password: string }>,
+    /** Redeem codes the fake knows: code -> 'ok' (adds $13.89 once) or the error code to answer with. */
+    redeemCodes: new Map<string, string>(),
+    redeemCalls: [] as string[],
     /** Drop the connection before creating the task on the next N POSTs (request never arrived). */
     dropBeforeCreate: 0,
   };
@@ -86,7 +89,19 @@ export async function startFakeRainbow(opts: FakeRainbowOptions = {}) {
       return json(401, { error: { code: 'unauthorized', message: 'bad token' } });
     }
     if (req.method === 'GET' && url.pathname === '/api/account') {
-      return json(200, { account_id: '2', balance: { quota: state.balanceUsd * 500000, usd: state.balanceUsd }, quota_per_usd: 500000 });
+      return json(200, { account_id: '2', balance: { quota: state.balanceUsd * 500000, usd: state.balanceUsd, cny_fen: Math.floor(state.balanceUsd * 720), cny: (Math.floor(state.balanceUsd * 720) / 100).toFixed(2), currency: 'CNY' }, quota_per_usd: 500000 });
+    }
+    if (req.method === 'POST' && url.pathname === '/api/redeem') {
+      const body = JSON.parse((await readBody(req)).toString('utf8') || '{}') as { code?: string };
+      const code = String(body.code ?? '');
+      state.redeemCalls.push(code);
+      const outcome = state.redeemCodes.get(code) ?? 'redeem_code_not_found';
+      const status: Record<string, number> = { redeem_code_not_found: 404, redeem_code_used: 409, redeem_code_expired: 410, redeem_code_void: 410, redeem_code_invalid_format: 400, redeem_rate_limited: 429, wallet_unavailable: 503 };
+      if (outcome !== 'ok') return json(status[outcome] ?? 500, { error: { code: outcome, message: 'x', ...(outcome === 'redeem_rate_limited' ? { retry_after_ms: 120000 } : {}) } });
+      state.redeemCodes.set(code, 'redeem_code_used');
+      state.balanceUsd += 13.89;
+      const fen = Math.floor(state.balanceUsd * 720);
+      return json(200, { object: 'redemption', redeemed: { face_value: { cny_fen: 10000, cny: '100.00', currency: 'CNY' }, credited_quota: 6944444 }, balance: { quota: state.balanceUsd * 500000, usd: state.balanceUsd, cny_fen: fen, cny: (fen / 100).toFixed(2), currency: 'CNY' } });
     }
     if (req.method === 'DELETE' && url.pathname === '/api/session') {
       state.sessionsRevoked += 1;

@@ -34,11 +34,14 @@ const IMAGE_TYPES: Record<string, { ext: string; sniff: (b: Buffer) => boolean }
 export class HttpError extends Error {
   readonly status: number;
   readonly code: string;
+  /** Extra fields for the error body (for example retry_after_ms). */
+  extra: Record<string, unknown> = {};
   constructor(status: number, code: string, message: string) {
     super(message);
     this.status = status;
     this.code = code;
   }
+  withExtra(extra: Record<string, unknown>): this { this.extra = extra; return this; }
 }
 
 export class AssetService {
