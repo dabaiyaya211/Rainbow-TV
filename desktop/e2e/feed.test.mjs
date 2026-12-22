@@ -66,8 +66,8 @@ test('packaged baselines see the stable feed on pinned loopback HTTPS, initially
     const { port, protocol, hostname } = new URL(feed.url);
     assert.equal(protocol, 'https:');
     assert.equal(hostname, '127.0.0.1');
-    const host = 'releases.open-design.ai';
-    const prefix = '/opentv/desktop/stable/';
+    const host = 'updates.rainbowtv.invalid';
+    const prefix = '/rainbowtv/desktop/stable/';
     const spki = new X509Certificate(feed.cert).publicKey.export({ format: 'der', type: 'spki' });
     assert.deepEqual(feed.args, [
       '--host-resolver-rules=MAP ' + host + ' 127.0.0.1:' + port + ', MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',

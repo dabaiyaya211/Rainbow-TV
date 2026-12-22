@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parse, stringify } from 'yaml';
+import { feedUrl } from '../src/updateFeed.ts';
 
 export function updateChannel(env) {
   const channel = env.OPENTV_UPDATE_CHANNEL || 'none';
@@ -17,7 +18,7 @@ export function signedConfigChannel(env) {
 export function configureTestChannel(directory) {
   const file = new URL('electron-builder.yml', directory);
   const config = parse(readFileSync(file, 'utf8'));
-  config.publish.url = config.publish.url.replace(/stable\/$/, 'test/');
+  config.publish.url = feedUrl('test');
   writeFileSync(file, stringify(config));
   const pkg = new URL('package.json', directory);
   const metadata = JSON.parse(readFileSync(pkg, 'utf8'));

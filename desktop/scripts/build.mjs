@@ -40,6 +40,7 @@ const desktopDefines = {
   ...environment.define, ...testDefines, __OPENTV_TEST_BUILD__: JSON.stringify(candidate),
   // Rainbow: a packaged app is always in Rainbow mode; RAINBOW_MODE=off cannot undo it.
   __RAINBOW_RELEASE__: 'true',
+  __RAINBOW_TEST_SHA512__: JSON.stringify(updateChannel(process.env) === 'test' ? process.env.RAINBOW_TEST_SHA512 || '' : ''),
   __OPENTV_UPDATE_CHANNEL__: JSON.stringify(updateChannel(process.env)),
   __OPENTV_NATIVE_REPORTS__: 'false',
 };

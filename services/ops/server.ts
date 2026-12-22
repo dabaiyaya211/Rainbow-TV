@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
+import { serveUpdate } from './updates.ts';
 
 const events = new Set([
   'startup', 'login_success', 'generation_submitted', 'generation_success', 'generation_failure',
@@ -31,7 +32,7 @@ async function readReport(request: IncomingMessage) {
   }
 }
 
-export function createCollector(filename: string, now = Date.now) {
+export function createCollector(filename: string, now = Date.now, updates?: string) {
   const database = new DatabaseSync(filename);
   database.exec(`CREATE TABLE IF NOT EXISTS counts (
     day TEXT NOT NULL, version TEXT NOT NULL, event TEXT NOT NULL, total INTEGER NOT NULL,
@@ -42,6 +43,10 @@ export function createCollector(filename: string, now = Date.now) {
     response.setHeader('Cache-Control', 'no-store');
     response.setHeader('Connection', 'close');
     try {
+      if (updates && request.method === 'GET') {
+        await serveUpdate(updates, request.url ?? '', response);
+        return;
+      }
       if (request.method !== 'POST' || request.url !== '/v1/events') {
         response.writeHead(404).end();
         return;
