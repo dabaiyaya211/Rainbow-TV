@@ -52,13 +52,14 @@ test('no dictionary text (zh / en / ja / ko) shows an old brand name', () => {
 });
 
 test('the voice assistant has one neutral name, kept in one place', () => {
-  assert.equal(VOICE_ASSISTANT_NAME.zh, '语音助手');
-  assert.equal(VOICE_ASSISTANT_NAME.en, 'Voice Assistant');
+  // Owner's decision (RAI-35 follow-up): the voice copilot is called RainbowMuse in every language.
+  assert.equal(VOICE_ASSISTANT_NAME.zh, 'RainbowMuse');
+  assert.equal(VOICE_ASSISTANT_NAME.en, 'RainbowMuse');
   const zh = JSON.stringify(strings(getTranslations('zh-CN'), 'zh'));
-  assert.match(zh, /语音助手/);
+  assert.match(zh, /RainbowMuse/);
   // The model's own prompt calls it by the same name.
-  assert.match(getTranslations('zh-CN').openskydive.duplexSceneInstructions, /语音助手/);
-  assert.match(getTranslations('en-US').openskydive.duplexSceneInstructions, /Voice Assistant/);
+  assert.match(getTranslations('zh-CN').openskydive.duplexSceneInstructions, /RainbowMuse/);
+  assert.match(getTranslations('en-US').openskydive.duplexSceneInstructions, /RainbowMuse/);
 });
 
 interface Allow { max: number; reason: string }

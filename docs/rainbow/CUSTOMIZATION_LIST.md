@@ -48,7 +48,7 @@
 
 | 文件 | 类型 | 改动 |
 |---|---|---|
-| `shared/voice-assistant.ts` | 新增 | 语音助手的显示名（一处改全局） |
+| `shared/voice-assistant.ts` | 新增 | 语音助手的显示名 RainbowMuse（一处改全局） |
 | `shared/rainbow-config.ts` | Rainbow 专用 | `RAINBOW_TEXT_AI_AVAILABLE`/`textAiNotOpen()`；`rainbowizeAccountWording` 扩展了规则 |
 | `server/providers/link.ts`、`server/providers/opendesign.ts`（`requireLinkProfile` 一行） | **官方文件** | 网关错误文字去品牌；Rainbow 模式下抛"内测未开放"专用错误 |
 | `server/remake/adapt.ts`、`server/agents/pi-models.ts`、`web/src/components/remake/AdaptStudio.tsx`、`web/src/components/agent/AgentFeedback.tsx` | **官方文件** | 拆解/Agent 的"内测未开放"提示 |

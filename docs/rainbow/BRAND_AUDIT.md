@@ -7,7 +7,7 @@
 
 ## 1. 结论（一句话）
 
-- 老板看到的两处都已查清并处理：**语音副驾**现在统一叫"语音助手"（英文 Voice Assistant），名字只在 `shared/voice-assistant.ts` 一处；**短剧拆解**在 Rainbow 模式下**不再让用户点了报错**，页面直接提示"AI 拆解/改编功能内测期间暂未开放，敬请期待"，"开始拆解"按钮置灰。
+- 老板看到的两处都已查清并处理：**语音副驾**现在统一叫 **RainbowMuse**（老板 2026-12-22 定的正式名，中英文界面相同），名字只在 `shared/voice-assistant.ts` 一处；**短剧拆解**在 Rainbow 模式下**不再让用户点了报错**，页面直接提示"AI 拆解/改编功能内测期间暂未开放，敬请期待"，"开始拆解"按钮置灰。
 - CEO 的判断**成立**：401 不是连上了官方服务。Rainbow 模式下文字 AI 网关根本没接（`getAgentLinkProfile` 直接返回空），代码在发请求之前就在本地抛出"401"，文字是旧品牌写死的。详见第 3 节。
 - 界面上所有页面（中/英各 35 个）扫描后，除"关于"页的开源来源声明（保留）外，没有可见的 OpenTV/OpenDesign/OpenSkydive 字样；唯一还在界面里出现的旧编号是插件扩展页里的 **技能编号 `opentv-director` 等**（内部编号，见第 4 节"需要 CEO 决定"）。
 - 新增自动检查 `tests/brand-residue.test.ts`（5 项），以后再混进旧品牌字样会让测试失败。
@@ -16,15 +16,15 @@
 
 | # | 位置 | 原文（用户看到的） | 处理 |
 |---|---|---|---|
-| 1 | 语音副驾面板标题、收起/展开/设置按钮、悬停提示、加载失败提示（`web/src/i18n/openskydive.ts`、`web/src/components/voice/VoiceCompanion.tsx`） | OpenSkydive / 展开 OpenSkydive / 打开总设置 → OpenSkydive … | 改成"语音助手"/"Voice Assistant"，来自 `shared/voice-assistant.ts` |
-| 2 | 语音副驾给模型的提示词（`duplexSceneInstructions` 中英、`server/freefall-engine.ts` 的引导/操控两个模式提示） | "你是……的实时语音副驾 OpenSkydive" / "You are OpenSkydive…" | 自称同步改为"语音助手"/Voice Assistant（同一个常量） |
-| 3 | 语音助手的屏幕光标标牌（`desktop/src/cursorOverlay.ts`，AI 操控屏幕时在系统层显示） | OpenSkydive | 按系统语言显示"语音助手"/Voice Assistant |
+| 1 | 语音副驾面板标题、收起/展开/设置按钮、悬停提示、加载失败提示（`web/src/i18n/openskydive.ts`、`web/src/components/voice/VoiceCompanion.tsx`） | OpenSkydive / 展开 OpenSkydive / 打开总设置 → OpenSkydive … | 改成 RainbowMuse，来自 `shared/voice-assistant.ts` |
+| 2 | 语音副驾给模型的提示词（`duplexSceneInstructions` 中英、`server/freefall-engine.ts` 的引导/操控两个模式提示） | "你是……的实时语音副驾 OpenSkydive" / "You are OpenSkydive…" | 自称同步改为 RainbowMuse（同一个常量） |
+| 3 | 语音助手的屏幕光标标牌（`desktop/src/cursorOverlay.ts`，AI 操控屏幕时在系统层显示） | OpenSkydive | 显示 RainbowMuse |
 | 4 | "已中止当前 Agent 执行"、"已急停……"提示 | OpenSkydive：…… | 同上 |
 | 5 | 设置 → 存储与缓存（四种语言，`shared/storage.ts`） | 本地权重 / "MiniMax H3 和 OpenSkydive 本地权重"、删除确认 | 同上 |
-| 6 | 本地视觉模型未下载/配置无效的报错（`server/local-models.ts`、`server/freefall-engine.ts`） | 请在「设置 → OpenSkydive」…… | 改为「设置 → 语音助手」 |
-| 7 | 设置左侧导航标题与搜索关键词（`settings-nav.ts`、`account-channel.ts`） | "Rainbow 语音助手"（这个不是旧品牌，保留）；搜索词里带 openskydive / opendesign | 标题改为"Rainbow + 常量里的名字"；搜索词里去掉旧名 |
+| 6 | 本地视觉模型未下载/配置无效的报错（`server/local-models.ts`、`server/freefall-engine.ts`） | 请在「设置 → OpenSkydive」…… | 改为「设置 → RainbowMuse」 |
+| 7 | 设置左侧导航标题与搜索关键词（`settings-nav.ts`、`account-channel.ts`） | "RainbowMuse"；搜索词里带 openskydive / opendesign | 标题改为常量里的名字（RainbowMuse）；搜索词里去掉旧名、加上 rainbowmuse |
 | 8 | 语音助手模型下拉分组名、说明（`server/freefall-engine.ts`） | "OpenDesign 云端账号"、"走 OpenDesign 工作区额度"、"需登录 OpenDesign" | 改为"Rainbow 账户 / 走 Rainbow 账户余额 / 需登录 Rainbow" |
-| 9 | 语音助手云端规划未配置时的回复（`server/voice-companion.ts`） | 请先登录 OpenDesign 账号或…添加 API Key | Rainbow 模式：提示"语音助手的云端规划功能内测期间暂未开放。" |
+| 9 | 语音助手云端规划未配置时的回复（`server/voice-companion.ts`） | 请先登录 OpenDesign 账号或…添加 API Key | Rainbow 模式：提示"RainbowMuse 的云端规划功能内测期间暂未开放。" |
 | 10 | 短剧拆解失败提示（`server/remake/adapt.ts`，老板截图那条） | "AI 拆解/改编服务调用失败：OpenDesign Link HTTP 401: Sign in to OpenDesign again. 请重新登录 OpenDesign。" | 见下面 10a–10c |
 | 10a | 文字 AI 网关统一错误（`server/providers/link.ts`） | OpenDesign Link HTTP 401 / Sign in to OpenDesign again | 前缀改为 "AI service"，401 改为"登录状态已失效，请重新登录"；Rainbow 模式下网关没接时是新的专用错误"AI 文字服务内测期间暂未开放" |
 | 10b | 短剧拆解页（`AdaptStudio.tsx`），截图 `zh-CN-remake-story.jpg` | 点"开始拆解"才报错 | Rainbow 模式文字 AI 未开放时：显示提示条、"开始拆解"置灰，不会让用户点了再报错；后台就绪后把 `shared/rainbow-config.ts` 的 `RAINBOW_TEXT_AI_AVAILABLE` 改为 `true` 即可放开 |
@@ -66,15 +66,14 @@
 1. **技能编号与 MCP 工具名仍带 opentv**（`opentv-director`、`opentv_create_project` 等）。"插件扩展"页的示例提示和 Agent 看到的工具名里会出现；`skills/*/SKILL.md` 正文也大量使用 `opentv_*` 工具名和 `opentv` 命令（共约 200 处）。这些是 Agent 与程序之间的接口名，改名要连同 MCP 工具注册、CLI、技能文件及其 SHA-256 清单一起改，属于功能改动。**建议**：先保留（客户几乎不会读到），等老板定了正式名字，由客户端工程师一次性重命名并补迁移；本次已把客户能读到的显示文字改掉。
 2. **CLI 命令名**：品牌配置里命令是 `rainbowtv`，但 `cli/commands.ts` 的帮助文字、`skills/opentv-cli/SKILL.md` 仍写 `opentv`。外部 Agent 照着写 `opentv` 会找不到命令。**建议**列入上一条的重命名一起做。
 3. **插件清单里的作者名**（`.claude-plugin/*.json` 等 "OpenTV Contributors"）：属于原作者署名，仅在 Claude Code 的插件市场里可见，**建议保留**；如要改需连同 `scripts/brand/sync-brand.ts` 一起改。
-4. **语音助手的正式名字**：老板定了之后只改 `shared/voice-assistant.ts` 一个文件的两个值；本地模型目录名 `openskydive` 是否迁移另议（迁移要处理已下载的几 GB 模型）。
-5. 语音助手的悬浮光标牌（桌面端系统层）按**系统语言**显示中文或英文，不跟随软件内的语言设置；如需一致，要把软件语言传给桌面端（小改动，未做）。
+4. **语音助手的正式名字**：老板已定为 RainbowMuse，已改好（只改了 `shared/voice-assistant.ts`）；本地模型目录名 `openskydive` 是否迁移另议（迁移要处理已下载的几 GB 模型）。
 
 ## 5. 自动检查
 
 `tests/brand-residue.test.ts`（随 `npm test` 运行）：
 
 1. 把中/英/日/韩四种语言的**全部界面文字**逐条检查，出现旧品牌整词就失败（关于页的开源声明除外）。
-2. 检查"语音助手"名字常量存在，且模型自称与之一致。
+2. 检查RainbowMuse 名字常量存在，且模型自称与之一致。
 3. 扫描界面代码、桌面端、数据文件（技能目录、模板、互动影游）、服务端报错的源码；旧品牌整词只允许出现在 `tests/fixtures/brand-residue-allowlist.json` 里列出的文件和**不超过登记的行数**（登记数只许减不许增，每条写了原因）。
 4. 用一批真实的服务端报错原文验证：Rainbow 模式下经过 `rainbowizeAccountWording` / `formatUserError` 后不含旧品牌。
 5. 文字网关的两种错误（登录失效、内测未开放）不含旧品牌，且"内测未开放"显示为通俗中文。

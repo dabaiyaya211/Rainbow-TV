@@ -56,7 +56,7 @@ export const openskydiveZh = {
   modelsRefresh: '刷新',
   modelsLoading: '正在读取本机模型状态...',
   modelsGroupVoiceTitle: '1. 语音识别（四选一 · 挑 1 个即可）',
-  modelsGroupVoiceHint: '让语音助手在本机识别语音，同类模型不必重复下载。',
+  modelsGroupVoiceHint: `让${VOICE_ASSISTANT_NAME.zh}在本机识别语音，同类模型不必重复下载。`,
   modelsGroupVoiceReady: '已配好语音模型',
   modelsGroupTurnTitle: '2. 停顿识别增强（可选）',
   modelsGroupTurnHint: '说话中途卡壳或思考停顿时，不急着截断你的话。',
