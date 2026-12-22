@@ -5,6 +5,7 @@ import { promisify } from 'node:util';
 import { posix, win32 } from 'node:path';
 import { findNodeAtLocation, getNodeValue, parseTree, type ParseError } from 'jsonc-parser';
 import type { AgentAdapter, AgentContext, FieldEdit, SwitchTarget } from '../types.ts';
+import { BRAND } from '../../../shared/brand.ts';
 
 const provider = 'opentv-go';
 
@@ -79,7 +80,7 @@ async function config(ctx: AgentContext, file: string) {
   const list = (name: string) => findNodeAtLocation(root, [name])?.children?.map(node => node.value);
   const enabled = list('enabled_providers');
   if (list('disabled_providers')?.includes(provider) || (enabled && !enabled.includes(provider))) {
-    throw new ConfigIssue('OpenCode 服务商列表未允许 OpenDesign GO。');
+    throw new ConfigIssue(`OpenCode 服务商列表未允许 ${BRAND.accountName}。`);
   }
   const policies = findNodeAtLocation(root, ['policies']);
   const rules = policies ? JSON.stringify(getNodeValue(policies)) : '';
@@ -91,7 +92,7 @@ function fields({ v2, section, options }: Awaited<ReturnType<typeof config>>, ta
   const prefix = [section, provider];
   const ids = new Set([...target.models, target.model]);
   return [
-    { path: [...prefix, 'name'], value: 'OpenDesign GO' },
+    { path: [...prefix, 'name'], value: BRAND.accountName },
     { path: [...prefix, v2 ? 'package' : 'npm'], value: v2 ? '@opencode/ai/providers/openai-compatible' : '@ai-sdk/openai-compatible' },
     { path: [...prefix, options, 'baseURL'], value: target.linkBaseUrl.replace(/\/+$/, '') + '/v1' },
     { path: [...prefix, options, 'apiKey'], value: target.apiKey, secret: true },
@@ -121,7 +122,7 @@ export const opencodeAdapter: AgentAdapter = {
     const result = { ...cli, installed, configFiles: [file], notes };
     try {
       const current = await config(ctx, file);
-      if (current.policyWarning) notes.push('OpenCode policies 包含 provider.use 拒绝规则，可能阻止使用 OpenDesign GO。');
+      if (current.policyWarning) notes.push(`OpenCode policies 包含 provider.use 拒绝规则，可能阻止使用 ${BRAND.accountName}。`);
       return result;
     } catch (error) {
       return { ...result, unsupportedReason: reason(error, '无法读取 OpenCode 配置。') };

@@ -1,3 +1,5 @@
+import { BRAND } from './brand.ts';
+
 // Rainbow distribution switches. Everything a release build decides lives in this one file.
 //
 // Upstream merge note: this is a Rainbow-only file. Official code never imports it except the
@@ -86,7 +88,11 @@ export function rainbowizeAccountWording(text: string): string {
     .replace(/或在设置里配置自带 Key。?/g, '')
     // Account name
     .replace(/OpenDesign 账号/g, 'Rainbow 账户')
-    .replace(/OpenDesign/g, 'Rainbow');
+    .replace(/OpenDesign (?:Cloud|GO|Link|workspace)\b/gi, 'Rainbow')
+    .replace(/OpenDesign/gi, 'Rainbow')
+    // Old product name and the legacy login helper (never shown to Rainbow customers)
+    .replace(/OpenTV/g, BRAND.displayName)
+    .replace(/\bVela\b/g, 'Rainbow');
 }
 
 const BLOCKED_UPSTREAM_HOSTS = [

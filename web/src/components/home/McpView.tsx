@@ -382,7 +382,7 @@ export function McpView() {
           setupCommand: 'npm run setup -- --host claude',
           supportsOneClickSetup: true,
           configText: JSON.stringify(
-            { mcpServers: { opentv: { type: 'http', url: endpointUrl } } },
+            { mcpServers: { [BRAND.internal.mcpServerName]: { type: 'http', url: endpointUrl } } },
             null,
             2,
           ),
@@ -395,7 +395,7 @@ export function McpView() {
           pathHint: '~/.codex/config.toml',
           setupCommand: 'npm run setup -- --host codex',
           supportsOneClickSetup: true,
-          configText: `[mcp_servers.opentv]\nurl = "${endpointUrl}"\ntool_timeout_sec = ${timeoutSec}`,
+          configText: `[mcp_servers.${BRAND.internal.mcpServerName}]\nurl = "${endpointUrl}"\ntool_timeout_sec = ${timeoutSec}`,
         },
         {
           id: 'antigravity',
@@ -572,8 +572,8 @@ export function McpView() {
           conflict: isConflict,
           message: isConflict
             ? isZh
-              ? `检测到已有非 ${BRAND.displayName} 托管的 opentv 配置，已暂停写入以防误覆盖。`
-              : 'An unmanaged "opentv" entry already exists and was left untouched.'
+              ? `检测到已有非 ${BRAND.displayName} 托管的 ${BRAND.internal.mcpServerName} 配置，已暂停写入以防误覆盖。`
+              : `An unmanaged "${BRAND.internal.mcpServerName}" entry already exists and was left untouched.`
             : `${client.name}: ${error instanceof Error ? error.message : String(error)}`,
         },
       }));
@@ -985,7 +985,7 @@ export function McpView() {
                     <div className="otv-mcp-note">
                       {isZh
                         ? `检测到已有非 ${BRAND.displayName} 托管的同名配置，默认保留未改动。`
-                        : 'An unmanaged "opentv" entry exists and was left untouched.'}
+                        : `An unmanaged "${BRAND.internal.mcpServerName}" entry exists and was left untouched.`}
                     </div>
                   )}
                   {activeConnStatus === 'connected' && activeConn?.autoConnected && (

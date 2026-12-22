@@ -5,6 +5,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { lookup, parseConfig } from '../engine/patch.ts';
 import type { AgentAdapter, AgentContext, DetectResult, FieldEdit, SwitchTarget } from '../types.ts';
+import { BRAND } from '../../../shared/brand.ts';
 
 const run = promisify(execFile);
 
@@ -79,7 +80,7 @@ function fields(target: SwitchTarget): FieldEdit[] {
   return [
     { path: ['model_provider'], value: 'opendesign' },
     { path: ['model'], value: target.model },
-    { path: [...provider, 'name'], value: 'OpenDesign GO' },
+    { path: [...provider, 'name'], value: BRAND.accountName },
     { path: [...provider, 'base_url'], value: target.linkBaseUrl.replace(/\/+$/, '') + '/v1' },
     { path: [...provider, 'wire_api'], value: 'responses' },
     { path: [...provider, 'requires_openai_auth'], value: false },

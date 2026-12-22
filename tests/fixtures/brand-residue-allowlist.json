@@ -1,0 +1,113 @@
+{
+ "comment": "RAI-35: files that may still contain old brand WORDS in non-comment lines. \"max\" can only go down. Add a file here only with a reason a non-programmer can follow.",
+ "files": {
+  "cli/commands.ts": {
+   "max": 4,
+   "reason": "command-line help text for the developer CLI (`opentv` command names); owner decision pending (BRAND_AUDIT.md §open decisions)"
+  },
+  "desktop/e2e/install.mjs": {
+   "max": 2,
+   "reason": "developer test script, not shipped to customers"
+  },
+  "desktop/e2e/lifecycle.mjs": {
+   "max": 4,
+   "reason": "developer test script, not shipped to customers"
+  },
+  "desktop/e2e/packaged.spec.mjs": {
+   "max": 1,
+   "reason": "developer test script, not shipped to customers"
+  },
+  "desktop/scripts/sign-windows.mjs": {
+   "max": 1,
+   "reason": "build-time signing script, never shown to customers"
+  },
+  "desktop/src/logger.ts": {
+   "max": 1,
+   "reason": "matches the server start-up log line; not shown"
+  },
+  "desktop/src/secret-bridge.ts": {
+   "max": 1,
+   "reason": "internal encryption namespace string (changing it would orphan stored credentials)"
+  },
+  "desktop/src/storage.ts": {
+   "max": 1,
+   "reason": "regex that recognises old update-package file names for cleanup"
+  },
+  "server/agents/runtime.ts": {
+   "max": 1,
+   "reason": "server message; rewritten to Rainbow wording before display (web ApiError / formatUserError) - convert to BRAND when the file is next touched"
+  },
+  "server/index.ts": {
+   "max": 4,
+   "reason": "server message; rewritten to Rainbow wording before display (web ApiError / formatUserError) - convert to BRAND when the file is next touched"
+  },
+  "server/interactive/importers.ts": {
+   "max": 1,
+   "reason": "raw server error text; rewritten before display"
+  },
+  "server/mcp/account.ts": {
+   "max": 1,
+   "reason": "server message; rewritten to Rainbow wording before display (web ApiError / formatUserError) - convert to BRAND when the file is next touched"
+  },
+  "server/mcp/tools.ts": {
+   "max": 6,
+   "reason": "server message; rewritten to Rainbow wording before display (web ApiError / formatUserError) - convert to BRAND when the file is next touched"
+  },
+  "server/projects/account-models.ts": {
+   "max": 2,
+   "reason": "server message; rewritten to Rainbow wording before display (web ApiError / formatUserError) - convert to BRAND when the file is next touched"
+  },
+  "server/providers/atlascloud.ts": {
+   "max": 1,
+   "reason": "server message; rewritten to Rainbow wording before display (web ApiError / formatUserError) - convert to BRAND when the file is next touched"
+  },
+  "server/providers/compatible.ts": {
+   "max": 1,
+   "reason": "server message; rewritten to Rainbow wording before display (web ApiError / formatUserError) - convert to BRAND when the file is next touched"
+  },
+  "server/providers/fal.ts": {
+   "max": 2,
+   "reason": "server message; rewritten to Rainbow wording before display (web ApiError / formatUserError) - convert to BRAND when the file is next touched"
+  },
+  "server/providers/local-video.ts": {
+   "max": 1,
+   "reason": "server message; rewritten to Rainbow wording before display (web ApiError / formatUserError) - convert to BRAND when the file is next touched"
+  },
+  "server/providers/media-recovery.ts": {
+   "max": 2,
+   "reason": "raw server error text; rewritten before display by rainbowizeAccountWording (web ApiError / formatUserError)"
+  },
+  "server/providers/opendesign.ts": {
+   "max": 50,
+   "reason": "server message; rewritten to Rainbow wording before display (web ApiError / formatUserError) - convert to BRAND when the file is next touched"
+  },
+  "server/providers/store.ts": {
+   "max": 27,
+   "reason": "server message; rewritten to Rainbow wording before display (web ApiError / formatUserError) - convert to BRAND when the file is next touched"
+  },
+  "server/providers/wavespeed.ts": {
+   "max": 1,
+   "reason": "server message; rewritten to Rainbow wording before display (web ApiError / formatUserError) - convert to BRAND when the file is next touched"
+  },
+  "server/remake/service.ts": {
+   "max": 1,
+   "reason": "regex matching raw server errors"
+  },
+  "server/scripts/mlx_vlm_server.py": {
+   "max": 1,
+   "reason": "developer log text of the optional local model server"
+  },
+  "shared/account-models.ts": {
+   "max": 12,
+   "reason": "texts already pass through rainbowizeAccountWording in missingAccountModelMessage"
+  },
+  "shared/rainbow-config.ts": {
+   "max": 6,
+   "reason": "the rewrite rules themselves"
+  },
+  "web/src/components/remake/ProductionSettings.tsx": {
+   "max": 1,
+   "reason": "internal price-label marker compared in code, never shown"
+  }
+ }
+}

@@ -13,6 +13,7 @@ import type { ProviderService } from './providers/store.ts';
 import type { ChatMessage } from './providers/atlascloud.ts';
 import { localVisionSession, BUILTIN_LOCAL_VLM_MODEL_ID, ensureLocalVlmReady, getLocalVlmStatus } from './local-models.ts';
 import { VOICE_ASSISTANT_NAME } from '../shared/voice-assistant.ts';
+import { accountChannelLabel } from '../shared/rainbow-config.ts';
 
 export type FreefallMode = 'drive' | 'guide' | 'dry-run';
 
@@ -235,12 +236,12 @@ export async function listAvailableVisionModels(
               label: shortName,
               vendor: 'provider',
               group: 'opendesign',
-              groupLabel: isZh ? 'OpenDesign 云端账号' : 'OpenDesign Cloud',
+              groupLabel: accountChannelLabel(isZh),
               providerId: odProvider.id,
-              providerName: odProvider.name || 'OpenDesign',
+              providerName: odProvider.name || BRAND.accountName,
               model: m.id,
               available: true,
-              note: note || (isZh ? '走 OpenDesign 工作区额度' : 'Uses OpenDesign workspace balance'),
+              note: note || (isZh ? `走 ${BRAND.accountName} 账户余额` : `Uses ${BRAND.accountName} account balance`),
             });
           }
         } else if (!signedIn && amrReady) {
@@ -253,9 +254,9 @@ export async function listAvailableVisionModels(
               label: m.label.replace(/\s*\(AMR\)$/, ''),
               vendor: 'amr',
               group: 'opendesign',
-              groupLabel: isZh ? 'OpenDesign 云端账号' : 'OpenDesign Cloud',
+              groupLabel: accountChannelLabel(isZh),
               providerId: odProvider.id,
-              providerName: odProvider.name || 'OpenDesign',
+              providerName: odProvider.name || BRAND.accountName,
               model: m.model,
               available: true,
               note: isZh ? m.note : 'Fast cloud multimodal',
@@ -264,12 +265,12 @@ export async function listAvailableVisionModels(
         } else if (!signedIn) {
           options.push({
             spec: `provider:${odProvider.id}:opendesign:deepseek-v4-flash-vision-exp`,
-            label: isZh ? 'DeepSeek V4 Flash Vision (需登录 OpenDesign)' : 'DeepSeek V4 Flash Vision (Sign in required)',
+            label: isZh ? `DeepSeek V4 Flash Vision (需登录 ${BRAND.accountName})` : 'DeepSeek V4 Flash Vision (Sign in required)',
             vendor: 'provider',
             group: 'opendesign',
-            groupLabel: isZh ? 'OpenDesign 云端账号' : 'OpenDesign Cloud',
+            groupLabel: accountChannelLabel(isZh),
             providerId: odProvider.id,
-            providerName: odProvider.name || 'OpenDesign',
+            providerName: odProvider.name || BRAND.accountName,
             model: 'opendesign:deepseek-v4-flash-vision-exp',
             available: false,
             note: isZh ? '登录账号后零配置即用' : 'Sign in for zero-config cloud vision',
@@ -775,7 +776,7 @@ export function buildFreefallSystemPrompt(
   const isZh = isZhLocale(locale);
   const langName = isZh ? 'Chinese' : 'English';
   if (mode === 'guide') {
-    return `You are OpenSkydive in Guide mode for ${BRAND.displayName}: a helpful visual guide who NEVER clicks or mutates anything. You explain in ${langName} and draw annotations on screen; the user acts themselves.
+    return `You are ${VOICE_ASSISTANT_NAME.en} in Guide mode for ${BRAND.displayName}: a helpful visual guide who NEVER clicks or mutates anything. You explain in ${langName} and draw annotations on screen; the user acts themselves.
 
 Reply with command lines ONLY: one command per line, no prose, no numbering, no markdown, no code fences.
 Coordinates are on a 0-1000 grid over the screenshot (0 0 top-left, 1000 1000 bottom-right).
@@ -802,7 +803,7 @@ Rules:
     ? `point "Clear English visual description" X Y   (hand off one mouse click to local Dexter-1-0.8B pointer model; X Y is 0-1000 approximate center hint)\n`
     : '';
 
-  return `You are OpenSkydive, a real-time computer-use agent operating ${BRAND.displayName} by emitting short plain-text command lines. Each line executes the instant its newline arrives, while you keep writing.
+  return `You are ${VOICE_ASSISTANT_NAME.en}, a real-time computer-use agent operating ${BRAND.displayName} by emitting short plain-text command lines. Each line executes the instant its newline arrives, while you keep writing.
 
 Reply with command lines ONLY: one command per line, no JSON, no prose, no numbering, no markdown, no code fences.
 Coordinates are on a 0-1000 grid over the attached screenshot (0 0 top-left, 1000 1000 bottom-right).

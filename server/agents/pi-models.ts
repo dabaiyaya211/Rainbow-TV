@@ -1,3 +1,4 @@
+import { BRAND } from '../../shared/brand.ts';
 import { KEY_REQUIRED_PRESETS } from '../../shared/compatible-provider.ts';
 import { DEFAULT_MODEL_BY_MODALITY } from '../../shared/model-defaults.ts';
 import { agentModelRequest } from '../../shared/agent-model-id.ts';
@@ -47,7 +48,7 @@ export function createVelaModelSource(profile = getAgentLinkProfile()): AgentMod
       }
     },
     async listModels(signal) {
-      if (!(await profile)?.runtimeKey) throw new AgentTurnError('not_signed_in', 'Sign in to OpenDesign.');
+      if (!(await profile)?.runtimeKey) throw new AgentTurnError('not_signed_in', `Sign in to ${BRAND.accountName}.`);
       const { data } = await link.loadCatalog(signal);
       return data.filter((row) => isLinkTextOutputModel(row) && parseUpstreamAvailability(row).available)
         .map(modelInfo);
@@ -109,7 +110,7 @@ export async function selectAgentModel(
     if (matches.length === 1) return matches[0];
     if (!automatic || matches.length > 1) throw unavailable();
   }
-  if (!signedIn || !account) throw new AgentTurnError('not_signed_in', 'Sign in to OpenDesign.');
+  if (!signedIn || !account) throw new AgentTurnError('not_signed_in', `Sign in to ${BRAND.accountName}.`);
   const models = await account.listModels(signal).catch(() => {
     signal.throwIfAborted();
     throw new AgentTurnError('model_unavailable', 'Cannot load the account model catalog.');

@@ -7,6 +7,7 @@ import { isDeepStrictEqual, promisify } from 'node:util';
 import { buildExternalAgentEnv } from '../../agents/environment.ts';
 import { searchDirs } from '../../toolchain.ts';
 import type { AgentAdapter, AgentContext, DetectResult, FieldEdit, SwitchTarget } from '../types.ts';
+import { BRAND } from '../../../shared/brand.ts';
 
 const restartHint = '请重启 Antigravity 桌面版，并在新终端中启动 agy。';
 
@@ -168,7 +169,7 @@ async function inspect(ctx: AgentContext, probeVersion: boolean): Promise<Detect
   const notes = [
     `桌面版：${app ? app.version ?? '已检测到，版本未知' : '未检测到'}。agy：${agy ? agy.version ?? '已检测到，版本未知' : '未检测到'}。`,
     `${app?.version ? '使用' : '未识别桌面版本，按现有文件推断使用'}${useLegacy ? '旧版 ~/.antigravity/settings.json' : '新版 ~/.gemini/config/config.json'}。`,
-    '使用 OpenDesign GO 期间，Antigravity 无法使用 Google 登录。没有模型目录接口时，上下文窗口统一显示 200K。',
+    `使用 ${BRAND.accountName} 期间，Antigravity 无法使用 Google 登录。没有模型目录接口时，上下文窗口统一显示 200K。`,
     restartHint,
   ];
   const reasons: string[] = [];

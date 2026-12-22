@@ -1,4 +1,5 @@
 import { BRAND, DISPLAY_NAMES } from '../../../shared/brand.ts';
+import { rainbowizeAccountWording } from '../../../shared/rainbow-config.ts';
 import { contentPolicyCategory } from '../../../shared/content-policy.ts';
 import { outputPolicyNotice } from '../i18n/content-policy.ts';
 import type { Locale } from '../i18n/locale.ts';
@@ -167,6 +168,15 @@ export function isContentSafetyError(raw: string): boolean {
 export function formatUserError(
   input: unknown,
   locale: UserErrorLocale = 'zh-CN',
+  opts?: FormatUserErrorOptions,
+): string {
+  // Rainbow (RAI-35): whatever the rules below return, old brand names are rewritten in Rainbow mode.
+  return rainbowizeAccountWording(formatUserErrorRaw(input, locale, opts));
+}
+
+function formatUserErrorRaw(
+  input: unknown,
+  locale: UserErrorLocale,
   opts?: FormatUserErrorOptions,
 ): string {
   const isZh = locale === 'zh-CN';

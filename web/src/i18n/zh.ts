@@ -14,7 +14,7 @@ export const zh = {
   agentStatus: { step: '逐步确认', auto: '自动放行', change: '点击切换确认策略', unread: (count: number) => `${count} 条未读`,
   },
   desktopControls: { projects: '已打开的项目', model: '模型名称', script: '建模脚本' },
-  transcriptionUnavailable: '语音识别不可用。请设置 OPENTV_VOICE_WHISPER_URL 后重启，或使用文字输入。',
+  transcriptionUnavailable: '语音识别不可用，请使用文字输入。',
   agentFeedback: {
     destinationChanged: '画布或会话已变更，请返回原对话后继续。',
     modelsFailed: '模型列表加载失败。',

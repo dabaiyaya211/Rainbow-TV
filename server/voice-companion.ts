@@ -6,6 +6,7 @@ import { Hono, type Context } from 'hono';
 import { amphionEndpoint, amphionWorker, probeAmphionLiveStatus } from './amphion-live.ts';
 import { runCommand as execFileAsync } from './child-processes.ts';
 import { resolveOpenSkydiveHome } from './openskydive-home.ts';
+import { textAiNotOpen } from '../shared/rainbow-config.ts';
 import type { ProviderService } from './providers/store.ts';
 import type { ChatMessage } from './providers/atlascloud.ts';
 import {
@@ -1144,7 +1145,7 @@ async function planTurnWithCloudRouter(input: {
       turnComplete: true,
       waiting: false,
       consumed: input.transcript,
-      reply: '未配置云端规划服务，请先登录 OpenDesign 账号或在「设置 → 模型供应商」添加 API Key。',
+      reply: textAiNotOpen() ? '语音助手的云端规划功能内测期间暂未开放。' : '未配置云端规划服务，请先登录账号或在「设置 → 模型供应商」添加 API Key。',
       actions: [],
       source: 'fallback',
     };

@@ -204,7 +204,7 @@ export async function amrFetch(target: string, init: RequestInit) {
       if (request.body) throw new Error('Unexpected gateway submission redirect');
       request = { signal: init.signal };
     }
-    if (isBlockedUpstreamUrl(next)) throw new Error('Blocked: OpenDesign services are disabled in Rainbow mode.');
+    if (isBlockedUpstreamUrl(next)) throw new Error('Blocked: the legacy cloud service is disabled in Rainbow mode.');
     target = next.href;
   }
 }

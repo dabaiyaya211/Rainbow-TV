@@ -15,7 +15,7 @@ export const en = {
     unread: (count: number) => `${count} unread`,
   },
   desktopControls: { projects: 'Open projects', model: 'Model name', script: 'Model script' },
-  transcriptionUnavailable: 'Speech recognition unavailable. Set OPENTV_VOICE_WHISPER_URL and restart, or use text input.',
+  transcriptionUnavailable: 'Speech recognition is unavailable. Use text input instead.',
   agentFeedback: {
     destinationChanged: 'The canvas or session changed. Return to the original conversation to continue.',
     modelsFailed: 'Failed to load models.',

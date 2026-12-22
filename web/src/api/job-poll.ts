@@ -1,3 +1,4 @@
+import { rainbowizeAccountWording } from '../../../shared/rainbow-config.ts';
 import type { WorkflowJob } from '../../../shared/types.ts';
 
 export class ApiError extends Error {
@@ -5,7 +6,8 @@ export class ApiError extends Error {
   body?: unknown;
 
   constructor(message: string, status: number, body?: unknown) {
-    super(message);
+    // Rainbow (RAI-35): last-mile guard so no server message shows an old brand name.
+    super(rainbowizeAccountWording(message));
     this.name = 'ApiError';
     this.status = status;
     this.body = body;

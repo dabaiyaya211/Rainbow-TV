@@ -1,3 +1,4 @@
+import { BRAND } from './brand.ts';
 import type {
   AgentApproval,
   AgentChoiceCard,
@@ -1493,8 +1494,8 @@ export function formatConsumerAgentError(
   if (/MissingProviderCredentialsError|API key is missing|No enabled provider/i.test(trimmed)) {
     return {
       summary: isZh
-        ? '当前模型提供商尚未配置凭证，请先在设置中登录 OpenDesign 或填写 API Key。'
-        : 'No model provider credentials configured. Sign in to OpenDesign or add an API key in Settings.',
+        ? `当前模型提供商尚未配置凭证，请先登录 ${BRAND.accountName} 账户。`
+        : `No model provider credentials configured. Sign in to your ${BRAND.accountName} account.`,
       detail: trimmed,
     };
   }

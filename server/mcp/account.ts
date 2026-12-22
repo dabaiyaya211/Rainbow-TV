@@ -9,13 +9,13 @@ function chinese(deps: McpDeps): boolean {
 
 export function accountHint(deps: McpDeps): string {
   return chinese(deps)
-    ? `调用 opentv_account_login 登录 OpenDesign，或在 ${BRAND.displayName} 设置 → 模型供应商（/settings/providers）配置自带 API Key。`
-    : `Call opentv_account_login to sign in to OpenDesign, or add your own API key in ${BRAND.displayName} Settings → Model Providers (/settings/providers).`;
+    ? `调用 opentv_account_login 登录 ${BRAND.accountName} 账户，或在 ${BRAND.displayName} 设置 → 模型供应商（/settings/providers）配置自带 API Key。`
+    : `Call opentv_account_login to sign in to your ${BRAND.accountName} account, or add your own API key in ${BRAND.displayName} Settings → Model Providers (/settings/providers).`;
 }
 
 export function needsLogin(error: unknown): boolean {
   return error instanceof Error &&
-    /^(?:OpenDesign .*HTTP 401\b|OpenDesign account is not signed in\b)/i.test(error.message);
+    /^(?:(?:OpenDesign|AI service) .*HTTP 401\b|OpenDesign account is not signed in\b)/i.test(error.message);
 }
 
 export function accountSummary(
