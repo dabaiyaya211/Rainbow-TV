@@ -94,10 +94,7 @@ interface ResolvedTrackerRuntime {
 }
 
 function readPackageVersion(): string {
-  const pkg = packageJson as { version?: unknown };
-  return typeof pkg?.version === 'string' && pkg.version.trim()
-    ? pkg.version.trim()
-    : '0.1.0';
+  return packageJson.version.trim() || '0.1.0';
 }
 
 function defaultTrackingConfigDir(env: Readonly<Record<string, string | undefined>> = process.env): string {
@@ -338,7 +335,10 @@ export class OpenTvTrackingClient {
   private initFailed = false;
   private closed = false;
 
+  readonly rainbowReport?: OpenTvTrackerOptions['rainbowReport'];
+
   constructor(options: OpenTvTrackerOptions = {}) {
+    this.rainbowReport = options.rainbowReport;
     const env = options.env ?? process.env;
     this.env = env;
     this.hasCustomEnv = options.env !== undefined;

@@ -9,7 +9,7 @@ import { gpuSnapshot } from './gpu-snapshot.ts';
 
 export function startMonitor(
   electron: typeof app, power: typeof powerMonitor, logger: DesktopLogger, tracker: DesktopTracker | undefined,
-  gate: Pick<OpenTvTracker, 'isDiagnosticsActive'> | undefined, reporter: ReturnType<typeof createReporter>, id: string,
+  gate: Pick<OpenTvTracker, 'isDiagnosticsActive'> | undefined, reporter: ReturnType<typeof createReporter> | undefined, id: string,
   onGpu: (snapshot: ReturnType<typeof gpuSnapshot>) => void,
 ) {
   // fail-open: feature flags remain useful when the driver omits the device list.
@@ -23,7 +23,7 @@ export function startMonitor(
     diagnosticsAllowed: () => gate?.isDiagnosticsActive() === true,
     log: (role, reason, durationMs) => logger.log(role, 'warn', reason, { durationMs }),
     report(role, reason) {
-      if (gate?.isDiagnosticsActive()) reporter.capture(role, reason, faultSummary(null), id, false);
+      if (gate?.isDiagnosticsActive()) reporter?.capture(role, reason, faultSummary(null), id, false);
     },
   });
   power?.on('resume', monitor.resume);

@@ -1,4 +1,5 @@
 export interface TelemetryPreferences {
+  rainbowReports?: boolean | null;
   telemetryEnabled?: boolean;
   diagnosticsEnabled?: boolean;
 }

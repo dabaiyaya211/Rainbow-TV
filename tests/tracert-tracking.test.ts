@@ -1581,11 +1581,11 @@ exec sleep 30`);
 
       // 6. Re-enabling telemetry resumes reporting cleanly
       const enableRes = await fetch(`${url}/api/settings`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ telemetryEnabled: true }),
       });
       assert.equal(enableRes.status, 200);
+      assert.equal((await enableRes.json()).settings.rainbowReports, undefined);
       assert.equal(handle.tracker.isActive(), true);
 
       // 6b. Request with browser DNT / Sec-GPC / X-OpenTV-DNT header suppresses server-side capture

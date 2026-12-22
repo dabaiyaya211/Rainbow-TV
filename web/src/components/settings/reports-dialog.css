@@ -1,0 +1,16 @@
+.rainbow-reports {
+  width: min(440px, 90vw);
+  margin: auto;
+  padding: var(--od-space-24);
+  border: 0;
+  border-radius: var(--od-radius-xl);
+  background: var(--od-panel);
+  color: var(--od-text);
+  font-size: var(--od-text-body);
+  line-height: 1.7;
+}
+.rainbow-reports::backdrop { background: var(--od-overlay); }
+.rainbow-reports h2 { font-size: var(--od-text-title); margin: 0; }
+.rainbow-reports p { margin: var(--od-space-14) 0; }
+.rainbow-reports input { vertical-align: middle; }
+.rainbow-reports footer { display: flex; justify-content: flex-end; gap: var(--od-space-12); margin-top: var(--od-space-24); }

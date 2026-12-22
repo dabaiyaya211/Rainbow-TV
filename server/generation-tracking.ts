@@ -46,6 +46,7 @@ export class GenerationTrace {
   start(input: Start) {
     if (this.input) return;
     this.input = input;
+    this.tracker?.rainbowReport?.('generation_submitted');
     if (input.nodeType === 'stage3d') this.stage = 'generate';
     // The executor defers emission until it can rule out cache hits and recovery.
     // Keep the time already spent preparing inputs and validating providers.
@@ -109,6 +110,7 @@ export class GenerationTrace {
   finish(result: Result) {
     if (!this.input || !this.tracker || this.finished) return;
     this.finished = true;
+    if (result.outcome !== 'cancelled') this.tracker.rainbowReport?.(result.outcome === 'success' ? 'generation_success' : 'generation_failure');
     this.move('save');
     const { prepare, queue, submit, generate, save } = this.elapsed;
     const stages = [prepare, queue, submit, generate, save].map(Math.round);
