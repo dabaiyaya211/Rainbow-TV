@@ -4,9 +4,13 @@ import { compareVersions, releaseTag } from '../../shared/desktop-version.ts';
 
 export type UpdateChannel = 'stable' | 'test' | 'none';
 
+function publishedChannelUrl(channel: UpdateChannel) {
+  return `${BRAND.internal.updateFeedOrigin}/${BRAND.internal.updateFeedPrefix}/${channel}/`;
+}
+
 export function feedUrl(channel: UpdateChannel) {
   if (channel === 'test') return `${RAINBOW_OPS_ORIGIN}/${BRAND.internal.updateFeedPrefix}/test/`;
-  return `${BRAND.internal.updateFeedOrigin}/${BRAND.internal.updateFeedPrefix}/${channel}/`;
+  return publishedChannelUrl(channel);
 }
 
 export function trustedUpdateUrl(value: string, channel: UpdateChannel) {
@@ -51,5 +55,5 @@ export function manualInstaller(channel: UpdateChannel, platform: NodeJS.Platfor
   // Windows currently publishes only the x64 installer, including for ARM emulation.
   const suffix = platform === 'darwin' ? 'mac-' + arch + '.dmg' :
     platform === 'win32' ? 'win-x64-setup.exe' : 'linux-x86_64.AppImage';
-  return feedUrl(channel) + 'latest/' + BRAND.artifactPrefix + '-' + suffix;
+  return publishedChannelUrl(channel) + 'latest/' + BRAND.artifactPrefix + '-' + suffix;
 }

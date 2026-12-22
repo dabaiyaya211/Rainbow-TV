@@ -2503,7 +2503,7 @@ test('test prereleases enforce a reachable floor, with manual fallback when down
     });
     await updates.check('startup');
     assert.equal(updates.mandatory, true);
-    assert.deepEqual(prompts, [['1.0.0-test.10', !failed, feedUrl('test') + `latest/${BRAND.artifactPrefix}-win-x64-setup.exe`]]);
+    assert.deepEqual(prompts, [['1.0.0-test.10', !failed, stable.replace('/stable/', '/test/') + `latest/${BRAND.artifactPrefix}-win-x64-setup.exe`]]);
   }
 });
 
@@ -2564,7 +2564,7 @@ test('NSIS requires concrete publisher names before enabling downloads', () => {
 
 test('manual installers use the packaged channel, Mac architecture and the available Windows installer', () => {
   for (const arch of ['x64', 'arm64']) {
-    assert.equal(manualInstaller('test', 'darwin', arch), feedUrl('test') + `latest/${BRAND.artifactPrefix}-mac-` + arch + '.dmg');
+    assert.equal(manualInstaller('test', 'darwin', arch), stable.replace('/stable/', '/test/') + `latest/${BRAND.artifactPrefix}-mac-` + arch + '.dmg');
     assert.equal(manualInstaller('stable', 'win32', arch), stable + `latest/${BRAND.artifactPrefix}-win-x64-setup.exe`);
   }
 });

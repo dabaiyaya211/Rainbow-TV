@@ -162,7 +162,7 @@
 |---|---|---|---|---|---|
 | 5.1 | 使用统计（Tracert） | Rainbow 发布配置将 `API_ENDPOINTS.prod.tracert` 设为 `null`；上游 SDK 与埋点代码仍保留给非 Rainbow 模式 | Rainbow 发布不连官方 Tracert | 不为 Rainbow 构建注入 Tracert 地址。匿名自建分类只向用户本机服务发送，并需首次明确同意；设置可撤回 | M8-B |
 | 5.2 | 错误/崩溃上报（Sentry） | `desktop/src/sentry.ts`（上游 Sentry 客户端）、`desktop/src/observability.ts`；发行构建在 `desktop/scripts/build.mjs` 锁空 DSN 并关闭原生 minidump 上传 | Rainbow 发行构建不连 Sentry，不发原始崩溃转储；获同意后只报 M8 允许的分类及版本 | 不向 Rainbow 发行包注入第三方 DSN 或原生上传开关。部署指引见 [M8](M8.md) | M8-B |
-| 5.3 | 自动更新 | `desktop/src/updateFeed.ts`、`desktop/scripts/update-channel.mjs`、`scripts/rainbow/update-feed.mjs`、`services/ops/updates.ts` | 普通包默认关闭，Rainbow CLI 跳过检查；`build-windows.ps1 -LocalUpdateTest` 使用本机测试源、独立缓存与预置下一包指纹 | [验收与证书步骤](M8.md)，仅限未签名本机单跳演练 | M8-C（RAI-38） |
+| 5.3 | 自动更新 | `desktop/src/updateFeed.ts`、`desktop/scripts/update-channel.mjs`、`scripts/rainbow/update-feed.mjs`、`services/ops/updates.ts` | 普通包默认关闭，Rainbow CLI 跳过检查；`build-windows.ps1 -LocalUpdateTest` 使用本机测试源、独立缓存与预置下一包指纹；手动下载地址按发布通道生成 | [验收与证书步骤](M8.md)，仅限未签名本机单跳演练 | M8-C（RAI-38，[PR #35](https://github.com/dabaiyaya211/Rainbow-TV/pull/35)） |
 | 5.4 | 远程签名配置 | 见 2.7 | 打包版默认拉取 | 公钥设为 null | M1 |
 | 5.5 | 在线技能目录 | `shared/skill-catalog.ts:6-8`、`server/skills/store.ts:473-484` | 打包版默认从 `releases.open-design.ai` 拉取；`endpoints.releases` 为 null 时改用内置 `skills/` | 随 2.1/2.2 设 null | M1 |
 | 5.6 | 在线模板库 | `server/projects/prism-templates.ts`（`resolvePrismMode` 第 80 行默认 `prod`） | 首页"精选模板"（实测显示 139 个）来自 OpenDesign CMS | 设 `OPENTV_PRISM_ENV=off` 或默认改为 off；`endpoints.prism` 设为 null 前要检查第 314 行的空值处理 | M1 |
