@@ -36,6 +36,15 @@ export function rainbowModeEnabled(env: Record<string, string | undefined> = typ
 export const SHOW_THIRD_PARTY_KEY_ENTRIES: boolean = !rainbowModeEnabled();
 
 /**
+ * RAI-35: the text AI features (short-drama breakdown/adaptation, the Agent's default model, the voice
+ * assistant's cloud vision) still call the old text gateway, which Rainbow mode never connects. Until the
+ * Rainbow backend offers a text model, those entries show "not open during the beta" instead of an error.
+ * When the backend is ready, set this to `true` (and wire the text route in server/providers/opendesign.ts).
+ */
+export const RAINBOW_TEXT_AI_AVAILABLE = false;
+export const textAiNotOpen = (): boolean => rainbowModeEnabled() && !RAINBOW_TEXT_AI_AVAILABLE;
+
+/**
  * Online recharge and price pages come with M4. Until then the balance only shows a hint.
  */
 export const SHOW_ONLINE_BILLING: boolean = !rainbowModeEnabled();

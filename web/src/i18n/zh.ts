@@ -439,7 +439,7 @@ export const zh = {
       invalidFile: '请选择 MP4、MOV、WebM、M4V 或 MKV 格式的视频。',
       tooLarge: '视频超过 500 MB，请压缩后重试。', emptyFile: '文件为空，请重新选择。',
       reused: '已拆解过《{title}》，可直接复用已有结果。', reuse: '直接复用', again: '重新拆解',
-      limit: '改编成片最长 {seconds} 秒', submit: '开始拆解', analyzing: '拆解中…',
+      limit: '改编成片最长 {seconds} 秒', notOpen: 'AI 拆解/改编功能内测期间暂未开放，敬请期待。', submit: '开始拆解', analyzing: '拆解中…',
       readingVideo: '正在分析人物、剧情转折与结尾…', readingStory: '正在分析故事与人物关系…',
       readingSample: '正在提取关键帧并分析剧情…', failed: '拆解失败，请检查素材或稍后重试。',
       reusedToast: '已复用原片拆解，无需重复等待与付费', success: '已识别 {people} 位角色，生成 {ideas} 个改编方向',

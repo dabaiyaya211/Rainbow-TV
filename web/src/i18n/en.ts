@@ -441,7 +441,7 @@ export const en = {
       invalidFile: 'Choose an MP4, MOV, WebM, M4V or MKV video.',
       tooLarge: 'Compress this video to 500 MB or less and try again.', emptyFile: 'This file is empty. Choose another video.',
       reused: 'You can reuse the existing breakdown of “{title}”.', reuse: 'Reuse breakdown', again: 'Analyze again',
-      limit: 'Final video up to {seconds}s', submit: 'Analyze', analyzing: 'Analyzing…',
+      limit: 'Final video up to {seconds}s', notOpen: 'AI breakdown and adaptation is not available during the beta. Stay tuned.', submit: 'Analyze', analyzing: 'Analyzing…',
       readingVideo: 'Analyzing the characters, twists and ending…', readingStory: 'Analyzing the story and characters…',
       readingSample: 'Extracting keyframes and analyzing the plot…', failed: 'Analysis failed. Check your source or try again later.',
       reusedToast: 'Reused the previous breakdown at no extra cost.', success: 'Found {people} characters and {ideas} adaptation ideas',
