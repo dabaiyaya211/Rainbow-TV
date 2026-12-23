@@ -54,6 +54,7 @@ import {
 import type { AdaptProductionSettings } from '@shared/types';
 import { buildAdaptStoryboardPath } from '../../router/paths';
 import { useI18n } from '../../store/useI18n';
+import { textAiNotOpen } from '@shared/rainbow-config';
 import { extractFirstUrl, storyLimits, validateVideo } from './adapt-input';
 import { agentDraftScope, homeDraftKey, useAppStore } from '../../store/useAppStore';
 import { clearSourceDraft, sourceDraftStore, type SourceTab } from './source-draft';
@@ -1265,7 +1266,8 @@ export function AdaptStudio() {
     : storyLength < min ? formatCopy(t.remaining, { count: storyLength, remaining: min - storyLength })
     : storyLength > max ? formatCopy(t.over, { count: storyLength - max, max })
     : formatCopy(t.count, { count: storyLength, max });
-  const canAnalyze = !busy && (
+  const textNotOpen = textAiNotOpen();
+  const canAnalyze = !busy && !textNotOpen && (
     sourceTab === 'link' ? Boolean(link) :
     sourceTab === 'story' ? storyLength >= min && storyLength <= max :
     sourceTab === 'upload' ? Boolean(videoFile) : Boolean(selectedSampleId)
@@ -1985,6 +1987,7 @@ export function AdaptStudio() {
               )}
 
               {analyzeError && <Alert variant="error" description={analyzeError} />}
+              {textNotOpen && <Alert variant="info" description={t.notOpen} data-testid="adapt-not-open" />}
 
               {!reuseMatch && (
                 <div className="adp-composer-foot">

@@ -118,6 +118,7 @@ import {
 } from './discovery.ts';
 import { AgentSettingsConflict, compactDecisions, resolveTurnDecisions } from './turn-decisions.ts';
 import { canvasWrites, computeStructuralCanvasRevision, TurnGuard } from './turn-guard.ts';
+import { rainbowizeAccountWording } from '../../shared/rainbow-config.ts';
 import { nativeModelSummary, portraitChecks, summarizeNode } from './model-context.ts';
 import { buildTurnContext, TURN_GUIDANCE } from './turn-context.ts';
 import { buildDshHeadlessArgs, parseDshOutputLine } from './dsh-recovery.ts';
@@ -397,7 +398,7 @@ export const NATIVE_AGENT_TOOLS: ChatToolDefinition[] = [
     function: {
       name: 'list_models',
       description:
-        'List currently usable (available: true) AI models for text, image, video, or audio generation based on active credentials/OpenDesign sign-in.',
+        rainbowizeAccountWording('List currently usable (available: true) AI models for text, image, video, or audio generation based on active credentials/OpenDesign sign-in.'),
       parameters: {
         type: 'object',
         properties: {
@@ -3547,7 +3548,7 @@ ${choiceHint}
     // tool can retrieve the current catalog when an explicit choice is needed.
     if (!includeExamples) {
       const active = accountStatus?.signedIn && accountStatus.mode === 'opendesign'
-        ? '默认渠道为 OpenDesign 订阅。' : '';
+        ? rainbowizeAccountWording('默认渠道为 OpenDesign 订阅。').replace('Rainbow 订阅', 'Rainbow 账户') : ''; // RAI-35: Rainbow wording in Rainbow mode only
       return active + '指定模型前用 ' + listTool + ` 核对 available: true 和价格。未指定时可省略 model，由 ${BRAND.displayName} 按可用渠道和节点模式绑定。用户指定的模型或渠道不可用时先询问，禁止自行替换。`;
     }
 
@@ -3562,7 +3563,7 @@ ${choiceHint}
         `Active model channel: OpenDesign account (no AtlasCloud BYOK API key configured).`,
         `Always call \`${listTool}\` and pick models with \`available: true\` (prefer \`opendesign:*\` with \`providerId: "opendesign-account"\`) or omit \`model\` so ${BRAND.displayName} auto-binds the active OpenDesign model for each node's modality and mode. Do NOT hardcode unconfigured AtlasCloud model IDs.`,
         `Currently available OpenDesign models — Text: ${summarizeByModality('text')}; Image: ${summarizeByModality('image')}; Video: ${summarizeByModality('video')}; Audio: ${summarizeByModality('audio')}.`,
-      ].join(' ');
+      ].map(rainbowizeAccountWording).join(' '); // RAI-35
     }
 
     if (usable.length > 0) {

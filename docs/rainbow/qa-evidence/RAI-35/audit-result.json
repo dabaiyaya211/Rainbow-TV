@@ -1,0 +1,426 @@
+{
+ "pages": [
+  "zh-CN-home",
+  "zh-CN-projects",
+  "zh-CN-remake",
+  "zh-CN-interactive",
+  "zh-CN-assets",
+  "zh-CN-mcp-hub",
+  "zh-CN-plugins",
+  "zh-CN-pricing",
+  "zh-CN-usage",
+  "zh-CN-academy",
+  "zh-CN-featured",
+  "zh-CN-challenge",
+  "zh-CN-skills",
+  "zh-CN-notfound",
+  "zh-CN-settings-general",
+  "zh-CN-settings-account",
+  "zh-CN-settings-usage",
+  "zh-CN-settings-jimeng",
+  "zh-CN-settings-openskydive",
+  "zh-CN-settings-defaults",
+  "zh-CN-settings-local",
+  "zh-CN-settings-mcp",
+  "zh-CN-settings-appearance",
+  "zh-CN-settings-privacy",
+  "zh-CN-settings-help",
+  "zh-CN-settings-about",
+  "zh-CN-settings-local-h3",
+  "zh-CN-settings-providers",
+  "zh-CN-canvas",
+  "zh-CN-storyboard",
+  "zh-CN-interactive-ws",
+  "zh-CN-canvas-agent",
+  "zh-CN-remake-story",
+  "zh-CN-voice-expanded",
+  "zh-CN-home-agent-send",
+  "en-US-home",
+  "en-US-projects",
+  "en-US-remake",
+  "en-US-interactive",
+  "en-US-assets",
+  "en-US-mcp-hub",
+  "en-US-plugins",
+  "en-US-pricing",
+  "en-US-usage",
+  "en-US-academy",
+  "en-US-featured",
+  "en-US-challenge",
+  "en-US-skills",
+  "en-US-notfound",
+  "en-US-settings-general",
+  "en-US-settings-account",
+  "en-US-settings-usage",
+  "en-US-settings-jimeng",
+  "en-US-settings-openskydive",
+  "en-US-settings-defaults",
+  "en-US-settings-local",
+  "en-US-settings-mcp",
+  "en-US-settings-appearance",
+  "en-US-settings-privacy",
+  "en-US-settings-help",
+  "en-US-settings-about",
+  "en-US-settings-local-h3",
+  "en-US-settings-providers",
+  "en-US-canvas",
+  "en-US-storyboard",
+  "en-US-interactive-ws",
+  "en-US-canvas-agent",
+  "en-US-remake-story",
+  "en-US-voice-expanded",
+  "en-US-home-agent-send"
+ ],
+ "hits": [
+  {
+   "page": "zh-CN-plugins",
+   "line": "opentv-director"
+  },
+  {
+   "page": "zh-CN-plugins",
+   "line": "opentv-short-drama"
+  },
+  {
+   "page": "zh-CN-plugins",
+   "line": "opentv-comic-drama"
+  },
+  {
+   "page": "zh-CN-plugins",
+   "line": "opentv-3d-sculta"
+  },
+  {
+   "page": "zh-CN-settings-openskydive",
+   "line": "Qwen2.5-VL-7B-Instruct（MLX 4-bit）可在本机离线运行，无需安装 Ollama。 （首次启动时将在 ~/.rainbowtv/openskydive/mlx-vlm/.venv 初始化 mlx-vlm 环境，需 Apple Silicon Mac 与 Python 3。）"
+  },
+  {
+   "page": "zh-CN-settings-about",
+   "line": "本软件基于开源项目 OpenTV（Apache-2.0）修改。"
+  },
+  {
+   "page": "en-US-plugins",
+   "line": "opentv-director"
+  },
+  {
+   "page": "en-US-plugins",
+   "line": "opentv-short-drama"
+  },
+  {
+   "page": "en-US-plugins",
+   "line": "opentv-comic-drama"
+  },
+  {
+   "page": "en-US-plugins",
+   "line": "opentv-3d-sculta"
+  },
+  {
+   "page": "en-US-settings-openskydive",
+   "line": "Qwen2.5-VL-7B-Instruct (MLX 4-bit) runs locally without Ollama. (First launch sets up mlx-vlm in ~/.rainbowtv/openskydive/mlx-vlm/.venv. Requires an Apple Silic"
+  },
+  {
+   "page": "en-US-settings-about",
+   "line": "This software modifies the open-source project OpenTV (Apache-2.0)."
+  }
+ ],
+ "requestHosts": [
+  "",
+  "localhost:47322"
+ ],
+ "outsideRequests": [
+  {
+   "page": "start",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-home",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-projects",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-remake",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-interactive",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-assets",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-mcp-hub",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-plugins",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-pricing",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-usage",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-academy",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-featured",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-challenge",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-skills",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-notfound",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-settings-general",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-settings-account",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-settings-usage",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-settings-jimeng",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-settings-openskydive",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-settings-defaults",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-settings-local",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-settings-mcp",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-settings-appearance",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-settings-privacy",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-settings-help",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-settings-about",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-settings-local-h3",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-settings-providers",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-canvas",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-storyboard",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-interactive-ws",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-canvas-agent",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-remake-story",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-voice-expanded",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-home-agent-send",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-home-agent-send",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "zh-CN-home-agent-send",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "en-US-home",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "en-US-projects",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "en-US-remake",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "en-US-interactive",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "en-US-assets",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "en-US-mcp-hub",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "en-US-plugins",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "en-US-pricing",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "en-US-usage",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "en-US-academy",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "en-US-featured",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "en-US-challenge",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "en-US-skills",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "en-US-notfound",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "en-US-settings-general",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "en-US-settings-account",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "en-US-settings-usage",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "en-US-settings-jimeng",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "en-US-settings-openskydive",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "en-US-settings-defaults",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "en-US-settings-local",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "en-US-settings-mcp",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "en-US-settings-appearance",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "en-US-settings-privacy",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "en-US-settings-help",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "en-US-settings-about",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "en-US-settings-local-h3",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "en-US-settings-providers",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "en-US-canvas",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "en-US-storyboard",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "en-US-interactive-ws",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "en-US-canvas-agent",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "en-US-remake-story",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "en-US-voice-expanded",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "en-US-home-agent-send",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  },
+  {
+   "page": "en-US-home-agent-send",
+   "url": "data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%20fill='none'%20stroke-width='9'%20stroke-linecap='round'%3e%3crect"
+  }
+ ]
+}

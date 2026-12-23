@@ -2111,7 +2111,8 @@ export function normalizeOpenDesignRow(row: Record<string, unknown>): ModelDescr
 
 async function requireLinkProfile(options?: GetAccountStatusOptions, generation = false) {
   const profile = await getAgentLinkProfile(options, generation);
-  if (!profile?.runtimeKey) throw new LinkError(401);
+  // Rainbow beta (RAI-35): the text AI gateway is not connected to the Rainbow backend yet, so say so plainly.
+  if (!profile?.runtimeKey) throw new LinkError(401, undefined, rainbowModeEnabled());
   return { ...profile, runtimeKey: profile.runtimeKey };
 }
 

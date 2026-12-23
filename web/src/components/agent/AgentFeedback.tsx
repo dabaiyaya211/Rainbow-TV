@@ -91,6 +91,7 @@ export function AgentErrorNotice({ error }: { error: AgentTurnError }) {
       </div>
     );
   }
+  if (error.code === 'text_not_open') return <div role="alert">{copy.notOpen}</div>;
   if (error.code === 'rate_limited') {
     return <div role="alert">{copy.slow}</div>;
   }

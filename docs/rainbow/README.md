@@ -7,6 +7,7 @@ Rainbow-TV（品牌名暂定 RainbowTV）是基于开源项目 [OpenTV](https://
 | [BUILD_WINDOWS.md](BUILD_WINDOWS.md) | 在 Windows 上构建和运行客户端：环境版本、一键脚本、实测记录 |
 | [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md) | 如何同步 OpenTV 官方新版本 |
 | [CUSTOMIZATION_LIST.md](CUSTOMIZATION_LIST.md) | 《定制清单》：品牌、云端地址、账户通道、私有登录程序、统计/错误报告/更新、本地 CLI、模板素材版权，每项都写了文件位置和建议改法 |
+| [BRAND_AUDIT.md](BRAND_AUDIT.md) | 品牌残留全面排查（RAI-35）：每条位置/原文/处理、文字 AI 网关未接的功能清单、待 CEO 决定的事、自动检查和复查脚本 |
 
 当前状态（M0-A 完成后）：
 

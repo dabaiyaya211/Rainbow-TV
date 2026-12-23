@@ -3,6 +3,7 @@ import path from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { build } from 'vite';
 import { launchBrowser, resolveChromeBinary } from './helpers/browser.ts';
+import { VOICE_ASSISTANT_NAME } from '../shared/voice-assistant.ts';
 
 declare global {
   interface Window {
@@ -226,7 +227,7 @@ test('voice only requests microphone access when a transcription service is avai
   await page.waitForSelector('.otv-sk-circle-btn.is-mic');
   const start = () => page.click('.otv-sk-circle-btn.is-mic');
   await start();
-  await page.waitForFunction(() => document.body.dataset.capture || document.body.innerText.includes('OPENTV_VOICE_WHISPER_URL'));
+  await page.waitForFunction(() => document.body.dataset.capture || /Speech recognition is unavailable|语音识别不可用/.test(document.body.innerText));
   assert.equal(await page.evaluate(() => document.body.dataset.capture), undefined);
   await page.evaluate(() => {
     window.fetch = async () => Response.json({ whisperReady: true });
@@ -260,7 +261,7 @@ for (const hosted of [true, false]) {
     await page.waitForSelector('.otv-sk-circle-btn.is-mic');
     await page.click('.otv-sk-circle-btn.is-mic');
     if (hosted) {
-      await page.waitForFunction(() => document.body.dataset.capture || document.body.innerText.includes('OPENTV_VOICE_WHISPER_URL'));
+      await page.waitForFunction(() => document.body.dataset.capture || /Speech recognition is unavailable|语音识别不可用/.test(document.body.innerText));
       assert.match(await page.evaluate(() => document.body.dataset.route ?? ''), /^\/api\/opentv\/voice-companion\/status\?.*speech=1/);
     } else {
       await page.click('.otv-sk-circle-btn.is-stop');
@@ -382,8 +383,8 @@ test('double Escape still stops the Agent after the first press cancels a mic-of
     await page.waitForSelector('.otv-ff-action-pill.is-warn');
     assert.equal(await page.$('.otv-sk-sensor.is-mic'), null);
     assert.deepEqual(await escapeAt(ms), []);
-    await page.waitForFunction(() => !document.querySelector('.otv-ff-action-pill.is-warn') &&
-      document.querySelector('.otv-sk-phase')?.textContent === 'OpenSkydive');
+    await page.waitForFunction((names: string[]) => !document.querySelector('.otv-ff-action-pill.is-warn') &&
+      names.includes(document.querySelector('.otv-sk-phase')?.textContent ?? ''), {}, Object.values(VOICE_ASSISTANT_NAME));
   };
   await cancelDrive(1000);
   assert.deepEqual(await escapeAt(1450), []);

@@ -495,10 +495,13 @@ test('OpenSkydive storage counts and cleans only recognized idle model files', a
 
 test('the inventory and native confirmation name both model families in every language', async () => {
   const { storageText } = await import('../shared/storage.ts');
-  for (const language of Object.values(storageText)) {
+  const { VOICE_ASSISTANT_NAME } = await import('../shared/voice-assistant.ts');
+  // RAI-35: the voice copilot's visible name comes from shared/voice-assistant.ts.
+  for (const [locale, language] of Object.entries(storageText)) {
+    const name = locale === 'zh-CN' ? VOICE_ASSISTANT_NAME.zh : VOICE_ASSISTANT_NAME.en;
     assert.match(language.models, /MiniMax H3/);
-    assert.match(language.models, /OpenSkydive/);
-    assert.match(language.modelWarning, /OpenSkydive/);
+    assert.ok(language.models.includes(name), language.models);
+    assert.ok(language.modelWarning.includes(name), language.modelWarning);
     assert.match(language.modelWarning, /H3/);
   }
 });

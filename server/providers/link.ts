@@ -102,25 +102,30 @@ const linkFailure = z.object({
 });
 
 const messages: Record<number, string> = {
-  401: 'Sign in to OpenDesign again. 请重新登录 OpenDesign。',
+  401: 'Sign in again. 登录状态已失效，请重新登录。',
   402: 'Insufficient credits or plan allowance. Top up or upgrade your plan. 余额或套餐额度不足，请充值或升级套餐。',
   429: 'Rate limit reached. Try again later. 请求过于频繁，请稍后重试。',
   503: 'Service unavailable. Try again later. 服务暂不可用，请稍后重试。',
 };
 
+export const TEXT_SERVICE_NOT_OPEN_MESSAGE = 'AI text service is not open during the beta. AI 文字服务内测期间暂未开放。';
+
 export class LinkError extends Error {
   readonly policyCategory?: string;
   readonly status?: number;
+  /** Rainbow beta: the text AI service is not connected to the Rainbow backend yet (RAI-35). */
+  readonly notOpen: boolean;
   readonly billing?: LinkBilling;
 
-  constructor(status?: number, body?: unknown) {
+  constructor(status?: number, body?: unknown, notOpen = false) {
     const failure = linkFailure.safeParse(body).data?.error;
     const code = failure?.code ?? (status === 402 ? 'insufficient_balance' : undefined);
     const message = code === 'tier_limit_exceeded'
       ? 'Plan limit reached. Upgrade your plan or retry later. 已达到套餐限额，请升级套餐或稍后重试。'
       : messages[code === 'insufficient_balance' ? 402 : status ?? 0] ?? 'Request failed. Please retry. 请求失败，请重试。';
-    super(`OpenDesign Link${status ? ' HTTP ' + status : ''}: ${message}`);
+    super(notOpen ? TEXT_SERVICE_NOT_OPEN_MESSAGE : `AI service${status ? ' HTTP ' + status : ''}: ${message}`);
     this.status = status;
+    this.notOpen = notOpen;
     const root = body as { code?: unknown; message?: unknown; error?: string | {
       code?: unknown; type?: unknown; message?: unknown;
     } } | undefined;
@@ -173,7 +178,7 @@ export function createLinkCatalog() {
 // custom headers to the next origin, including signed media storage URLs.
 export async function amrFetch(target: string, init: RequestInit) {
   // Rainbow (M1-B2): the OpenDesign cloud is never contacted.
-  if (isBlockedUpstreamUrl(target)) throw new Error('Blocked: OpenDesign services are disabled in Rainbow mode.');
+  if (isBlockedUpstreamUrl(target)) throw new Error('Blocked: the legacy cloud service is disabled in Rainbow mode.');
   const identity = amrHeaders(target);
   let request = init;
   if (identity.traceparent) {
@@ -199,7 +204,7 @@ export async function amrFetch(target: string, init: RequestInit) {
       if (request.body) throw new Error('Unexpected gateway submission redirect');
       request = { signal: init.signal };
     }
-    if (isBlockedUpstreamUrl(next)) throw new Error('Blocked: OpenDesign services are disabled in Rainbow mode.');
+    if (isBlockedUpstreamUrl(next)) throw new Error('Blocked: the legacy cloud service is disabled in Rainbow mode.');
     target = next.href;
   }
 }

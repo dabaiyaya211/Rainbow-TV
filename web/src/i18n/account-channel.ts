@@ -1,4 +1,5 @@
 import { BRAND } from '../../../shared/brand.ts';
+import { VOICE_ASSISTANT_NAME } from '../../../shared/voice-assistant.ts';
 
 const visionEnv = `~/${BRAND.internal.homeDirName}/openskydive/mlx-vlm/.venv`;
 
@@ -7,7 +8,7 @@ export const enAccountChannel = {
   accountSignedOut: 'Signed out',
   accountAuthorization: `Authorize ${BRAND.accountName} in your browser.`,
   defaultsIntro: 'Choose a default Agent and model for each capability.',
-  voiceSettingsTitle: `${BRAND.accountName} Voice Assistant`,
+  voiceSettingsTitle: VOICE_ASSISTANT_NAME.en,
   visionModelChanged: (label: string) => `Vision model switched to ${label}`,
   visionOptions: `Use your ${BRAND.accountName} account or the built-in offline model.`,
   manageProviders: 'Manage providers',
@@ -36,7 +37,7 @@ export const zhAccountChannel = {
   accountSignedOut: '未登录',
   accountAuthorization: `请在浏览器中完成 ${BRAND.accountName} 账户授权。`,
   defaultsIntro: '为各项能力选择默认 Agent 与模型。',
-  voiceSettingsTitle: `${BRAND.accountName} 语音助手`,
+  voiceSettingsTitle: VOICE_ASSISTANT_NAME.zh,
   visionModelChanged: (label: string) => `看屏模型已切换为 ${label}`,
   visionOptions: `使用 ${BRAND.accountName} 账户或内置离线模型。`,
   manageProviders: '管理供应商',

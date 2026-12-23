@@ -42,6 +42,20 @@
 | `scripts/rainbow/client-e2e.ts` | 新增 | 连真实 Rainbow 后台的端到端检查，生成验收记录 | 原型完成（RAI-4） |
 | `tests/rainbow-account.test.ts`、`tests/fixtures/rainbow-backend.ts` | 新增 | 自动化测试 15 项 | 原型完成（RAI-4） |
 
+### 0.2 品牌残留排查与文字 AI 网关占位（RAI-35）
+
+详见 [BRAND_AUDIT.md](BRAND_AUDIT.md)。合并官方新版本时会冲突/需要复查的点：
+
+| 文件 | 类型 | 改动 |
+|---|---|---|
+| `shared/voice-assistant.ts` | 新增 | 语音助手的显示名 RainbowMuse（一处改全局） |
+| `shared/rainbow-config.ts` | Rainbow 专用 | `RAINBOW_TEXT_AI_AVAILABLE`/`textAiNotOpen()`；`rainbowizeAccountWording` 扩展了规则 |
+| `server/providers/link.ts`、`server/providers/opendesign.ts`（`requireLinkProfile` 一行） | **官方文件** | 网关错误文字去品牌；Rainbow 模式下抛"内测未开放"专用错误 |
+| `server/remake/adapt.ts`、`server/agents/pi-models.ts`、`web/src/components/remake/AdaptStudio.tsx`、`web/src/components/agent/AgentFeedback.tsx` | **官方文件** | 拆解/Agent 的"内测未开放"提示 |
+| `web/src/api/job-poll.ts`、`web/src/utils/errorDisplay.ts` | **官方文件** | 界面显示前统一改写旧品牌字样 |
+| `skills/catalog.json`、`templates/workflows/*`、`shared/interactive-templates.json` | 官方数据 | 只改显示文字；技能编号/工具名未动 |
+| `tests/brand-residue.test.ts`、`tests/fixtures/brand-residue-allowlist.json`、`scripts/rainbow/brand-audit-shots.mjs` | 新增 | 自动检查（合并官方新版本后若失败，说明新增了带旧品牌的文字） |
+
 合并官方新版本后检查：`git grep -n "Rainbow" server/providers/opendesign.ts server/index.ts` 应能找到全部委托行；然后跑 `tests/rainbow-account.test.ts`。
 
 ---

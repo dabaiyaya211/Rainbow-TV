@@ -1,4 +1,5 @@
 import { BRAND, DISPLAY_NAMES } from '../../../shared/brand.ts';
+import { rainbowizeAccountWording } from '../../../shared/rainbow-config.ts';
 import { contentPolicyCategory } from '../../../shared/content-policy.ts';
 import { outputPolicyNotice } from '../i18n/content-policy.ts';
 import type { Locale } from '../i18n/locale.ts';
@@ -169,6 +170,15 @@ export function formatUserError(
   locale: UserErrorLocale = 'zh-CN',
   opts?: FormatUserErrorOptions,
 ): string {
+  // Rainbow (RAI-35): whatever the rules below return, old brand names are rewritten in Rainbow mode.
+  return rainbowizeAccountWording(formatUserErrorRaw(input, locale, opts));
+}
+
+function formatUserErrorRaw(
+  input: unknown,
+  locale: UserErrorLocale,
+  opts?: FormatUserErrorOptions,
+): string {
   const isZh = locale === 'zh-CN';
   const raw = extractRawMessage(input);
   const context = opts?.context ?? 'general';
@@ -230,11 +240,16 @@ export function formatUserError(
   }
   if (
     !byokProvider &&
-    (/link_forbidden/i.test(raw) || (/opendesign/i.test(raw) && /\bHTTP\s*403\b/i.test(raw)))
+    (/link_forbidden/i.test(raw) || (/opendesign|ai\s+service/i.test(raw) && /\bHTTP\s*403\b/i.test(raw)))
   ) {
     return isZh
       ? '当前账号暂无权限执行此操作，请刷新账号状态或稍后重试'
       : 'Your account does not have permission for this action. Refresh your account status or try again.';
+  }
+
+  // 2b. Rainbow beta: the text AI service is not connected yet (RAI-35)
+  if (/text\s+service\s+is\s+not\s+open/i.test(raw)) {
+    return isZh ? '该功能内测期间暂未开放，请稍后再试' : 'This feature is not available during the beta. Please try again later.';
   }
 
   // 3. Auth / Not signed in / Session Expired (401)
@@ -245,7 +260,7 @@ export function formatUserError(
   }
   if (
     /session[_\s]*expired|auth[_\s]*expired|token[_\s]*expired|sign in to opendesign/i.test(raw) ||
-    (/opendesign/i.test(raw) && /\bHTTP\s*401\b/i.test(raw))
+    (/opendesign|ai\s+service/i.test(raw) && /\bHTTP\s*401\b/i.test(raw))
   ) {
     return formatByErrorCode('auth_expired', raw, isZh);
   }

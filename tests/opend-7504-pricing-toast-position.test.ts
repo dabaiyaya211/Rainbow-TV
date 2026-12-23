@@ -9,6 +9,7 @@ import type { Page } from 'puppeteer-core';
 import { createServer } from '../server/index.ts';
 import { resolveChromeBinary } from './helpers/browser.ts';
 import { manageOpenDesignFixture } from './opendesign-fixture.ts';
+import { VOICE_ASSISTANT_NAME } from '../shared/voice-assistant.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -361,8 +362,9 @@ describe('OPEND-7504 Pricing & HomeShell toast safe-zone positioning', () => {
           );
           // Re-collapse OpenSkydive pill back to mini orb for subsequent narrow-screen checks
           await page.click('.otv-sk-pill-main');
-          await page.waitForSelector('[aria-label="Collapse OpenSkydive"]', { visible: true });
-          await page.click('[aria-label="Collapse OpenSkydive"]');
+          const collapse = `[aria-label="Collapse ${VOICE_ASSISTANT_NAME.en}"]`;
+          await page.waitForSelector(collapse, { visible: true });
+          await page.click(collapse);
           await page.waitForSelector('.otv-sk-mini-orb', { visible: true });
         }
 

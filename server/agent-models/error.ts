@@ -1,5 +1,6 @@
+import { BRAND } from '../../shared/brand.ts';
 const messages = {
-  not_signed_in: 'Sign in to OpenDesign GO first.',
+  not_signed_in: `Sign in to ${BRAND.accountName} first.`,
   key_missing: 'The account has no runtime key.',
   unsupported: 'This agent or model is unavailable.',
   invalid_state: 'The agent configuration state is damaged or has an unsupported version.',

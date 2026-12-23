@@ -66,8 +66,8 @@
       "executionBoundary": "full-pipeline-confirm",
       "triggersGenerationCost": true,
       "estimatedCostHint": "~$0.18–$0.35 / 集 (1/10价模型)",
-      "titleZh": "OpenTV 无限画布总导演",
-      "titleEn": "OpenTV Infinite-Canvas Director",
+      "titleZh": "RainbowTV 无限画布总导演",
+      "titleEn": "RainbowTV Infinite-Canvas Director",
       "summaryZh": "从自然语言规划、提取实体、批量搭建画布 DAG，经用户确认后再执行生成与 FFmpeg 合成。",
       "summaryEn": "Turn natural language ideas into wired canvas DAGs, pause for approval, then run generation and FFmpeg stitch.",
       "applicableScenariosZh": [
@@ -77,7 +77,7 @@
       ],
       "applicableScenariosEn": [
         "Build full multi-shot AI video, short drama, or motion comic DAGs from scratch",
-        "Drive local OpenTV projects from Codex, Claude Code, or Antigravity via MCP tools",
+        "Drive local RainbowTV projects from Codex, Claude Code, or Antigravity via MCP tools",
         "Run A/B video model branches with non-destructive take history"
       ],
       "requiredInputsZh": [
@@ -96,8 +96,8 @@
         "Phase A ($0): StoryEntity records, wired canvas DAG, and itemized USD budget",
         "Phase B (after confirmation): Keyframes, video clips, audio tracks, and stitched final.mp4 + .srt"
       ],
-      "starterPromptZh": "请按 OpenTV 总导演工作流先帮我拆解创意并搭建完整画布节点（先建节点与费用预估，等我确认后再运行生成）：",
-      "starterPromptEn": "Use the OpenTV Director playbook to extract entities, wire the full canvas DAG, and show the cost estimate for approval before running generation:",
+      "starterPromptZh": "请按 RainbowTV 总导演工作流先帮我拆解创意并搭建完整画布节点（先建节点与费用预估，等我确认后再运行生成）：",
+      "starterPromptEn": "Use the RainbowTV Director playbook to extract entities, wire the full canvas DAG, and show the cost estimate for approval before running generation:",
       "mcpTools": [
         "opentv_doctor",
         "opentv_create_project",
@@ -130,7 +130,7 @@
         "全流程"
       ],
       "author": {
-        "name": "OpenTV Official",
+        "name": "RainbowTV",
         "official": true
       },
       "featured": true,
@@ -163,38 +163,38 @@
       "executionBoundary": "full-pipeline-confirm",
       "triggersGenerationCost": true,
       "estimatedCostHint": "~$0.02–$0.35 / 次",
-      "titleZh": "OpenTV CLI 命令行驱动",
-      "titleEn": "OpenTV CLI Driver",
-      "summaryZh": "通过 opentv CLI 在 Codex / Claude Code / DSH / WorkBuddy 中一行直出生图生视频，或搭建完整无限画布并一键打开 Studio。",
-      "summaryEn": "Drive OpenTV via the `opentv` CLI from Codex, Claude Code, DSH, or WorkBuddy for one-liner generation, full canvas DAGs, and instant Studio opening.",
+      "titleZh": "RainbowTV CLI 命令行驱动",
+      "titleEn": "RainbowTV CLI Driver",
+      "summaryZh": "通过 rainbowtv CLI 在 Codex / Claude Code / DSH / WorkBuddy 中一行直出生图生视频，或搭建完整无限画布并一键打开 Studio。",
+      "summaryEn": "Drive RainbowTV via the `rainbowtv` CLI from Codex, Claude Code, DSH, or WorkBuddy for one-liner generation, full canvas DAGs, and instant Studio opening.",
       "applicableScenariosZh": [
         "在 Codex / Claude Code / DeepSeek Harness / WorkBuddy 中免配 MCP 直接驱动画布",
         "一行命令直出生图、生视频、配音，并自动落进可编辑画布",
         "批量搭建短剧/漫剧 DAG、费用预检、运行合成并一键打开客户端画布"
       ],
       "applicableScenariosEn": [
-        "Drive OpenTV directly from Codex, Claude Code, DSH, or WorkBuddy without MCP config",
+        "Drive RainbowTV directly from Codex, Claude Code, DSH, or WorkBuddy without MCP config",
         "Run one-liner image, video, and audio generation that auto-lands on an editable canvas",
-        "Build multi-shot DAGs, preview run costs, stitch final video, and focus Studio with `opentv open`"
+        "Build multi-shot DAGs, preview run costs, stitch final video, and focus Studio with `rainbowtv open`"
       ],
       "requiredInputsZh": [
         "创意提示词、参考图/视频路径或完整短剧/漫剧需求",
-        "已登录 OpenDesign 账号或已配置 BYOK 供应商"
+        "已登录 Rainbow 账户或已配置 BYOK 供应商"
       ],
       "requiredInputsEn": [
         "Creative prompt, local reference image/video paths, or full multi-shot brief",
-        "Signed-in OpenDesign account or configured BYOK provider"
+        "Signed-in Rainbow account or configured BYOK provider"
       ],
       "expectedDeliverablesZh": [
         "一行直出：本地图/视频/音频文件路径 + 可编辑画布链接",
-        "完整工作流：连线画布 DAG、质检结果、成片 MP4 并唤起 OpenTV 客户端画布"
+        "完整工作流：连线画布 DAG、质检结果、成片 MP4 并唤起 RainbowTV 客户端画布"
       ],
       "expectedDeliverablesEn": [
         "One-liner mode: local output image/video/audio path plus editable canvas URL",
         "Workflow mode: wired canvas DAG, verified final MP4, and opened Studio canvas"
       ],
-      "starterPromptZh": "请使用 opentv CLI 帮我先检查状态，然后直接生成或搭建 OpenTV 画布并打开预览：",
-      "starterPromptEn": "Use the `opentv` CLI to check readiness, generate or build the OpenTV canvas, and open Studio:",
+      "starterPromptZh": "请使用 rainbowtv CLI 帮我先检查状态，然后直接生成或搭建 RainbowTV 画布并打开预览：",
+      "starterPromptEn": "Use the `rainbowtv` CLI to check readiness, generate or build the RainbowTV canvas, and open Studio:",
       "mcpTools": [
         "opentv_doctor",
         "opentv_account_login",
@@ -228,7 +228,7 @@
         "无限画布"
       ],
       "author": {
-        "name": "OpenTV Official",
+        "name": "RainbowTV",
         "official": true
       },
       "featured": true,
@@ -318,7 +318,7 @@
         "对口型"
       ],
       "author": {
-        "name": "OpenTV Official",
+        "name": "RainbowTV",
         "official": true
       },
       "featured": true,
@@ -411,7 +411,7 @@
         "一致性锁定"
       ],
       "author": {
-        "name": "OpenTV Official",
+        "name": "RainbowTV",
         "official": true
       },
       "featured": true,
@@ -496,7 +496,7 @@
         "预演"
       ],
       "author": {
-        "name": "OpenTV",
+        "name": "RainbowTV",
         "official": true
       },
       "featured": true,
@@ -555,7 +555,7 @@
       ],
       "expectedDeliverablesEn": [
         "Cinematography breakdown (scale, focal length, motivated light, camera trajectory)",
-        "Ready-to-paste Keyframe Image + Motion Video prompts with OpenTV model pairing"
+        "Ready-to-paste Keyframe Image + Motion Video prompts with RainbowTV model pairing"
       ],
       "starterPromptZh": "请作为电影镜头语言设计师，帮我把下面这场戏改写成可执行的关键帧与运镜提示词（纯规划，不执行生成）：",
       "starterPromptEn": "Act as a cinematic shot designer and turn this scene beat into concrete keyframe and camera-motion prompts (plan only, no generation):",
@@ -581,7 +581,7 @@
         "纯规划"
       ],
       "author": {
-        "name": "OpenTV Official",
+        "name": "RainbowTV",
         "official": true
       },
       "featured": true,
@@ -674,7 +674,7 @@
         "导演筹备"
       ],
       "author": {
-        "name": "OpenTV Official",
+        "name": "RainbowTV",
         "official": true
       },
       "featured": true,
@@ -768,7 +768,7 @@
         "定妆"
       ],
       "author": {
-        "name": "OpenTV Official",
+        "name": "RainbowTV",
         "official": true
       },
       "featured": false,
@@ -855,7 +855,7 @@
         "音效"
       ],
       "author": {
-        "name": "OpenTV Official",
+        "name": "RainbowTV",
         "official": true
       },
       "featured": false,
@@ -904,7 +904,7 @@
         "当前打开的项目画布（自动通过 MCP 读取，无需手动贴 JSON）"
       ],
       "requiredInputsEn": [
-        "Active OpenTV project canvas (read automatically via MCP tools)"
+        "Active RainbowTV project canvas (read automatically via MCP tools)"
       ],
       "expectedDeliverablesZh": [
         "分级巡检报告（阻断项 / 风险提示 / 节点就绪状态分离表）",
@@ -944,7 +944,7 @@
         "零消耗"
       ],
       "author": {
-        "name": "OpenTV Official",
+        "name": "RainbowTV",
         "official": true
       },
       "featured": true,
@@ -1032,7 +1032,7 @@
         "零消耗"
       ],
       "author": {
-        "name": "OpenTV Official",
+        "name": "RainbowTV",
         "official": true
       },
       "featured": false,
@@ -1109,7 +1109,7 @@
         "完播率"
       ],
       "author": {
-        "name": "OpenTV Official",
+        "name": "RainbowTV",
         "official": true
       },
       "featured": false,
@@ -1196,7 +1196,7 @@
         "超分"
       ],
       "author": {
-        "name": "OpenTV Official",
+        "name": "RainbowTV",
         "official": true
       },
       "featured": false,
@@ -1286,7 +1286,7 @@
         "15秒"
       ],
       "author": {
-        "name": "OpenTV Official",
+        "name": "RainbowTV",
         "official": true
       },
       "featured": true,
@@ -1373,7 +1373,7 @@
         "商业摄影"
       ],
       "author": {
-        "name": "OpenTV Official",
+        "name": "RainbowTV",
         "official": true
       },
       "featured": false,
@@ -1465,7 +1465,7 @@
         "独立游戏"
       ],
       "author": {
-        "name": "OpenTV Official",
+        "name": "RainbowTV",
         "official": true
       },
       "featured": false,
@@ -1554,7 +1554,7 @@
         "歌词字幕"
       ],
       "author": {
-        "name": "OpenTV Official",
+        "name": "RainbowTV",
         "official": true
       },
       "featured": false,

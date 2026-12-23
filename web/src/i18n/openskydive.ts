@@ -1,4 +1,5 @@
 import { BRAND } from '../../../shared/brand.ts';
+import { VOICE_ASSISTANT_NAME } from '../../../shared/voice-assistant.ts';
 
 export const openskydiveZh = {
   legacyTitle: '旧版本机语音服务',
@@ -44,7 +45,7 @@ export const openskydiveZh = {
   duplexActing: '全双工派发：{text}',
   duplexYielded: '已检测到插话打断',
   duplexSceneInstructions:
-    `你是 ${BRAND.displayName}（无限画布 AI 视频创作桌面客户端）的实时语音副驾 OpenSkydive。` +
+    `你是 ${BRAND.displayName}（无限画布 AI 视频创作桌面客户端）的实时语音副驾「${VOICE_ASSISTANT_NAME.zh}」。` +
     '1) 只有当用户明确下达可执行的界面/画布/项目操作指令时，才调用 delegate 把具体指令交给后台执行；' +
     '2) 如果用户只是自言自语、评价画面、或犹豫思考，不要调用 delegate；' +
     '3) 用户一句话里连续交代多个操作时，前一个意图清晰完整就尽快分步派发；' +
@@ -55,7 +56,7 @@ export const openskydiveZh = {
   modelsRefresh: '刷新',
   modelsLoading: '正在读取本机模型状态...',
   modelsGroupVoiceTitle: '1. 语音识别（四选一 · 挑 1 个即可）',
-  modelsGroupVoiceHint: '让语音助手在本机识别语音，同类模型不必重复下载。',
+  modelsGroupVoiceHint: `让${VOICE_ASSISTANT_NAME.zh}在本机识别语音，同类模型不必重复下载。`,
   modelsGroupVoiceReady: '已配好语音模型',
   modelsGroupTurnTitle: '2. 停顿识别增强（可选）',
   modelsGroupTurnHint: '说话中途卡壳或思考停顿时，不急着截断你的话。',
@@ -132,7 +133,7 @@ export const openskydiveEn = {
   duplexActing: 'Dispatched: {text}',
   duplexYielded: 'Interrupted by user speech',
   duplexSceneInstructions:
-    `You are OpenSkydive, the real-time voice copilot for ${BRAND.displayName} (an infinite-canvas AI video studio). ` +
+    `You are ${VOICE_ASSISTANT_NAME.en}, the real-time voice copilot for ${BRAND.displayName} (an infinite-canvas AI video studio). ` +
     '1) Call delegate ONLY when the user gives a clear actionable UI/canvas/project command; ' +
     '2) Stay silent or reply briefly without delegate for commentary, hesitation, or thinking aloud; ' +
     '3) Dispatch completed clauses incrementally during multi-step speech; ' +
@@ -285,17 +286,17 @@ export const openskydiveKo = {
 } as const;
 
 export const voiceLauncherEn = {
-  retryVoice: 'Retry loading OpenSkydive',
-  voiceLoadFailed: 'OpenSkydive could not load. Try again.',
-  expandVoice: 'Expand OpenSkydive',
-  voiceOrbTip: 'Click to expand OpenSkydive · Drag to move · ⌥Space to speak',
+  retryVoice: `Retry loading ${VOICE_ASSISTANT_NAME.en}`,
+  voiceLoadFailed: `${VOICE_ASSISTANT_NAME.en} could not load. Try again.`,
+  expandVoice: `Expand ${VOICE_ASSISTANT_NAME.en}`,
+  voiceOrbTip: `Click to expand ${VOICE_ASSISTANT_NAME.en} · Drag to move · ⌥Space to speak`,
 };
 
 export const voiceLauncherZh = {
-  retryVoice: '重新加载 OpenSkydive',
-  voiceLoadFailed: 'OpenSkydive 加载失败，请重试。',
-  expandVoice: '展开 OpenSkydive',
-  voiceOrbTip: '点击展开 OpenSkydive · 按住可拖动 · ⌥Space 说话',
+  retryVoice: `重新加载${VOICE_ASSISTANT_NAME.zh}`,
+  voiceLoadFailed: `${VOICE_ASSISTANT_NAME.zh}加载失败，请重试。`,
+  expandVoice: `展开${VOICE_ASSISTANT_NAME.zh}`,
+  voiceOrbTip: `点击展开${VOICE_ASSISTANT_NAME.zh} · 按住可拖动 · ⌥Space 说话`,
 };
 
 export const voiceCompanionEn = {
