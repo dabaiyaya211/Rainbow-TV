@@ -1,6 +1,6 @@
 import { visibleInterval } from '@/utils/visibleInterval';
 import { LegacyVoiceServices } from './LegacyVoiceServices';
-import { accountChannelLabel, rainbowModeEnabled, SHOW_THIRD_PARTY_KEY_ENTRIES } from '../../../../shared/rainbow-config.ts';
+import { accountChannelLabel, rainbowModeEnabled, SHOW_THIRD_PARTY_KEY_ENTRIES, textAiNotOpen } from '../../../../shared/rainbow-config.ts';
 import { BRAND } from '@shared/brand';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import RiArrowRightUpLine from 'open-design-ui/icons/arrow-right-up-line';
@@ -337,7 +337,7 @@ export function OpenSkydiveSettingsSection() {
             <div>
               <h1 className="otv-sc-page-title">{t.voiceSettingsTitle}</h1>
               <p className="otv-sc-page-desc">
-                {rainbowModeEnabled() ? t.rainbowVisionIntro : t.cloudVisionIntro}
+                {rainbowModeEnabled() ? (textAiNotOpen() ? t.rainbowVisionIntroNotOpen : t.rainbowVisionIntro) : t.cloudVisionIntro}
               </p>
             </div>
           </div>
@@ -474,12 +474,16 @@ export function OpenSkydiveSettingsSection() {
             <div className="otv-sc-row-info">
               <div className="otv-sk-set-inline">
                 <span className="otv-sc-row-label">{accountChannelLabel(isZh)}</span>
-                <span className={`otv-sc-pill ${accountStatus?.signedIn ? 'otv-sc-pill--success' : ''}`}>
-                  {accountStatus?.signedIn ? (isZh ? '已登录 · 可直接调用' : 'Signed in') : (isZh ? '未登录' : 'Not signed in')}
+                <span className={`otv-sc-pill ${accountStatus?.signedIn && !textAiNotOpen() ? 'otv-sc-pill--success' : ''}`}>
+                  {textAiNotOpen()
+                    ? t.visionNotOpenPill
+                    : accountStatus?.signedIn ? (isZh ? '已登录 · 可直接调用' : 'Signed in') : (isZh ? '未登录' : 'Not signed in')}
                 </span>
               </div>
               <div className="otv-sc-row-desc">
-                {rainbowModeEnabled()
+                {textAiNotOpen()
+                  ? t.visionNotOpenDesc
+                  : rainbowModeEnabled()
                   ? accountStatus?.signedIn
                     ? t.visionBalance
                     : t.visionSignIn
@@ -490,7 +494,7 @@ export function OpenSkydiveSettingsSection() {
                   : t.visionSignIn}
               </div>
             </div>
-            {!accountStatus?.signedIn && (
+            {!accountStatus?.signedIn && !textAiNotOpen() && (
               <Button type="button" variant="primary" size="sm" onClick={() => setSettingsSection('account')}>
                 {isZh ? '前往登录' : 'Sign in'}
               </Button>
