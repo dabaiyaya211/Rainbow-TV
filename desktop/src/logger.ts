@@ -20,6 +20,16 @@ export function redactDesktopText(text: string) {
   return sanitized.includes('@') ? sanitized.replace(/\S{1,128}@\S+/g, '[email]') : sanitized;
 }
 
+// RAI-47: "Jimeng install failed: stage=run reason=blocked_by_policy exit=1 code=EPERM" -> phase "jimeng_install_run:blocked_by_policy".
+// Only fixed words and numbers are copied out of that line, nothing free-form.
+function jimengInstallPhase(text: string) {
+  const line = /^Jimeng install failed: stage=(download|write_script|start|run|verify)((?: reason=[a-z_]+)?)((?: exit=-?\d{1,10})?)/m.exec(text);
+  if (!line) return undefined;
+  const reason = /reason=(not_native_windows|unsupported_architecture|blocked_by_policy|blocked_by_security_software|download_failed|unknown)/.exec(line[2])?.[1];
+  const exit = /exit=(-?\d+)/.exec(line[3])?.[1];
+  return 'jimeng_install_' + line[1] + (reason ? ':' + reason : '') + (exit ? ' exit=' + exit : '');
+}
+
 // Process output can contain arbitrary scripts, multi-line prompts and split credentials.
 // Project it to known signals before writing anything, even in debug mode.
 function signal(value: unknown) {
@@ -34,7 +44,7 @@ function signal(value: unknown) {
     : text.startsWith('Downloading update') ? 'downloading'
     : text.startsWith('Update for version') ? 'available'
     : text.startsWith('Update has already been downloaded') ? 'cached'
-    : undefined;
+    : jimengInstallPhase(text);
   const error = value as { statusCode?: unknown; status?: unknown } | null;
   const status = error?.statusCode ?? error?.status ??
     Number(/\b(?:HTTP(?:\/\d(?:\.\d)?)?|status(?:Code)?)[:= ]+([1-5]\d\d)\b/i.exec(text)?.[1]);

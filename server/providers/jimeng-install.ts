@@ -23,6 +23,29 @@ const UPDATE_TIMEOUT_MS = 10 * 60_000;
 const MAX_SCRIPT_BYTES = 1024 * 1024;
 const MAX_REDIRECTS = 5;
 
+/** Where a one-click install stopped. Written to the RainbowTV log (never the script text, never account data). */
+export type InstallStage = 'download' | 'write_script' | 'start' | 'run' | 'verify';
+/** A few well-known reasons, recognised from the installer's own error text. The text itself is never kept. */
+export type InstallReason = 'not_native_windows' | 'unsupported_architecture' | 'blocked_by_policy' | 'blocked_by_security_software' | 'download_failed' | 'unknown';
+
+export function installFailureReason(text: string): InstallReason {
+  if (/native Windows PowerShell/i.test(text)) return 'not_native_windows';
+  if (/Unsupported Windows architecture/i.test(text)) return 'unsupported_architecture';
+  if (/PSSecurityException|UnauthorizedAccess|ExecutionPolicy|AMSI|ScriptContainedMaliciousContent|malicious content|blocked by (?:your )?(?:group )?policy/i.test(text)) return 'blocked_by_policy';
+  if (/virus|potentially unwanted|Operation did not complete successfully because the file/i.test(text)) return 'blocked_by_security_software';
+  if (/Invoke-WebRequest|WebException|remote server|unable to connect|timed out/i.test(text)) return 'download_failed';
+  return 'unknown';
+}
+
+/** One line to stderr; the desktop log keeps only the fixed words below (see desktop/src/logger.ts). */
+export function logInstallFailure(stage: InstallStage, detail: { reason?: InstallReason; exit?: number | null; code?: string } = {}): void {
+  const parts = [`stage=${stage}`];
+  if (detail.reason) parts.push(`reason=${detail.reason}`);
+  if (detail.exit !== undefined && detail.exit !== null) parts.push(`exit=${Math.trunc(detail.exit)}`);
+  if (detail.code) parts.push(`code=${detail.code}`);
+  console.error(`Jimeng install failed: ${parts.join(' ')}`);
+}
+
 /** Official hosts: the Jimeng address, and the download host it redirects to. */
 export function isOfficialDownloadHost(url: URL): boolean {
   return url.protocol === 'https:' && !url.username && !url.password &&
@@ -65,8 +88,8 @@ export async function fetchOfficialScript(platform: NodeJS.Platform = process.pl
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
     if (!isOfficialDownloadHost(url)) throw new JimengError('install_failed');
     const res = await getOnce(url).catch((error: Error) => {
-      console.error('Jimeng installer download failed:', error.message);
-      throw new JimengError('install_failed');
+      const code = (error as NodeJS.ErrnoException).code ?? (error.message === 'timeout' ? 'ETIMEDOUT' : undefined);
+      throw Object.assign(new JimengError('install_failed'), { code }); // `code` only feeds the log line in install()
     });
     if (res.status >= 300 && res.status < 400) {
       if (!res.location) throw new JimengError('install_failed');
@@ -125,24 +148,38 @@ async function install(env: NodeJS.ProcessEnv): Promise<void> {
   const platform = process.platform;
   const dir = await mkdtemp(path.join(os.tmpdir(), 'rainbow-jimeng-install-'));
   try {
-    const script = await (hooks.fetchScript ?? fetchOfficialScript)(platform);
+    const script = await (hooks.fetchScript ?? fetchOfficialScript)(platform).catch((error: NodeJS.ErrnoException) => {
+      logInstallFailure('download', { code: error?.code });
+      throw error;
+    });
     const file = path.join(dir, `install${script.ext}`);
-    await writeFile(file, script.text, { mode: 0o700 });
+    await writeFile(file, script.text, { mode: 0o700 }).catch((error: NodeJS.ErrnoException) => {
+      logInstallFailure('write_script', { code: error?.code });
+      throw new JimengError(failure);
+    });
     await chmod(file, 0o700).catch((error: NodeJS.ErrnoException) => {
       console.error('Jimeng installer chmod failed:', error.code); // not fatal on Windows; the run itself reports a real problem
     });
     const cmd = (hooks.command ?? defaultCommand)(file, platform);
     // Run in the folder of the script's own temp dir; "no PATH edits" so nothing outside the user folder changes.
+    // Only the last few KB of the installer's error text is kept in memory, to name a known reason. It is never shown or saved.
     const child = spawnManaged(cmd.file, cmd.args, {
       env: { ...canvasCliEnv(env), DREAMINA_CANVAS_SKIP_PATH: '1', ...(hooks.command ? { ELECTRON_RUN_AS_NODE: '1' } : {}) },
-      cwd: dir, stdio: ['ignore', 'ignore', 'ignore'], windowsHide: true,
+      cwd: dir, stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true,
     });
+    let errText = '';
+    child.stderr?.on('data', (chunk: Buffer) => { errText = (errText + chunk.toString('utf8')).slice(-8192); });
     const timer = setTimeout(() => { void stopChild(child); }, INSTALL_TIMEOUT_MS);
+    let startCode: string | undefined;
     const code = await new Promise<number | null>((resolve) => {
-      child.once('error', () => resolve(null));
+      child.once('error', (error: NodeJS.ErrnoException) => { startCode = error.code ?? 'unknown'; resolve(null); });
       child.once('close', resolve);
     }).finally(() => clearTimeout(timer));
-    if (code !== 0) throw new JimengError(failure);
+    if (code !== 0) {
+      if (startCode) logInstallFailure('start', { code: startCode });
+      else logInstallFailure('run', { exit: code, reason: installFailureReason(errText) });
+      throw new JimengError(failure);
+    }
   } finally {
     await rm(dir, { recursive: true, force: true }).catch((error: NodeJS.ErrnoException) => {
       console.error('Jimeng installer temp folder cleanup failed:', error.code);
@@ -151,7 +188,10 @@ async function install(env: NodeJS.ProcessEnv): Promise<void> {
   // Trust the result only if the program now runs.
   const bin = await resolveCanvasCli(env);
   const ver = bin ? await runTool(bin, [...ARGS.version], env, { timeoutMs: 20_000 }) : undefined;
-  if (!ver || ver.code !== 0 || !parseEnvelope(ver.text)?.ok) throw new JimengError(failure);
+  if (!ver || ver.code !== 0 || !parseEnvelope(ver.text)?.ok) {
+    logInstallFailure('verify', { reason: bin ? undefined : 'unknown', exit: ver?.code });
+    throw new JimengError(failure);
+  }
   setJimengUpdateCheck(undefined);
 }
 

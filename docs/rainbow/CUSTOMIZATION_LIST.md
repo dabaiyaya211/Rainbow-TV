@@ -377,6 +377,7 @@ git diff v0.1.4 <新版本标签> -- shared/brand.json shared/api-environment.ts
 | 14.5 | `web/src/components/canvas/NodeParamDock.tsx`、`workspace-panels.css` | 运行按钮旁加 `<SpendSourceChip>`（"花的是：即梦积分 / Rainbow 额度"）和样式 |
 | 14.6 | `web/src/store/useAppStore.ts`、`SettingsCenter.tsx`、`SettingsNavRail.tsx`、`web/src/i18n/settings-nav.ts`、`settings-center.css` | 设置里新增"即梦账号"页和导航项（仅 Rainbow 模式） |
 | 14.7 | `tests/rainbow-login.test.ts` | "只有 Rainbow 通道启用"的断言改为允许 `jimeng-cli` |
+| 14.8 | `desktop/src/logger.ts` | RAI-47：新增 `jimengInstallPhase()`，让 sidecar 日志能记下"即梦一键安装失败在哪一步、已知原因、退出码"（只复制固定词和数字，不记自由文本）；插在原有 `phase` 判断链的最后一项 |
 
 **不做**：不打包官方组件，安装只在客户点同意后运行**官方安装脚本**（只从 jimeng.jianying.com 与 *.vlabstatic.com 下载）；不读、不存、不转发即梦登录凭据；不做账号池；不对即梦生成计费。
 

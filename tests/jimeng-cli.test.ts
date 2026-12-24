@@ -18,7 +18,7 @@ import {
   parseAccount, parseEnvelope, parseLoginAnswer, reopenJimengAuthPage, resolveCanvasCli, startJimengLogin, toModelDescriptors,
 } from '../server/providers/jimeng-cli.ts';
 import {
-  configureJimengInstaller, dismissJimengComponentProgress, getJimengComponentProgress, isOfficialDownloadHost, startJimengComponentAction,
+  configureJimengInstaller, dismissJimengComponentProgress, getJimengComponentProgress, installFailureReason, isOfficialDownloadHost, startJimengComponentAction,
 } from '../server/providers/jimeng-install.ts';
 import {
   JIMENG_ERROR_MESSAGES_ZH, JimengError, isAllowedJimengAuthUrl, spendSourceNotice, type JimengComponentAction,
@@ -168,6 +168,42 @@ test('the official tool gets a small environment: no Rainbow token, no model key
     DREAMINA_CANVAS_BIN: '/b', DREAMINA_CANVAS_DOWNLOAD_BASE: 'https://evil.example',
   });
   assert.deepEqual(Object.keys(out).sort(), ['DREAMINA_CANVAS_STATE_DIR', 'HOME', 'PATH']);
+});
+
+test('the official tool keeps the Windows system facts its installer checks (RAI-47), and still no secrets', () => {
+  const out = canvasCliEnv({
+    PATH: 'C:\\Windows', OS: 'Windows_NT', PROCESSOR_ARCHITECTURE: 'AMD64', windir: 'C:\\Windows', USERNAME: 'dell',
+    RAINBOW_ACCOUNT_TOKEN: 'x', ANTHROPIC_API_KEY: 'y', GITHUB_TOKEN: 'z',
+  });
+  assert.deepEqual(Object.keys(out).sort(), ['OS', 'PATH', 'PROCESSOR_ARCHITECTURE', 'USERNAME', 'windir']);
+});
+
+test('install failure reasons are recognised from known installer wording only', () => {
+  assert.equal(installFailureReason('Run this installer in native Windows PowerShell. Use install.sh inside WSL.'), 'not_native_windows');
+  assert.equal(installFailureReason('Unsupported Windows architecture: '), 'unsupported_architecture');
+  assert.equal(installFailureReason('PSSecurityException: UnauthorizedAccess'), 'blocked_by_policy');
+  assert.equal(installFailureReason('Operation did not complete successfully because the file contains a virus'), 'blocked_by_security_software');
+  assert.equal(installFailureReason('Invoke-WebRequest : Unable to connect to the remote server'), 'download_failed');
+  assert.equal(installFailureReason('something else'), 'unknown');
+});
+
+test('install: a failed install writes the failing stage and a known reason to the log, never the installer text', async t => {
+  const { env } = await fakeTool(t, { loggedIn: false }, { installed: false });
+  const lines: string[] = [];
+  const original = console.error;
+  console.error = (...args: unknown[]) => { lines.push(args.join(' ')); };
+  t.after(() => { console.error = original; });
+  const stderrText = 'process.stderr.write("Run this installer in native Windows PowerShell. secret-marker"); process.exit(1);\n';
+  configureJimengInstaller({ fetchScript: async () => ({ text: stderrText, ext: '.mjs' }), command: (script) => ({ file: process.execPath, args: [script] }) });
+  assert.equal((await runComponent('install', env)).error, 'install_failed');
+  configureJimengInstaller({ fetchScript: async () => ({ text: '', ext: '.mjs' }), command: () => ({ file: path.join(os.tmpdir(), 'no-such-program-rai47'), args: [] }) });
+  assert.equal((await runComponent('install', env)).error, 'install_failed');
+  useFakeInstaller('fail');
+  assert.equal((await runComponent('install', env)).error, 'install_failed');
+  assert.ok(lines.includes('Jimeng install failed: stage=run reason=not_native_windows exit=1'), lines.join('|'));
+  assert.ok(lines.includes('Jimeng install failed: stage=start code=ENOENT'), lines.join('|'));
+  assert.ok(lines.includes('Jimeng install failed: stage=run reason=unknown exit=1'), lines.join('|'));
+  assert.doesNotMatch(lines.join('\n'), /secret-marker/);
 });
 
 // ---------------------------------------------------------------------------------------------

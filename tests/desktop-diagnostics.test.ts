@@ -314,6 +314,18 @@ test('structured output correlates streams and retains bounded phases and HTTP s
   assert.doesNotMatch(read('sidecar') + read('updater'), /private|999|Bearer|Users/);
 });
 
+test('a failed Jimeng one-click install leaves its stage and known reason in the sidecar log, nothing else (RAI-47)', t => {
+  const dir = fixture(t);
+  const log = new DesktopLogger(dir, 'info');
+  log.output('sidecar', 'warn', 'Jimeng install failed: stage=run reason=not_native_windows exit=1\n');
+  log.output('sidecar', 'warn', 'Jimeng install failed: stage=start code=EPERM\n');
+  log.output('sidecar', 'warn', 'Jimeng install failed: stage=run reason=C:\\Users\\private\\x password=private\n');
+  const text = readFileSync(join(dir, 'sidecar.log'), 'utf8');
+  assert.match(text, /"phase":"jimeng_install_run:not_native_windows exit=1"/);
+  assert.match(text, /"phase":"jimeng_install_start".*"code":"EPERM"|"code":"EPERM".*"phase":"jimeng_install_start"/);
+  assert.doesNotMatch(text, /private|Users/);
+});
+
 test('rotation renames full logs without replacing the previous launch', t => {
   const dir = fixture(t);
   const first = new DesktopLogger(dir);
