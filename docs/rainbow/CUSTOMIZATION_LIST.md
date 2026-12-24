@@ -364,7 +364,7 @@ git diff v0.1.4 <新版本标签> -- shared/brand.json shared/api-environment.ts
 
 验收说明见 [M10.md](M10.md)，截图见 `qa-evidence/M10/`。只在 Rainbow 模式生效；`RAINBOW_MODE=off` 时全部不出现。
 
-**新增文件（不影响合并官方版本）**：`shared/jimeng.ts`、`shared/jimeng-copy.json`、`server/providers/jimeng-cli.ts`、`server/providers/jimeng-install.ts`（RAI-34 新增：安装/更新/修复/卸载）、`server/jimeng-routes.ts`、`web/src/components/jimeng/`（`JimengCard.tsx`、`SpendSourceChip.tsx`、`useJimengStatus.ts`）、`web/src/i18n/jimeng.ts`、`tests/jimeng-cli.test.ts`、`tests/jimeng-canvas.test.ts`、`tests/fixtures/fake-dreamina-canvas.mjs`（仅测试）、`scripts/rainbow/m10-shots.mjs`、`docs/rainbow/M10.md`。
+**新增文件（不影响合并官方版本）**：`shared/jimeng.ts`、`shared/jimeng-copy.json`、`server/providers/jimeng-cli.ts`、`server/providers/jimeng-install.ts`（RAI-34 新增：安装/更新/修复/卸载；RAI-47：Windows 改为程序自己下载官方文件、不启动 PowerShell）、`server/providers/jimeng-tar.ts`（RAI-47 新增：读官方技能包）、`server/jimeng-routes.ts`、`web/src/components/jimeng/`（`JimengCard.tsx`、`SpendSourceChip.tsx`、`useJimengStatus.ts`）、`web/src/i18n/jimeng.ts`、`tests/jimeng-cli.test.ts`、`tests/jimeng-canvas.test.ts`、`tests/fixtures/fake-dreamina-canvas.mjs`（仅测试）、`scripts/rainbow/m10-shots.mjs`、`docs/rainbow/M10.md`。
 
 **改动官方文件（合并官方新版本时要留意）**：
 

@@ -23,7 +23,7 @@ export function redactDesktopText(text: string) {
 // RAI-47: "Jimeng install failed: stage=run reason=blocked_by_policy exit=1 code=EPERM" -> phase "jimeng_install_run:blocked_by_policy".
 // Only fixed words and numbers are copied out of that line, nothing free-form.
 function jimengInstallPhase(text: string) {
-  const line = /^Jimeng install failed: stage=(download|write_script|start|run|verify)((?: reason=[a-z_]+)?)((?: exit=-?\d{1,10})?)/m.exec(text);
+  const line = /^Jimeng install failed: stage=(download|write_script|start|run|verify|extract|place)((?: reason=[a-z_]+)?)((?: exit=-?\d{1,10})?)/m.exec(text);
   if (!line) return undefined;
   const reason = /reason=(not_native_windows|unsupported_architecture|blocked_by_policy|blocked_by_security_software|download_failed|unknown)/.exec(line[2])?.[1];
   const exit = /exit=(-?\d+)/.exec(line[3])?.[1];
