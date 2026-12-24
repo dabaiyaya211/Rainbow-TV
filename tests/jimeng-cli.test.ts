@@ -4,7 +4,8 @@
 // The stand-in only exists in tests and is never shipped. It is a Node script, so these tests run on Windows too.
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { chmod, copyFile, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { realpath, rm } from 'node:fs/promises';
+import { chmod, copyFile, mkdir, mkdtemp, readFile, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test, type TestContext } from 'node:test';
@@ -15,7 +16,7 @@ import { clearOpenDesignCaches } from '../server/providers/opendesign.ts';
 import {
   buildNodeArgs, cancelJimengLogin, canvasCliEnv, classifyToolText, configureJimengBrowser, creditCeiling, forgetJimengStatus,
   generateJimengImage, generateJimengVideo, getJimengLoginProgress, getJimengStatus, listJimengModels, logoutJimeng,
-  parseAccount, parseEnvelope, parseLoginAnswer, reopenJimengAuthPage, resolveCanvasCli, startJimengLogin, toModelDescriptors,
+  parseAccount, parseEnvelope, parseLoginAnswer, reopenJimengAuthPage, resolveCanvasCli, resolveInsideFolder, startJimengLogin, toModelDescriptors,
 } from '../server/providers/jimeng-cli.ts';
 import {
   configureJimengInstaller, dismissJimengComponentProgress, getJimengComponentProgress, isOfficialDownloadHost, startJimengComponentAction,
@@ -392,6 +393,50 @@ test('generation: a price above the Rainbow ceiling stops before anything is cha
     return true;
   });
   assert.equal((await calls()).filter(c => c[0] === 'operation').length, 0, 'never went on to wait for a run');
+});
+
+// RAI-46: the file the official tool reports must really be inside Rainbow's own temporary folder.
+test('result path: a file inside the temporary folder is read; outside, "..", and links that point outside are refused', async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'jimeng-path-'));
+  const work = path.join(root, 'work');
+  const outside = path.join(root, 'secret.png');
+  await mkdir(path.join(work, 'sub'), { recursive: true });
+  await writeFile(path.join(work, 'out-0.png'), 'ok');
+  await writeFile(outside, 'secret');
+  const refused = (e: unknown) => e instanceof JimengError && e.kind === 'unsafe_result_path' && e.message === JIMENG_ERROR_MESSAGES_ZH.unsafe_result_path && /临时文件夹/.test(e.message);
+  const real = await realpath(work);
+  assert.equal(await resolveInsideFolder(path.join(work, 'out-0.png'), work), path.join(real, 'out-0.png'));
+  assert.equal(await resolveInsideFolder('out-0.png', work), path.join(real, 'out-0.png'), 'a relative path is read from the folder');
+  assert.equal(await resolveInsideFolder(path.join(work, 'sub', '..', 'out-0.png'), work), path.join(real, 'out-0.png'), '".." that stays inside is fine');
+  await assert.rejects(resolveInsideFolder(outside, work), refused);
+  await assert.rejects(resolveInsideFolder(path.join(work, '..', 'secret.png'), work), refused);
+  await assert.rejects(resolveInsideFolder('../secret.png', work), refused);
+  await assert.rejects(resolveInsideFolder(path.join(root, 'missing.png'), work), refused, 'a missing file outside is refused too');
+  assert.equal(await resolveInsideFolder(path.join(work, 'missing.png'), work), path.join(work, 'missing.png'), 'a missing file inside is left to the empty-result check');
+  // Sibling folder whose name starts with the same text.
+  await mkdir(path.join(root, 'work-evil'));
+  await writeFile(path.join(root, 'work-evil', 'a.png'), 'x');
+  await assert.rejects(resolveInsideFolder(path.join(root, 'work-evil', 'a.png'), work), refused);
+  let linked = true;
+  await symlink(outside, path.join(work, 'link.png')).catch(() => { linked = false; }); // Windows may not allow links
+  if (linked) await assert.rejects(resolveInsideFolder(path.join(work, 'link.png'), work), refused);
+  else t.diagnostic('symbolic links are not allowed on this computer; link case skipped');
+});
+
+test('result path: a generation whose tool reports a file outside the temporary folder fails with a Chinese hint and returns nothing', async t => {
+  const outsideFile = path.join(os.tmpdir(), `jimeng-outside-${process.pid}-${Date.now()}.png`);
+  await writeFile(outsideFile, 'not-ours');
+  t.after(() => rm(outsideFile, { force: true }));
+  for (const reportPath of ['outside', 'dotdot', 'link']) {
+    const { env } = await fakeTool(t, { loggedIn: true, pollsBeforeDone: 0, reportPath, outsideFile });
+    await assert.rejects(generateJimengImage({ env, model: 'jimeng/seedream_5.5', prompt: 'x', pollMs: 5 }), (e: unknown) => {
+      if (reportPath === 'link' && e instanceof JimengError && e.kind === 'tool_error' && process.platform === 'win32') return true; // no link permission here
+      assert.ok(e instanceof JimengError, String(e));
+      assert.equal(e.kind, 'unsafe_result_path', reportPath);
+      assert.equal(e.message, JIMENG_ERROR_MESSAGES_ZH.unsafe_result_path);
+      return true;
+    });
+  }
 });
 
 test('generation errors become Chinese hints and never carry raw tool output', async t => {

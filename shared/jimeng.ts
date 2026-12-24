@@ -50,6 +50,7 @@ export type JimengErrorKind =
   | 'network'
   | 'unsupported_input'
   | 'empty_result'
+  | 'unsafe_result_path'
   | 'tool_error';
 
 export interface JimengAccountInfo {
