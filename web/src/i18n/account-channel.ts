@@ -11,6 +11,7 @@ export const enAccountChannel = {
   voiceSettingsTitle: VOICE_ASSISTANT_NAME.en,
   visionModelChanged: (label: string) => `Vision model switched to ${label}`,
   visionOptions: `Use your ${BRAND.accountName} account or the built-in offline model.`,
+  visionOptionsNoOffline: `Use your ${BRAND.accountName} account. The built-in offline vision model needs an Apple Silicon Mac and is not available on this computer.`,
   manageProviders: 'Manage providers',
   configuredProviders: 'Configured providers',
   addProvider: 'Add provider',
@@ -31,6 +32,8 @@ export const enAccountChannel = {
   visionBalance: `Uses your ${BRAND.accountName} account balance.`,
   visionSignIn: `Sign in with your ${BRAND.accountName} account to use cloud vision models.`,
   rainbowVisionIntroNotOpen: 'Real-time voice and screen control. Cloud planning and cloud vision are not available during the beta; the built-in offline vision model still works.',
+  rainbowVisionIntroNoOffline: `Real-time voice and screen control. Uses your signed-in ${BRAND.accountName} account. The built-in offline vision model needs an Apple Silicon Mac and is not available on this computer.`,
+  rainbowVisionIntroNotOpenNoOffline: 'Real-time voice and screen control. Cloud planning and cloud vision are not available during the beta. The built-in offline vision model needs an Apple Silicon Mac, so there is no vision option on this computer yet.',
   visionNotOpenPill: 'Not available during the beta',
   visionNotOpenDesc: `The ${BRAND.accountName} account does not provide cloud voice planning or cloud vision yet. They will open in a later version.`,
 };
@@ -43,6 +46,7 @@ export const zhAccountChannel = {
   voiceSettingsTitle: VOICE_ASSISTANT_NAME.zh,
   visionModelChanged: (label: string) => `看屏模型已切换为 ${label}`,
   visionOptions: `使用 ${BRAND.accountName} 账户或内置离线模型。`,
+  visionOptionsNoOffline: `使用 ${BRAND.accountName} 账户。内置离线视觉模型需要 Apple 芯片的 Mac，这台电脑上不可用。`,
   manageProviders: '管理供应商',
   configuredProviders: '已配置的供应商',
   addProvider: '添加供应商',
@@ -63,6 +67,8 @@ export const zhAccountChannel = {
   visionBalance: `使用你的 ${BRAND.accountName} 账户额度。`,
   visionSignIn: `登录 ${BRAND.accountName} 账户后即可使用云端视觉模型。`,
   rainbowVisionIntroNotOpen: '实时语音与操控屏幕配置。云端规划和云端看屏内测期间暂未开放；内置离线视觉模型仍可使用。',
+  rainbowVisionIntroNoOffline: `实时语音与操控屏幕配置。直接使用已登录的 ${BRAND.accountName} 账户。内置离线视觉模型需要 Apple 芯片的 Mac，这台电脑上不可用。`,
+  rainbowVisionIntroNotOpenNoOffline: '实时语音与操控屏幕配置。云端规划和云端看屏内测期间暂未开放；内置离线视觉模型需要 Apple 芯片的 Mac，所以这台电脑上暂时没有可用的看屏方案。',
   visionNotOpenPill: '内测期间暂未开放',
   visionNotOpenDesc: `${BRAND.accountName} 账户暂未提供云端语音规划和云端看屏，后续版本开放。`,
 };
