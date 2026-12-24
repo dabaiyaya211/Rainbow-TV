@@ -17,6 +17,7 @@ import { useI18n } from '../../store/useI18n';
 import { useAppStore } from '../../store/useAppStore';
 import { LazyStyle } from '../common/LazyStyle';
 import voiceCss from '@/components/voice/voiceStyles';
+import { voiceShortcutLabel } from '@/utils/canvasInput';
 import { OpenSkydiveLocalModelLibrary, mlxHardware, type LocalModelEntry } from './OpenSkydiveLocalModelLibrary';
 import {
   observeOpenSkydiveVisibility,
@@ -41,6 +42,7 @@ export function OpenSkydiveSettingsSection() {
   const t = useI18n();
   const locale = useAppStore((s) => s.locale);
   const isZh = locale === 'zh-CN';
+  const shortcutKey = voiceShortcutLabel();
   const accountStatus = useAppStore((s) => s.accountStatus);
   const providers = useAppStore((s) => s.providers);
   const setSettingsSection = useAppStore((s) => s.setSettingsSection);
@@ -697,12 +699,12 @@ export function OpenSkydiveSettingsSection() {
               <div className="otv-sc-row-desc">
                 {prefs.hidden
                   ? isZh
-                    ? '已隐藏悬浮入口，按 ⌥Space 可随时唤起说话。'
-                    : 'Hidden from canvas; press ⌥Space anytime to wake.'
+                    ? (shortcutKey ? `已隐藏悬浮入口，按 ${shortcutKey} 可随时唤起说话。` : '已隐藏悬浮入口，可在此处重新打开。')
+                    : (shortcutKey ? `Hidden from canvas; press ${shortcutKey} anytime to wake.` : 'Hidden from canvas; turn it back on here.')
                   : prefs.collapsed
                     ? isZh
-                      ? '已收起为迷你圆球，点击或按 ⌥Space 即可展开。'
-                      : 'Collapsed to a compact floating orb; click or press ⌥Space to expand.'
+                      ? `已收起为迷你圆球，点击${shortcutKey ? `或按 ${shortcutKey} ` : ''}即可展开。`
+                      : `Collapsed to a compact floating orb; click${shortcutKey ? ` or press ${shortcutKey}` : ''} to expand.`
                     : isZh
                       ? '当前显示完整悬浮胶囊，可拖拽到任意位置或一键收起。'
                       : 'Showing full floating capsule; draggable anywhere or collapsible.'}

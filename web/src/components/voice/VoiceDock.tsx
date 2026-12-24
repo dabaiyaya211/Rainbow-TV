@@ -2,6 +2,7 @@ import { useProfilePillPosition } from './openSkydivePosition';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import { getHost } from '../../host';
+import { voiceShortcutLabel } from '../../utils/canvasInput';
 import { useI18n } from '../../store/useI18n';
 import { collectOrbObstacles, computeOrbOffset, type OrbOffset } from './orbPlacement';
 import { voiceStorage } from './openSkydivePrefs';
@@ -221,7 +222,7 @@ export function VoiceDock({ position, compact, orbClass = '', onExpand, children
           onDoubleClick={resetPosition}
           role="button"
           tabIndex={0}
-          data-tip={t.app.voiceOrbTip}
+          data-tip={t.app.voiceOrbTip.replace('{shortcut}', (k => (k ? t.app.voiceOrbShortcut.replace('{key}', k) : ''))(voiceShortcutLabel()))}
           aria-label={t.app.expandVoice}
         >
           <span className={`otv-sk-orb ${orbClass}`} style={{ ['--otv-energy' as string]: '0' }}>

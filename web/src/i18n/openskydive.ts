@@ -289,14 +289,16 @@ export const voiceLauncherEn = {
   retryVoice: `Retry loading ${VOICE_ASSISTANT_NAME.en}`,
   voiceLoadFailed: `${VOICE_ASSISTANT_NAME.en} could not load. Try again.`,
   expandVoice: `Expand ${VOICE_ASSISTANT_NAME.en}`,
-  voiceOrbTip: `Click to expand ${VOICE_ASSISTANT_NAME.en} · Drag to move · ⌥Space to speak`,
+  voiceOrbTip: `Click to expand ${VOICE_ASSISTANT_NAME.en} · Drag to move{shortcut}`,
+  voiceOrbShortcut: ' · {key} to speak',
 };
 
 export const voiceLauncherZh = {
   retryVoice: `重新加载${VOICE_ASSISTANT_NAME.zh}`,
   voiceLoadFailed: `${VOICE_ASSISTANT_NAME.zh}加载失败，请重试。`,
   expandVoice: `展开${VOICE_ASSISTANT_NAME.zh}`,
-  voiceOrbTip: `点击展开${VOICE_ASSISTANT_NAME.zh} · 按住可拖动 · ⌥Space 说话`,
+  voiceOrbTip: `点击展开${VOICE_ASSISTANT_NAME.zh} · 按住可拖动{shortcut}`,
+  voiceOrbShortcut: ' · {key} 说话',
 };
 
 export const voiceCompanionEn = {

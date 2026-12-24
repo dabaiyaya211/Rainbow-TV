@@ -16,6 +16,16 @@ export function getAltKeyLabel(platform: ClientPlatform = detectClientPlatform()
   return platform === 'darwin' ? '⌥' : 'Alt';
 }
 
+/**
+ * RAI-46: how the wake shortcut is written on this computer: ⌥Space on Mac, Alt+Space on Linux.
+ * `null` on Windows, where Alt+Space is the system window menu and the shortcut is not active
+ * (see matchesVoiceShortcut in VoiceDock.tsx), so no key hint is shown there.
+ */
+export function voiceShortcutLabel(platform: ClientPlatform = detectClientPlatform()): string | null {
+  if (platform === 'win32') return null;
+  return platform === 'darwin' ? `${getAltKeyLabel(platform)}Space` : `${getAltKeyLabel(platform)}+Space`;
+}
+
 export function normalizeWheelDeltas(
   e: Pick<WheelEvent, 'deltaX' | 'deltaY' | 'deltaMode'>,
 ): { dx: number; dy: number } {
