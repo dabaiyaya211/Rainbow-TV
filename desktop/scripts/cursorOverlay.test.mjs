@@ -138,7 +138,7 @@ test('system cursor overlay preserves macOS Foreground activation policy (skipTr
       getPrimaryDisplay: () => ({ bounds: { x: 0, y: 0, width: 1440, height: 900 } }),
     },
   };
-  const electronMock = { ...electronApi, app: new EventEmitter() };
+  const electronMock = { ...electronApi, app: Object.assign(new EventEmitter(), { getLocale: () => 'zh-CN' }) };
   const mod = { exports: {} };
   runInNewContext(code, {
     module: mod,

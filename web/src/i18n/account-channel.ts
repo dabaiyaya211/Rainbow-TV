@@ -30,6 +30,9 @@ export const enAccountChannel = {
   cloudVisionIntro: `Control your screen by voice with your ${BRAND.accountName} account or the offline MLX vision model.`,
   visionBalance: `Uses your ${BRAND.accountName} account balance.`,
   visionSignIn: `Sign in with your ${BRAND.accountName} account to use cloud vision models.`,
+  rainbowVisionIntroNotOpen: 'Real-time voice and screen control. Cloud planning and cloud vision are not available during the beta; the built-in offline vision model still works.',
+  visionNotOpenPill: 'Not available during the beta',
+  visionNotOpenDesc: `The ${BRAND.accountName} account does not provide cloud voice planning or cloud vision yet. They will open in a later version.`,
 };
 
 export const zhAccountChannel = {
@@ -59,4 +62,7 @@ export const zhAccountChannel = {
   cloudVisionIntro: `使用 ${BRAND.accountName} 账户或离线 MLX 视觉模型，通过语音操控屏幕。`,
   visionBalance: `使用你的 ${BRAND.accountName} 账户额度。`,
   visionSignIn: `登录 ${BRAND.accountName} 账户后即可使用云端视觉模型。`,
+  rainbowVisionIntroNotOpen: '实时语音与操控屏幕配置。云端规划和云端看屏内测期间暂未开放；内置离线视觉模型仍可使用。',
+  visionNotOpenPill: '内测期间暂未开放',
+  visionNotOpenDesc: `${BRAND.accountName} 账户暂未提供云端语音规划和云端看屏，后续版本开放。`,
 };
