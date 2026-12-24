@@ -1032,7 +1032,7 @@ describe('desktop update entry points', () => {
       const require = createRequire(url);
       const { code } = transformSync(await readFile(url, 'utf8'), {
         loader: 'ts', format: 'cjs', platform: 'node', supported: { 'dynamic-import': false },
-        define: { 'import.meta.url': JSON.stringify(url.href), __OPENTV_TEST_BUILD__: String(testApi), __OPENTV_UPDATE_CHANNEL__: JSON.stringify(channel) },
+        define: { 'import.meta.url': JSON.stringify(url.href), __OPENTV_TEST_BUILD__: String(testApi), __OPENTV_UPDATE_CHANNEL__: JSON.stringify(channel), ...(startup.sentryDsn ? { __OPENTV_SENTRY_DSN__: JSON.stringify(startup.sentryDsn) } : {}) },
       });
       try {
         const module = {};

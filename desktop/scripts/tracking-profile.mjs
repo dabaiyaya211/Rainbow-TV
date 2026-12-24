@@ -4,11 +4,29 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { endpoints } from '../../shared/api-environment.ts';
 import { resolveIsolatedDesktopHome, resolveOpenTvConfigPath } from '../../server/config-path.ts';
 import { OpenTvTrackingClient } from '../../server/tracking.ts';
 
+// RAI-46: a Rainbow build has no statistics address (`endpoints.tracert` is null), the upstream build has one.
+// Both situations are checked in the same run by setting the address for the test and restoring it afterwards.
+function statisticsAddress(t, address) {
+  const previous = endpoints.tracert;
+  endpoints.tracert = address;
+  t.after(() => { endpoints.tracert = previous; });
+}
+
 export function testTrackingProfile(desktopFixture) {
-  test('desktop tracking IPC uses the selected profile identity and consent on the prod API', async t => {
+  for (const withAddress of [true, false]) {
+    registerTrackingProfileTest(desktopFixture, withAddress);
+  }
+}
+
+function registerTrackingProfileTest(desktopFixture, withAddress) {
+  test(withAddress
+    ? 'desktop tracking IPC uses the selected profile identity and consent on the prod API'
+    : 'desktop tracking IPC without a statistics address reports no tracking context and raises no error', async t => {
+    statisticsAddress(t, withAddress ? 'http://127.0.0.1:1' : null);
     const home = await mkdtemp(join(tmpdir(), 'opentv profile '));
     t.after(() => rm(home, { recursive: true, force: true }));
     const stable = join(home, '.rainbowtv');
@@ -41,10 +59,10 @@ export function testTrackingProfile(desktopFixture) {
       };
       const { bridge, handlers, event } = await desktopFixture(t, 'linux', false, 'silent', {}, 'system', { channel, mocks });
       assert.equal(handlers.get('opentv:tracking-context')({ ...event, senderFrame: {} }), undefined);
-      assert.equal((await bridge.getTrackingContext())?.install_id, channel === 'stable' ? ids.stable : undefined);
+      assert.equal((await bridge.getTrackingContext())?.install_id, withAddress && channel === 'stable' ? ids.stable : undefined);
       await consent(stable, false);
       await consent(isolated, true);
-      assert.equal((await bridge.getTrackingContext())?.install_id, channel === 'test' ? ids.test : undefined);
+      assert.equal((await bridge.getTrackingContext())?.install_id, withAddress && channel === 'test' ? ids.test : undefined);
     }
   });
 }

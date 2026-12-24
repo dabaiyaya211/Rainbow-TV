@@ -6,6 +6,10 @@ import { createSessionHealth } from '../src/sessionHealth.ts';
 import { createShutdown } from '../src/updates.ts';
 import { test } from 'node:test';
 
+// RAI-46: the upstream build carries an error-report address (__OPENTV_SENTRY_DSN__), a Rainbow build carries none.
+// The fixture builds the app without the address unless `sentryDsn` is given, so each test covers both situations.
+const TEST_DSN = 'https://public@example.invalid/1';
+
 export function testShutdownHealth(desktopFixture) {
   test('diagnostics load the archive only after save confirmation and allow retry after a load failure', async t => {
     let loads = 0;
@@ -43,7 +47,7 @@ export function testShutdownHealth(desktopFixture) {
       },
     };
     const f = await desktopFixture(t, 'win32', false, 'silent', {}, 'system', {
-      ...startup, sessionFetch, mocks: { './sentry.ts': mock },
+      ...startup, sessionFetch, sentryDsn: TEST_DSN, mocks: { './sentry.ts': mock },
     });
     return { ...f, reporter, file: path.join(f.logs, 'sentry', 'stable', 'outbox.json') };
   }
@@ -96,8 +100,26 @@ export function testShutdownHealth(desktopFixture) {
     assert.equal(existsSync(f.file), false);
   });
 
-  for (const platform of ['win32', 'darwin', 'linux']) {
-    test(platform + ' closes both health records synchronously on system shutdown without will-quit', async t => {
+  test('without an error-report address nothing is sent or queued, and a startup failure raises no error', async t => {
+    const requests = [];
+    const sentry = await import('../src/sentry.ts');
+    let created = 0;
+    const mock = { ...sentry, createReporter() { created++; throw new Error('no reporter may be created without an address'); } };
+    const sidecar = Promise.withResolvers();
+    const f = await desktopFixture(t, 'win32', false, 'silent', {}, 'system', {
+      sidecar, sessionFetch: async (url) => { requests.push(url); return new Response(null); }, mocks: { './sentry.ts': mock },
+    });
+    sidecar.reject(new Error('Sidecar timed out'));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.ok(f.actions.includes('quit'), 'the failed start still ends cleanly');
+    assert.equal(created, 0);
+    assert.equal(requests.length, 0);
+    assert.equal(existsSync(path.join(f.logs, 'sentry', 'stable', 'outbox.json')), false);
+    assert.equal(existsSync(path.join(f.logs, 'sentry', 'stable', 'session.json')), false);
+  });
+
+  for (const withAddress of [true, false]) for (const platform of ['win32', 'darwin', 'linux']) {
+    test(platform + ' closes both health records synchronously on system shutdown without will-quit' + (withAddress ? '' : ' (no error-report address)'), async t => {
       const sentry = await import('../src/sentry.ts');
       const reporter = {
         ...sentry,
@@ -106,18 +128,19 @@ export function testShutdownHealth(desktopFixture) {
           transport: async () => new Response(null, { status: 200 }),
         }),
       };
-      const f = await desktopFixture(t, platform, false, 'silent', {}, 'system', { mocks: { './sentry.ts': reporter } });
+      const f = await desktopFixture(t, platform, false, 'silent', {}, 'system', withAddress ? { sentryDsn: TEST_DSN, mocks: { './sentry.ts': reporter } } : {});
       f.window.emit('ready-to-show');
       const read = file => JSON.parse(readFileSync(file, 'utf8'));
       const session = path.join(f.logs, 'sentry', 'stable', 'session.json');
-      assert.equal(read(session).end, undefined);
+      if (withAddress) assert.equal(read(session).end, undefined);
       if (platform === 'win32') f.window.emit('session-end');
       else f.electron.powerMonitor.emit('shutdown');
       const marker = read(f.marker);
       assert.equal(marker.state, 'exited');
       assert.equal(marker.incidentId, f.electron.crashOptions.globalExtra['sentry[tags][incident_id]']);
       assert.ok(Number.isSafeInteger(marker.durationMs));
-      assert.ok(Date.parse(read(session).end));
+      if (withAddress) assert.ok(Date.parse(read(session).end));
+      else assert.equal(existsSync(session), false, 'no error-report record without an address');
       assert.equal(read(path.join(f.logs, 'session-state.json')).active, false);
       const { createSessionHealth } = await import('../src/sessionHealth.ts');
       let recovery;

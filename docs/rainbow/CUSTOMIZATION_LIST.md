@@ -387,3 +387,13 @@ git diff v0.1.4 <新版本标签> -- shared/brand.json shared/api-environment.ts
 **已知限制**：Windows 上若官方只给 `.cmd` 启动器，Node 不开 shell 无法启动；官方安装脚本装的是 `dreamina-canvas.exe`，不受影响。
 
 **路由快照**：`tests/http-contract.test.ts.snapshot` 新增 16 条（`/api/jimeng/*` 和 `/api/opentv/jimeng/*` 各 8 条；RAI-34 新增 `login/open`、`login/dismiss`、`component/:action`、`component/dismiss` 各两套）。
+
+## RAI-46：RAI-36 后续小修
+
+| # | 文件 | 改动 |
+|---|---|---|
+| 46.1 | `server/providers/jimeng-cli.ts`、`shared/jimeng.ts`、`shared/jimeng-copy.json` | 即梦生成结果：读取官方组件回报的文件前，解析成真实路径并确认在 Rainbow 自己的临时文件夹内（含 `..`、指向外部的链接），否则拒绝并给中文提示（新增错误类型 `unsafe_result_path`） |
+| 46.2 | `tests/jimeng-cli.test.ts`、`tests/fixtures/fake-dreamina-canvas.mjs` | 上一项的单元测试；测试替身可模拟"回报了别处的路径" |
+| 46.3 | `desktop/scripts/shutdown-health.mjs`、`tracking-profile.mjs`、`updates.test.mjs` | 6 项原本失败的测试改写（不删除）：有无错误上报地址/统计地址两种情况都覆盖 |
+| 46.4 | `web/src/utils/canvasInput.ts`、`VoiceDock.tsx`、`VoiceCompanion.tsx`、`OpenSkydiveSettingsSection.tsx`、`web/src/i18n/openskydive.ts` | 语音助手按键提示：Mac 显示 ⌥Space，Linux 显示 Alt+Space，**Windows 不显示**（Windows 上 Alt+Space 是系统窗口菜单，该快捷键本来就被禁用） |
+| 46.5 | `web/src/i18n/account-channel.ts`、`OpenSkydiveSettingsSection.tsx` | 非 Mac 电脑上，语音助手设置页不再说"内置离线视觉模型仍可使用"（该模型只支持 Apple 芯片 Mac） |
