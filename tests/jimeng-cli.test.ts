@@ -403,7 +403,8 @@ test('result path: a file inside the temporary folder is read; outside, "..", an
   await mkdir(path.join(work, 'sub'), { recursive: true });
   await writeFile(path.join(work, 'out-0.png'), 'ok');
   await writeFile(outside, 'secret');
-  const refused = (e: unknown) => e instanceof JimengError && e.kind === 'unsafe_result_path' && e.message === JIMENG_ERROR_MESSAGES_ZH.unsafe_result_path && /临时文件夹/.test(e.message);
+  const refused = (e: unknown) => e instanceof JimengError && e.kind === 'unsafe_result_path' && e.message === JIMENG_ERROR_MESSAGES_ZH.unsafe_result_path;
+  assert.ok(JIMENG_ERROR_MESSAGES_ZH.unsafe_result_path.includes('临时文件夹'), 'the hint is in Chinese and names the folder');
   const real = await realpath(work);
   assert.equal(await resolveInsideFolder(path.join(work, 'out-0.png'), work), path.join(real, 'out-0.png'));
   assert.equal(await resolveInsideFolder('out-0.png', work), path.join(real, 'out-0.png'), 'a relative path is read from the folder');

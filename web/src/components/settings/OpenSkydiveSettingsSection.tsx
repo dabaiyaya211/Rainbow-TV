@@ -17,7 +17,7 @@ import { useI18n } from '../../store/useI18n';
 import { useAppStore } from '../../store/useAppStore';
 import { LazyStyle } from '../common/LazyStyle';
 import voiceCss from '@/components/voice/voiceStyles';
-import { voiceShortcutLabel } from '@/utils/canvasInput';
+import { shortcutHint, voiceShortcutLabel } from '@/utils/canvasInput';
 import { OpenSkydiveLocalModelLibrary, mlxHardware, type LocalModelEntry } from './OpenSkydiveLocalModelLibrary';
 import {
   observeOpenSkydiveVisibility,
@@ -704,13 +704,9 @@ export function OpenSkydiveSettingsSection() {
               <div className="otv-sc-row-label">{isZh ? '悬浮胶囊显示' : 'Floating Launcher'}</div>
               <div className="otv-sc-row-desc">
                 {prefs.hidden
-                  ? isZh
-                    ? (shortcutKey ? `已隐藏悬浮入口，按 ${shortcutKey} 可随时唤起说话。` : '已隐藏悬浮入口，可在此处重新打开。')
-                    : (shortcutKey ? `Hidden from canvas; press ${shortcutKey} anytime to wake.` : 'Hidden from canvas; turn it back on here.')
+                  ? shortcutHint(shortcutKey, t.voiceCompanion.launcherHiddenHint, t.voiceCompanion.launcherHiddenHintNoKey)
                   : prefs.collapsed
-                    ? isZh
-                      ? `已收起为迷你圆球，点击${shortcutKey ? `或按 ${shortcutKey} ` : ''}即可展开。`
-                      : `Collapsed to a compact floating orb; click${shortcutKey ? ` or press ${shortcutKey}` : ''} to expand.`
+                    ? shortcutHint(shortcutKey, t.voiceCompanion.launcherCollapsedHint, t.voiceCompanion.launcherCollapsedHintNoKey)
                     : isZh
                       ? '当前显示完整悬浮胶囊，可拖拽到任意位置或一键收起。'
                       : 'Showing full floating capsule; draggable anywhere or collapsible.'}

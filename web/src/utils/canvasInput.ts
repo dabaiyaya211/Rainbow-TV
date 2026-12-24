@@ -26,6 +26,11 @@ export function voiceShortcutLabel(platform: ClientPlatform = detectClientPlatfo
   return platform === 'darwin' ? `${getAltKeyLabel(platform)}Space` : `${getAltKeyLabel(platform)}+Space`;
 }
 
+/** Fill `{key}` in a hint, or use the no-shortcut wording when this computer has no wake shortcut. */
+export function shortcutHint(key: string | null, withKey: string, withoutKey: string): string {
+  return key ? withKey.replace('{key}', key) : withoutKey;
+}
+
 export function normalizeWheelDeltas(
   e: Pick<WheelEvent, 'deltaX' | 'deltaY' | 'deltaMode'>,
 ): { dx: number; dy: number } {

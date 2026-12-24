@@ -308,6 +308,19 @@ export const voiceCompanionEn = {
   checking: 'Checking speech recognition…',
   microphone: 'Check microphone access',
   unreachable: 'Speech service unreachable. Check the service and try again.',
+  // RAI-46: wake-key hints. `{key}` is ⌥Space (Mac) or Alt+Space; the NoKey texts are used where there is no shortcut (Windows).
+  stoppedHint: 'Listening stopped · Click the mic or press {key}',
+  stoppedHintNoKey: 'Listening stopped · Click the mic',
+  speakHint: 'Press {key} to speak',
+  speakHintNoKey: 'Click the mic to speak',
+  startTip: 'Start voice control · {key}',
+  startTipNoKey: 'Start voice control',
+  collapseTip: 'Collapse into a compact orb (click or press {key} to expand)',
+  collapseTipNoKey: 'Collapse into a compact orb (click it to expand)',
+  launcherHiddenHint: 'Hidden from canvas; press {key} anytime to wake.',
+  launcherHiddenHintNoKey: 'Hidden from canvas; turn it back on here.',
+  launcherCollapsedHint: 'Collapsed to a compact floating orb; click or press {key} to expand.',
+  launcherCollapsedHintNoKey: 'Collapsed to a compact floating orb; click it to expand.',
 };
 
 export const voiceCompanionZh = {
@@ -317,6 +330,18 @@ export const voiceCompanionZh = {
   checking: '正在检查语音识别…',
   microphone: '请检查麦克风和录音权限',
   unreachable: '语音服务不可达，请检查服务后重试',
+  stoppedHint: '已停止收音 · 点击「一键连麦」或按 {key}',
+  stoppedHintNoKey: '已停止收音 · 点击「一键连麦」',
+  speakHint: '按 {key} 开始说话',
+  speakHintNoKey: '点击麦克风开始说话',
+  startTip: '开始语音对话 · {key}',
+  startTipNoKey: '开始语音对话',
+  collapseTip: '收起为迷你圆球（不挡画布，点击或按 {key} 随时展开）',
+  collapseTipNoKey: '收起为迷你圆球（不挡画布，点击圆球即可展开）',
+  launcherHiddenHint: '已隐藏悬浮入口，按 {key} 可随时唤起说话。',
+  launcherHiddenHintNoKey: '已隐藏悬浮入口，可在此处重新打开。',
+  launcherCollapsedHint: '已收起为迷你圆球，点击或按 {key} 即可展开。',
+  launcherCollapsedHintNoKey: '已收起为迷你圆球，点击圆球即可展开。',
 };
 
 export const voiceCompanionJa = {

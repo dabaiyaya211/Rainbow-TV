@@ -668,8 +668,13 @@ export async function resolveInsideFolder(reported: string, folder: string): Pro
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw new JimengError('unsafe_result_path');
     // Missing file: still refuse a location outside the folder (its parent decides), otherwise report it as empty.
-    const parent = await realpath(path.dirname(candidate)).catch(() => undefined);
-    if (!parent || !isInside(base, parent)) throw new JimengError('unsafe_result_path');
+    let parent: string;
+    try {
+      parent = await realpath(path.dirname(candidate));
+    } catch {
+      throw new JimengError('unsafe_result_path'); // the folder it names does not exist either: refuse
+    }
+    if (!isInside(base, parent)) throw new JimengError('unsafe_result_path');
     return candidate;
   }
   if (!isInside(base, real)) throw new JimengError('unsafe_result_path');

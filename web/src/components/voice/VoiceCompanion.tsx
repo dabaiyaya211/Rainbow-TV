@@ -2,7 +2,7 @@ import { BRAND } from '../../../../shared/brand.ts';
 import { VOICE_ASSISTANT_NAME, voiceAssistantName } from '../../../../shared/voice-assistant.ts';
 import { getVoiceStatus, transcribeVoice, type VoiceStatus } from '../../api/voice';
 import { useI18n } from '../../store/useI18n';
-import { voiceShortcutLabel } from '../../utils/canvasInput';
+import { shortcutHint, voiceShortcutLabel } from '../../utils/canvasInput';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { Button } from 'open-design-ui/button';
@@ -1904,11 +1904,8 @@ export function VoiceCompanion({ position, startListening, temporaryExpansion, o
     setMicOn(false);
     setPhase('idle');
     setLevels([4, 6, 8, 5, 7, 5, 4]);
-    {
-      const key = voiceShortcutLabel();
-      setEouStatus(`已停止收音 · 点击「一键连麦」${key ? `或按 ${key}` : ''}`);
-    }
-  }, [cancelSpeculative, cancelStart, clearBrowserTimers, setMicNotice, stopAudio]);
+    setEouStatus(shortcutHint(voiceShortcutLabel(), t.voiceCompanion.stoppedHint, t.voiceCompanion.stoppedHintNoKey));
+  }, [cancelSpeculative, cancelStart, clearBrowserTimers, setMicNotice, stopAudio, t.voiceCompanion]);
 
   const transcribeCurrentBuffer = useCallback(async (purpose: 'speech' | 'polish' = 'speech'): Promise<{ text: string; ms: number } | null> => {
     const ctx = audioCtxRef.current;
@@ -2896,7 +2893,7 @@ export function VoiceCompanion({ position, startListening, temporaryExpansion, o
       ? eouStatus
       : feed[0]?.role === 'assistant'
         ? feed[0].text
-        : eouStatus || (shortcutKey ? (isZh ? `按 ${shortcutKey} 开始说话` : `Press ${shortcutKey} to speak`) : (isZh ? '点击麦克风开始说话' : 'Click the mic to speak')));
+        : eouStatus || shortcutHint(shortcutKey, t.voiceCompanion.speakHint, t.voiceCompanion.speakHintNoKey));
 
   const handleCollapsePill = useCallback(() => {
     setOpen(false);
@@ -3010,9 +3007,7 @@ export function VoiceCompanion({ position, startListening, temporaryExpansion, o
                   ? isZh
                     ? '停止收音 · 双击 Esc 急停'
                     : 'Stop listening · Double-Esc emergency stop'
-                  : isZh
-                    ? `开始语音对话${shortcutKey ? ` · ${shortcutKey}` : ''}`
-                    : `Start voice control${shortcutKey ? ` · ${shortcutKey}` : ''}`
+                  : shortcutHint(shortcutKey, t.voiceCompanion.startTip, t.voiceCompanion.startTipNoKey)
               }
               aria-label={micActive ? (isZh ? '停止收音' : 'Stop listening') : (isZh ? '开始语音对话' : 'Start voice control')}
             >
@@ -3166,7 +3161,7 @@ export function VoiceCompanion({ position, startListening, temporaryExpansion, o
                   variant="ghost"
                   size="xs"
                   className="otv-sk-ghost-btn otv-sk-inline-btn otv-tip-below"
-                  data-tip={isZh ? `收起为迷你圆球（不挡画布，点击${shortcutKey ? `或按 ${shortcutKey} ` : ''}随时展开）` : `Collapse into a compact orb (click${shortcutKey ? ` or press ${shortcutKey}` : ''} to expand)`}
+                  data-tip={shortcutHint(shortcutKey, t.voiceCompanion.collapseTip, t.voiceCompanion.collapseTipNoKey)}
                   aria-label={isZh ? `收起${VOICE_ASSISTANT_NAME.zh}` : `Collapse ${VOICE_ASSISTANT_NAME.en}`}
                   onClick={handleCollapsePill}
                 >
