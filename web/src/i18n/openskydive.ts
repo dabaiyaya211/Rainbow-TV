@@ -289,14 +289,16 @@ export const voiceLauncherEn = {
   retryVoice: `Retry loading ${VOICE_ASSISTANT_NAME.en}`,
   voiceLoadFailed: `${VOICE_ASSISTANT_NAME.en} could not load. Try again.`,
   expandVoice: `Expand ${VOICE_ASSISTANT_NAME.en}`,
-  voiceOrbTip: `Click to expand ${VOICE_ASSISTANT_NAME.en} · Drag to move · ⌥Space to speak`,
+  voiceOrbTip: `Click to expand ${VOICE_ASSISTANT_NAME.en} · Drag to move{shortcut}`,
+  voiceOrbShortcut: ' · {key} to speak',
 };
 
 export const voiceLauncherZh = {
   retryVoice: `重新加载${VOICE_ASSISTANT_NAME.zh}`,
   voiceLoadFailed: `${VOICE_ASSISTANT_NAME.zh}加载失败，请重试。`,
   expandVoice: `展开${VOICE_ASSISTANT_NAME.zh}`,
-  voiceOrbTip: `点击展开${VOICE_ASSISTANT_NAME.zh} · 按住可拖动 · ⌥Space 说话`,
+  voiceOrbTip: `点击展开${VOICE_ASSISTANT_NAME.zh} · 按住可拖动{shortcut}`,
+  voiceOrbShortcut: ' · {key} 说话',
 };
 
 export const voiceCompanionEn = {
@@ -306,6 +308,19 @@ export const voiceCompanionEn = {
   checking: 'Checking speech recognition…',
   microphone: 'Check microphone access',
   unreachable: 'Speech service unreachable. Check the service and try again.',
+  // RAI-46: wake-key hints. `{key}` is ⌥Space (Mac) or Alt+Space; the NoKey texts are used where there is no shortcut (Windows).
+  stoppedHint: 'Listening stopped · Click the mic or press {key}',
+  stoppedHintNoKey: 'Listening stopped · Click the mic',
+  speakHint: 'Press {key} to speak',
+  speakHintNoKey: 'Click the mic to speak',
+  startTip: 'Start voice control · {key}',
+  startTipNoKey: 'Start voice control',
+  collapseTip: 'Collapse into a compact orb (click or press {key} to expand)',
+  collapseTipNoKey: 'Collapse into a compact orb (click it to expand)',
+  launcherHiddenHint: 'Hidden from canvas; press {key} anytime to wake.',
+  launcherHiddenHintNoKey: 'Hidden from canvas; turn it back on here.',
+  launcherCollapsedHint: 'Collapsed to a compact floating orb; click or press {key} to expand.',
+  launcherCollapsedHintNoKey: 'Collapsed to a compact floating orb; click it to expand.',
 };
 
 export const voiceCompanionZh = {
@@ -315,6 +330,18 @@ export const voiceCompanionZh = {
   checking: '正在检查语音识别…',
   microphone: '请检查麦克风和录音权限',
   unreachable: '语音服务不可达，请检查服务后重试',
+  stoppedHint: '已停止收音 · 点击「一键连麦」或按 {key}',
+  stoppedHintNoKey: '已停止收音 · 点击「一键连麦」',
+  speakHint: '按 {key} 开始说话',
+  speakHintNoKey: '点击麦克风开始说话',
+  startTip: '开始语音对话 · {key}',
+  startTipNoKey: '开始语音对话',
+  collapseTip: '收起为迷你圆球（不挡画布，点击或按 {key} 随时展开）',
+  collapseTipNoKey: '收起为迷你圆球（不挡画布，点击圆球即可展开）',
+  launcherHiddenHint: '已隐藏悬浮入口，按 {key} 可随时唤起说话。',
+  launcherHiddenHintNoKey: '已隐藏悬浮入口，可在此处重新打开。',
+  launcherCollapsedHint: '已收起为迷你圆球，点击或按 {key} 即可展开。',
+  launcherCollapsedHintNoKey: '已收起为迷你圆球，点击圆球即可展开。',
 };
 
 export const voiceCompanionJa = {
@@ -324,6 +351,18 @@ export const voiceCompanionJa = {
   checking: '音声認識を確認中…',
   microphone: 'マイクのアクセス権を確認',
   unreachable: '音声サービスに接続できません。もう一度お試しください。',
+  stoppedHint: '収音を停止しました · マイクをクリックするか {key} を押してください',
+  stoppedHintNoKey: '収音を停止しました · マイクをクリックしてください',
+  speakHint: '{key} を押して話す',
+  speakHintNoKey: 'マイクをクリックして話す',
+  startTip: '音声操作を開始 · {key}',
+  startTipNoKey: '音声操作を開始',
+  collapseTip: '小さな球に折りたたむ（クリックまたは {key} で展開）',
+  collapseTipNoKey: '小さな球に折りたたむ（球をクリックで展開）',
+  launcherHiddenHint: 'キャンバスから非表示です。{key} でいつでも呼び出せます。',
+  launcherHiddenHintNoKey: 'キャンバスから非表示です。ここで再表示できます。',
+  launcherCollapsedHint: '小さな球に折りたたまれています。クリックまたは {key} で展開します。',
+  launcherCollapsedHintNoKey: '小さな球に折りたたまれています。球をクリックで展開します。',
 };
 
 export const voiceCompanionKo = {
@@ -333,4 +372,16 @@ export const voiceCompanionKo = {
   checking: '음성 인식 확인 중…',
   microphone: '마이크 권한을 확인하세요',
   unreachable: '음성 서비스에 연결할 수 없습니다. 다시 시도하세요.',
+  stoppedHint: '수음을 중지했습니다 · 마이크를 클릭하거나 {key} 키를 누르세요',
+  stoppedHintNoKey: '수음을 중지했습니다 · 마이크를 클릭하세요',
+  speakHint: '{key} 키를 눌러 말하기',
+  speakHintNoKey: '마이크를 클릭하여 말하기',
+  startTip: '음성 제어 시작 · {key}',
+  startTipNoKey: '음성 제어 시작',
+  collapseTip: '작은 구슬로 접기 (클릭하거나 {key} 키로 펼치기)',
+  collapseTipNoKey: '작은 구슬로 접기 (구슬을 클릭하여 펼치기)',
+  launcherHiddenHint: '캔버스에서 숨겨졌습니다. {key} 키로 언제든 호출할 수 있습니다.',
+  launcherHiddenHintNoKey: '캔버스에서 숨겨졌습니다. 여기에서 다시 켤 수 있습니다.',
+  launcherCollapsedHint: '작은 구슬로 접혀 있습니다. 클릭하거나 {key} 키로 펼칩니다.',
+  launcherCollapsedHintNoKey: '작은 구슬로 접혀 있습니다. 구슬을 클릭하여 펼칩니다.',
 };

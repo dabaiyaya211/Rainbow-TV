@@ -4,7 +4,7 @@
 // ../fake-state next to the folder it is installed in: scenario.json (what to simulate) and calls.log (one JSON line per run).
 // It answers in the same one-line JSON envelope the real tool uses (schemaVersion 2, ok, data | error).
 // The tests run it through DREAMINA_CANVAS_BIN; the app starts `.mjs` files with Node, so it works on Windows too.
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const dir = path.join(import.meta.dirname, '..', 'fake-state');
@@ -92,7 +92,12 @@ if (a === 'auth' && b === 'wait') {
   const target = flag('output');
   mkdirSync(path.dirname(target), { recursive: true });
   writeFileSync(target, scenario.video ? Buffer.from('fake-mp4') : png);
-  out({ resourceId: c, path: target, size: 8 });
+  // RAI-46: simulate a tool that reports a path other than the one it was asked to write to.
+  let reported = target;
+  if (scenario.reportPath === 'outside') reported = scenario.outsideFile;
+  else if (scenario.reportPath === 'dotdot') reported = path.join(path.dirname(target), '..', path.basename(scenario.outsideFile));
+  else if (scenario.reportPath === 'link') { rmSync(target); symlinkSync(scenario.outsideFile, target); }
+  out({ resourceId: c, path: reported, size: 8 });
 } else {
   fail(2, `unknown command ${words.join(' ')}`, {}, 2);
 }

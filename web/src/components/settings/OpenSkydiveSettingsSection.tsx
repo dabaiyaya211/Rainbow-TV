@@ -17,6 +17,7 @@ import { useI18n } from '../../store/useI18n';
 import { useAppStore } from '../../store/useAppStore';
 import { LazyStyle } from '../common/LazyStyle';
 import voiceCss from '@/components/voice/voiceStyles';
+import { shortcutHint, voiceShortcutLabel } from '@/utils/canvasInput';
 import { OpenSkydiveLocalModelLibrary, mlxHardware, type LocalModelEntry } from './OpenSkydiveLocalModelLibrary';
 import {
   observeOpenSkydiveVisibility,
@@ -41,6 +42,9 @@ export function OpenSkydiveSettingsSection() {
   const t = useI18n();
   const locale = useAppStore((s) => s.locale);
   const isZh = locale === 'zh-CN';
+  const shortcutKey = voiceShortcutLabel();
+  // The built-in offline vision model is Apple Silicon only (MLX); Windows and Linux never have it.
+  const offlineVision = getHost().platform === 'darwin';
   const accountStatus = useAppStore((s) => s.accountStatus);
   const providers = useAppStore((s) => s.providers);
   const setSettingsSection = useAppStore((s) => s.setSettingsSection);
@@ -337,7 +341,11 @@ export function OpenSkydiveSettingsSection() {
             <div>
               <h1 className="otv-sc-page-title">{t.voiceSettingsTitle}</h1>
               <p className="otv-sc-page-desc">
-                {rainbowModeEnabled() ? (textAiNotOpen() ? t.rainbowVisionIntroNotOpen : t.rainbowVisionIntro) : t.cloudVisionIntro}
+                {rainbowModeEnabled()
+                  ? (textAiNotOpen()
+                    ? (offlineVision ? t.rainbowVisionIntroNotOpen : t.rainbowVisionIntroNotOpenNoOffline)
+                    : (offlineVision ? t.rainbowVisionIntro : t.rainbowVisionIntroNoOffline))
+                  : t.cloudVisionIntro}
               </p>
             </div>
           </div>
@@ -426,7 +434,7 @@ export function OpenSkydiveSettingsSection() {
             <div>
               <h2 className="otv-sc-card-title">{isZh ? '看屏视觉大脑' : 'Vision Brain'}</h2>
               <p className="otv-sc-row-desc otv-sk-set-subdesc">
-                {t.visionOptions}
+                {offlineVision ? t.visionOptions : t.visionOptionsNoOffline}
               </p>
             </div>
             <div className="otv-sk-set-actions">
@@ -696,13 +704,9 @@ export function OpenSkydiveSettingsSection() {
               <div className="otv-sc-row-label">{isZh ? '悬浮胶囊显示' : 'Floating Launcher'}</div>
               <div className="otv-sc-row-desc">
                 {prefs.hidden
-                  ? isZh
-                    ? '已隐藏悬浮入口，按 ⌥Space 可随时唤起说话。'
-                    : 'Hidden from canvas; press ⌥Space anytime to wake.'
+                  ? shortcutHint(shortcutKey, t.voiceCompanion.launcherHiddenHint, t.voiceCompanion.launcherHiddenHintNoKey)
                   : prefs.collapsed
-                    ? isZh
-                      ? '已收起为迷你圆球，点击或按 ⌥Space 即可展开。'
-                      : 'Collapsed to a compact floating orb; click or press ⌥Space to expand.'
+                    ? shortcutHint(shortcutKey, t.voiceCompanion.launcherCollapsedHint, t.voiceCompanion.launcherCollapsedHintNoKey)
                     : isZh
                       ? '当前显示完整悬浮胶囊，可拖拽到任意位置或一键收起。'
                       : 'Showing full floating capsule; draggable anywhere or collapsible.'}

@@ -15,7 +15,7 @@
 // Facts about the tool are written down in docs/rainbow/M10-canvas-cli-notes.md.
 
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -659,6 +659,38 @@ function failureKind(res: RunResult, envelope: Envelope | undefined): JimengErro
   return classifyFailure(res, envelope);
 }
 
+/**
+ * RAI-46: the path the official tool reports for a downloaded file is only trusted when its real location
+ * (after `..` and links are resolved) is inside `folder`. Anything else is refused with `unsafe_result_path`.
+ * A file that does not exist yet is left to the caller's "empty result" handling.
+ */
+export async function resolveInsideFolder(reported: string, folder: string): Promise<string> {
+  const base = await realpath(folder);
+  const candidate = path.resolve(folder, reported);
+  let real: string;
+  try {
+    real = await realpath(candidate);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw new JimengError('unsafe_result_path');
+    // Missing file: still refuse a location outside the folder (its parent decides), otherwise report it as empty.
+    let parent: string;
+    try {
+      parent = await realpath(path.dirname(candidate));
+    } catch {
+      throw new JimengError('unsafe_result_path'); // the folder it names does not exist either: refuse
+    }
+    if (!isInside(base, parent)) throw new JimengError('unsafe_result_path');
+    return candidate;
+  }
+  if (!isInside(base, real)) throw new JimengError('unsafe_result_path');
+  return real;
+}
+
+function isInside(folder: string, target: string): boolean {
+  const rel = path.relative(folder, target);
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
 async function generate(kind: 'image' | 'video', req: JimengImageRequest & JimengVideoRequest): Promise<JimengGenerationResult> {
   const env = req.env ?? configuredEnv;
   if (kind === 'video' && (req.referenceImages?.length || req.video || req.audio)) throw new JimengError('unsupported_input');
@@ -721,7 +753,8 @@ async function generate(kind: 'image' | 'video', req: JimengImageRequest & Jimen
       const dl = await runTool(bin, [...ARGS.download(id, project, target)], env, { signal: req.signal, timeoutMs: PROBE_TIMEOUT_MS * 6, cwd: work });
       const dlEnvelope = parseEnvelope(dl.text);
       if (!dlEnvelope?.ok) throw new JimengError(failureKind(dl, dlEnvelope));
-      const saved = asString(dlEnvelope.data?.path, 1024) ?? target;
+      // The tool reports where it saved the file. Only read it if the real location is inside our own temporary folder.
+      const saved = await resolveInsideFolder(asString(dlEnvelope.data?.path, 1024) ?? target, work);
       const ext = path.extname(saved).toLowerCase();
       const size = await stat(saved).then((s) => s.size, (error: NodeJS.ErrnoException) => {
         if (error.code !== 'ENOENT') throw error;
