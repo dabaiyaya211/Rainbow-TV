@@ -364,7 +364,7 @@ git diff v0.1.4 <新版本标签> -- shared/brand.json shared/api-environment.ts
 
 验收说明见 [M10.md](M10.md)，截图见 `qa-evidence/M10/`。只在 Rainbow 模式生效；`RAINBOW_MODE=off` 时全部不出现。
 
-**新增文件（不影响合并官方版本）**：`shared/jimeng.ts`、`shared/jimeng-copy.json`、`server/providers/jimeng-cli.ts`、`server/providers/jimeng-install.ts`（RAI-34 新增：安装/更新/修复/卸载）、`server/jimeng-routes.ts`、`web/src/components/jimeng/`（`JimengCard.tsx`、`SpendSourceChip.tsx`、`useJimengStatus.ts`）、`web/src/i18n/jimeng.ts`、`tests/jimeng-cli.test.ts`、`tests/jimeng-canvas.test.ts`、`tests/fixtures/fake-dreamina-canvas.mjs`（仅测试）、`scripts/rainbow/m10-shots.mjs`、`docs/rainbow/M10.md`。
+**新增文件（不影响合并官方版本）**：`shared/jimeng.ts`、`shared/jimeng-copy.json`、`server/providers/jimeng-cli.ts`、`server/providers/jimeng-install.ts`（RAI-34 新增：安装/更新/修复/卸载；RAI-47：Windows 改为程序自己下载官方文件、不启动 PowerShell）、`server/providers/jimeng-tar.ts`（RAI-47 新增：读官方技能包）、`server/jimeng-routes.ts`、`web/src/components/jimeng/`（`JimengCard.tsx`、`SpendSourceChip.tsx`、`useJimengStatus.ts`）、`web/src/i18n/jimeng.ts`、`tests/jimeng-cli.test.ts`、`tests/jimeng-canvas.test.ts`、`tests/fixtures/fake-dreamina-canvas.mjs`（仅测试）、`scripts/rainbow/m10-shots.mjs`、`docs/rainbow/M10.md`。
 
 **改动官方文件（合并官方新版本时要留意）**：
 
@@ -377,6 +377,7 @@ git diff v0.1.4 <新版本标签> -- shared/brand.json shared/api-environment.ts
 | 14.5 | `web/src/components/canvas/NodeParamDock.tsx`、`workspace-panels.css` | 运行按钮旁加 `<SpendSourceChip>`（"花的是：即梦积分 / Rainbow 额度"）和样式 |
 | 14.6 | `web/src/store/useAppStore.ts`、`SettingsCenter.tsx`、`SettingsNavRail.tsx`、`web/src/i18n/settings-nav.ts`、`settings-center.css` | 设置里新增"即梦账号"页和导航项（仅 Rainbow 模式） |
 | 14.7 | `tests/rainbow-login.test.ts` | "只有 Rainbow 通道启用"的断言改为允许 `jimeng-cli` |
+| 14.8 | `desktop/src/logger.ts` | RAI-47：新增 `jimengInstallPhase()`，让 sidecar 日志能记下"即梦一键安装失败在哪一步、已知原因、退出码"（只复制固定词和数字，不记自由文本）；插在原有 `phase` 判断链的最后一项 |
 
 **不做**：不打包官方组件，安装只在客户点同意后运行**官方安装脚本**（只从 jimeng.jianying.com 与 *.vlabstatic.com 下载）；不读、不存、不转发即梦登录凭据；不做账号池；不对即梦生成计费。
 

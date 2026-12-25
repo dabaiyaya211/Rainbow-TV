@@ -9,6 +9,8 @@ import { chmod, copyFile, mkdir, mkdtemp, readFile, symlink, writeFile } from 'n
 import os from 'node:os';
 import path from 'node:path';
 import { test, type TestContext } from 'node:test';
+import { gzipSync } from 'node:zlib';
+import { parseSkillArchive } from '../server/providers/jimeng-tar.ts';
 import { createServer as createStudio } from './fixtures/server.ts';
 import { manageOpenDesignFixture } from './opendesign-fixture.ts';
 import { startFakeRainbow } from './fixtures/rainbow-backend.ts';
@@ -19,7 +21,7 @@ import {
   parseAccount, parseEnvelope, parseLoginAnswer, reopenJimengAuthPage, resolveCanvasCli, resolveInsideFolder, startJimengLogin, toModelDescriptors,
 } from '../server/providers/jimeng-cli.ts';
 import {
-  configureJimengInstaller, dismissJimengComponentProgress, getJimengComponentProgress, isOfficialDownloadHost, startJimengComponentAction,
+  configureJimengInstaller, dismissJimengComponentProgress, getJimengComponentProgress, installFailureReason, isOfficialDownloadHost, parseDownloadBase, startJimengComponentAction,
 } from '../server/providers/jimeng-install.ts';
 import {
   JIMENG_ERROR_MESSAGES_ZH, JimengError, isAllowedJimengAuthUrl, spendSourceNotice, type JimengComponentAction,
@@ -169,6 +171,107 @@ test('the official tool gets a small environment: no Rainbow token, no model key
     DREAMINA_CANVAS_BIN: '/b', DREAMINA_CANVAS_DOWNLOAD_BASE: 'https://evil.example',
   });
   assert.deepEqual(Object.keys(out).sort(), ['DREAMINA_CANVAS_STATE_DIR', 'HOME', 'PATH']);
+});
+
+test('the official tool keeps the Windows system facts its installer checks (RAI-47), and still no secrets', () => {
+  const out = canvasCliEnv({
+    PATH: 'C:\\Windows', OS: 'Windows_NT', PROCESSOR_ARCHITECTURE: 'AMD64', windir: 'C:\\Windows', USERNAME: 'dell',
+    RAINBOW_ACCOUNT_TOKEN: 'x', ANTHROPIC_API_KEY: 'y', GITHUB_TOKEN: 'z',
+  });
+  assert.deepEqual(Object.keys(out).sort(), ['OS', 'PATH', 'PROCESSOR_ARCHITECTURE', 'USERNAME', 'windir']);
+});
+
+test('install failure reasons are recognised from known installer wording only', () => {
+  assert.equal(installFailureReason('Run this installer in native Windows PowerShell. Use install.sh inside WSL.'), 'not_native_windows');
+  assert.equal(installFailureReason('Unsupported Windows architecture: '), 'unsupported_architecture');
+  assert.equal(installFailureReason('PSSecurityException: UnauthorizedAccess'), 'blocked_by_policy');
+  assert.equal(installFailureReason('Operation did not complete successfully because the file contains a virus'), 'blocked_by_security_software');
+  assert.equal(installFailureReason('Invoke-WebRequest : Unable to connect to the remote server'), 'download_failed');
+  assert.equal(installFailureReason('something else'), 'unknown');
+});
+
+test('install: a failed install writes the failing stage and a known reason to the log, never the installer text', async t => {
+  const { env } = await fakeTool(t, { loggedIn: false }, { installed: false });
+  const lines: string[] = [];
+  const original = console.error;
+  console.error = (...args: unknown[]) => { lines.push(args.join(' ')); };
+  t.after(() => { console.error = original; });
+  const stderrText = 'process.stderr.write("Run this installer in native Windows PowerShell. secret-marker"); process.exit(1);\n';
+  configureJimengInstaller({ fetchScript: async () => ({ text: stderrText, ext: '.mjs' }), command: (script) => ({ file: process.execPath, args: [script] }) });
+  assert.equal((await runComponent('install', env)).error, 'install_failed');
+  configureJimengInstaller({ fetchScript: async () => ({ text: '', ext: '.mjs' }), command: () => ({ file: path.join(os.tmpdir(), 'no-such-program-rai47'), args: [] }) });
+  assert.equal((await runComponent('install', env)).error, 'install_failed');
+  useFakeInstaller('fail');
+  assert.equal((await runComponent('install', env)).error, 'install_failed');
+  assert.ok(lines.includes('Jimeng install failed: stage=run reason=not_native_windows exit=1'), lines.join('|'));
+  assert.ok(lines.includes('Jimeng install failed: stage=start code=ENOENT'), lines.join('|'));
+  assert.ok(lines.includes('Jimeng install failed: stage=run reason=unknown exit=1'), lines.join('|'));
+  assert.doesNotMatch(lines.join('\n'), /secret-marker/);
+});
+
+// --- RAI-47: Windows installs by downloading the two official files itself (no PowerShell) ---
+
+function tarEntry(name: string, body: string | null, type = body === null ? '5' : '0'): Buffer {
+  const data = Buffer.from(body ?? '');
+  const header = Buffer.alloc(512);
+  header.write(name, 0, 100);
+  header.write('0000644\0', 100);
+  header.write(`${data.length.toString(8).padStart(11, '0')}\0`, 124);
+  header.write(type, 156);
+  header.write('ustar\0', 257);
+  const sum = [...header.subarray(0, 148), 32, 32, 32, 32, 32, 32, 32, 32, ...header.subarray(156)].reduce((a, b) => a + b, 0);
+  header.write(`${sum.toString(8).padStart(6, '0')}\0 `, 148);
+  return Buffer.concat([header, data, Buffer.alloc((512 - (data.length % 512)) % 512)]);
+}
+const tarGz = (...entries: Buffer[]) => gzipSync(Buffer.concat([...entries, Buffer.alloc(1024)]));
+
+test('install (Windows): the download folder is read from the official script and must be an official address', () => {
+  assert.equal(parseDownloadBase("$DefaultDownloadBase = 'https://jimeng.jianying.com/canvas-cli/install/1_6_1_1'\n"), 'https://jimeng.jianying.com/canvas-cli/install/1_6_1_1');
+  assert.equal(parseDownloadBase("$DefaultDownloadBase = 'https://lf3.vlabstatic.com/x/y/'"), 'https://lf3.vlabstatic.com/x/y');
+  assert.equal(parseDownloadBase("$DefaultDownloadBase = 'https://evil.example/x'"), undefined);
+  assert.equal(parseDownloadBase("$DefaultDownloadBase = 'http://jimeng.jianying.com/x'"), undefined);
+  assert.equal(parseDownloadBase('nothing here'), undefined);
+});
+
+test('install (Windows): the guide archive is read with the official script safety rules', () => {
+  const ok = parseSkillArchive(tarGz(tarEntry('dreamina-canvas-cli/', null), tarEntry('dreamina-canvas-cli/SKILL.md', 'guide'), tarEntry('dreamina-canvas-cli/references/', null), tarEntry('dreamina-canvas-cli/references/a.md', 'a')));
+  assert.deepEqual(ok.map(e => e.path), ['dreamina-canvas-cli', 'dreamina-canvas-cli/SKILL.md', 'dreamina-canvas-cli/references', 'dreamina-canvas-cli/references/a.md']);
+  const longName = `dreamina-canvas-cli/${'x'.repeat(120)}.md`;
+  const viaGnu = parseSkillArchive(tarGz(tarEntry('././@LongLink', `${longName}\0`, 'L'), tarEntry('truncated-name', 'long'), tarEntry('dreamina-canvas-cli/SKILL.md', 'guide')));
+  assert.equal(viaGnu[0]!.path, longName);
+  assert.throws(() => parseSkillArchive(tarGz(tarEntry('././@LongLink', '../evil\0', 'L'), tarEntry('x', 'long'), tarEntry('dreamina-canvas-cli/SKILL.md', 'guide'))));
+  const skill = tarEntry('dreamina-canvas-cli/SKILL.md', 'guide');
+  for (const bad of [
+    tarGz(tarEntry('other/SKILL.md', 'x'), skill), tarGz(tarEntry('dreamina-canvas-cli/../x', 'x'), skill), tarGz(tarEntry('dreamina-canvas-cli/a\\b', 'x'), skill),
+    tarGz(tarEntry('dreamina-canvas-cli/c:x', 'x'), skill), tarGz(tarEntry('dreamina-canvas-cli/link', '', '2'), skill), tarGz(tarEntry('dreamina-canvas-cli/a.md', 'a')),
+    Buffer.from('not an archive'),
+  ]) assert.throws(() => parseSkillArchive(bad));
+});
+
+test('install (Windows): program and guide are placed without starting any installer script; an old copy is replaced; a bad program changes nothing', async t => {
+  const { env, bin, skills, binDir } = await fakeTool(t, { loggedIn: false }, { installed: false });
+  const exe = await readFile(FAKE);
+  const skill = tarGz(tarEntry('dreamina-canvas-cli/', null), tarEntry('dreamina-canvas-cli/SKILL.md', 'new guide'));
+  let scripts = 0;
+  configureJimengInstaller({
+    fetchBundle: async () => ({ exe, skill, exeName: 'dreamina-canvas.mjs' }),
+    fetchScript: async () => { scripts += 1; return { text: '', ext: '.mjs' }; },
+  });
+  assert.deepEqual(await runComponent('install', env), { phase: 'success', action: 'install' });
+  assert.equal(scripts, 0);
+  assert.ok(existsSync(bin));
+  assert.equal(await readFile(path.join(skills, 'dreamina-canvas-cli', 'SKILL.md'), 'utf8'), 'new guide');
+  assert.equal((await getJimengStatus(env)).state, 'logged_out');
+  // Install again over the existing copy (repair): still works, no leftover old file.
+  await writeFile(path.join(skills, 'dreamina-canvas-cli', 'stale.md'), 'old');
+  assert.equal((await runComponent('repair', env)).phase, 'success');
+  assert.ok(!existsSync(path.join(skills, 'dreamina-canvas-cli', 'stale.md')));
+  assert.deepEqual((await import('node:fs')).readdirSync(binDir).sort(), ['dreamina-canvas.mjs']);
+  // A downloaded "program" that does not run must leave the working one alone.
+  const before = await readFile(bin);
+  configureJimengInstaller({ fetchBundle: async () => ({ exe: Buffer.from('#!/usr/bin/env node\nprocess.exit(3)\n'), skill, exeName: 'dreamina-canvas.mjs' }) });
+  assert.equal((await runComponent('repair', env)).error, 'install_failed');
+  assert.deepEqual(await readFile(bin), before);
 });
 
 // ---------------------------------------------------------------------------------------------

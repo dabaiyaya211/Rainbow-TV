@@ -85,6 +85,11 @@ export function canvasCliEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
     'PATH', 'Path', 'HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'SystemRoot', 'ComSpec', 'PATHEXT',
     'TEMP', 'TMP', 'TMPDIR', 'LANG', 'LC_ALL', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME', 'XDG_STATE_HOME',
     'HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY', 'http_proxy', 'https_proxy', 'no_proxy', 'DISPLAY', 'WAYLAND_DISPLAY',
+    // Windows system facts (no secrets). RAI-47: the official PowerShell installer stops at once with "run this in native
+    // Windows PowerShell" when `OS` is missing, and with "unsupported architecture" when PROCESSOR_ARCHITECTURE is missing.
+    'OS', 'PROCESSOR_ARCHITECTURE', 'PROCESSOR_ARCHITEW6432', 'NUMBER_OF_PROCESSORS', 'windir', 'SystemDrive', 'USERNAME', 'USERDOMAIN',
+    'COMPUTERNAME', 'ALLUSERSPROFILE', 'ProgramData', 'ProgramFiles', 'ProgramFiles(x86)', 'ProgramW6432', 'CommonProgramFiles',
+    'HOMEDRIVE', 'HOMEPATH', 'PUBLIC', 'PSModulePath',
   ];
   const out: NodeJS.ProcessEnv = {};
   for (const key of keep) if (env[key] !== undefined) out[key] = env[key];
