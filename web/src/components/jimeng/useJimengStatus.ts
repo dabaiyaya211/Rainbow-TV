@@ -5,6 +5,7 @@ import type { JimengComponentProgress, JimengLoginProgress, JimengStatus } from 
 import { isAllowedJimengAuthUrl } from '@shared/jimeng';
 import { apiFetch } from '@/api/transport';
 import { external, getHost } from '../../host';
+import { createAutoOpenGate } from './authAutoOpen';
 
 export interface JimengView extends JimengStatus {
   login: JimengLoginProgress;
@@ -75,13 +76,16 @@ export function useJimengStatus(options: { enabled?: boolean } = {}) {
     return () => window.clearInterval(timer);
   }, [enabled, active, everyMs, refresh]);
 
-  const act = useCallback(async (path: string, after: 'refresh' | 'none' = 'refresh', body?: object) => {
+  const act = useCallback(async (path: string, after: 'refresh' | 'none' = 'refresh', body?: object): Promise<Answer | undefined> => {
     setBusy(true);
     try {
-      apply(await call(path, 'POST', body));
+      const answer = await call(path, 'POST', body);
+      apply(answer);
       if (after === 'refresh') await refresh();
+      return answer;
     } catch {
       if (alive.current) setFailed(true);
+      return undefined;
     } finally {
       if (alive.current) setBusy(false);
     }
@@ -107,22 +111,27 @@ export function useJimengStatus(options: { enabled?: boolean } = {}) {
     await act('/jimeng/login/open', 'none', { clientOpened: opened, reason });
   }, [act]);
 
-  // The first time a sign-in link shows up, open it automatically (once per link).
-  const autoOpened = useRef<string | undefined>(undefined);
-  const authUrl = view?.login.phase === 'waiting' ? view.login.authUrl : undefined;
+  // Only the instance that started the sign-in (its `login()` armed the gate) opens the page, once. Other
+  // instances (the points label on the canvas) and a remounted card never open it by themselves.
+  const gate = useRef(createAutoOpenGate()).current;
   useEffect(() => {
-    if (!native || !authUrl || autoOpened.current === authUrl) return;
-    autoOpened.current = authUrl;
-    void openNatively(authUrl);
-  }, [native, authUrl, openNatively]);
+    if (native) gate.offer(view?.login, (url) => { void openNatively(url); });
+  }, [native, gate, view?.login, openNatively]);
 
   return {
     view,
     failed,
     busy,
     refresh,
-    login: () => act('/jimeng/login', 'refresh', native ? { clientOpens: true } : undefined),
-    openAuthPage: () => (native ? openNatively(authUrl) : act('/jimeng/login/open', 'none')),
+    login: async () => {
+      if (native) gate.arm();
+      const answer = await act('/jimeng/login', 'refresh', native ? { clientOpens: true } : undefined);
+      if (native && answer?.login?.phase !== 'waiting') gate.disarm();
+    },
+    openAuthPage: async () => {
+      if (!native) { await act('/jimeng/login/open', 'none'); return; }
+      await openNatively(view?.login.phase === 'waiting' ? view.login.authUrl : undefined);
+    },
     cancelLogin: () => act('/jimeng/login/cancel'),
     dismissLogin: () => act('/jimeng/login/dismiss', 'none'),
     logout: () => act('/jimeng/logout', 'none'),

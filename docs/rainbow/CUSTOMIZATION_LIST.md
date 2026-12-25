@@ -409,3 +409,4 @@ git diff v0.1.4 <新版本标签> -- shared/brand.json shared/api-environment.ts
 | 49.2 | `server/jimeng-routes.ts` | `POST /jimeng/login` 可带 `clientOpens`；`POST /jimeng/login/open` 可带 `clientOpened`、`reason`。没有新增路由 |
 | 49.3 | `web/src/components/jimeng/useJimengStatus.ts` | 桌面版：授权地址出现后自动通过 `openExternal` 打开（每个地址一次）；"打开授权网页"同样走它；打开前先用 `isAllowedJimengAuthUrl` 校验只允许即梦官方授权地址；结果回报服务端，没打开时窗口显示"请复制下面的地址" |
 | 49.4 | `tests/jimeng-cli.test.ts` | 两条新测试（窗口负责打开时服务端不启动浏览器并记录回报、日志不含地址；服务端启动失败时记录原因类别） |
+| 49.5 | `web/src/components/jimeng/authAutoOpen.ts`（新增）、`useJimengStatus.ts`、`tests/jimeng-auto-open.test.ts` | 审核后收紧：自动打开只发生在"点了登录"的那个窗口实例里，且每次登录只一次；画布上的即梦积分小标签、离开再回到设置页都不会再弹浏览器。"打开授权网页"按钮不受影响 |
