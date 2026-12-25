@@ -2,7 +2,9 @@
 // The server asks the official `dreamina-canvas` tool; this hook only shows what it says. No account data is kept here.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { JimengComponentProgress, JimengLoginProgress, JimengStatus } from '@shared/jimeng';
+import { isAllowedJimengAuthUrl } from '@shared/jimeng';
 import { apiFetch } from '@/api/transport';
+import { external, getHost } from '../../host';
 
 export interface JimengView extends JimengStatus {
   login: JimengLoginProgress;
@@ -14,8 +16,8 @@ export type JimengComponentRoute = 'install' | 'update' | 'repair' | 'uninstall'
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 type Answer = Partial<JimengView>;
 
-async function call(path: string, method: 'GET' | 'POST'): Promise<Answer> {
-  const response = await apiFetch(path, method === 'POST' ? { method, body: '{}', headers: JSON_HEADERS } : { method });
+async function call(path: string, method: 'GET' | 'POST', body: object = {}): Promise<Answer> {
+  const response = await apiFetch(path, method === 'POST' ? { method, body: JSON.stringify(body), headers: JSON_HEADERS } : { method });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
 }
@@ -73,10 +75,10 @@ export function useJimengStatus(options: { enabled?: boolean } = {}) {
     return () => window.clearInterval(timer);
   }, [enabled, active, everyMs, refresh]);
 
-  const act = useCallback(async (path: string, after: 'refresh' | 'none' = 'refresh') => {
+  const act = useCallback(async (path: string, after: 'refresh' | 'none' = 'refresh', body?: object) => {
     setBusy(true);
     try {
-      apply(await call(path, 'POST'));
+      apply(await call(path, 'POST', body));
       if (after === 'refresh') await refresh();
     } catch {
       if (alive.current) setFailed(true);
@@ -85,13 +87,42 @@ export function useJimengStatus(options: { enabled?: boolean } = {}) {
     }
   }, [apply, refresh]);
 
+  // RAI-49: in the desktop app the window opens the page through the app's own main process (Electron
+  // `shell.openExternal`), which security software lets through; a background helper process may be blocked.
+  // The result is reported to the server so the window can say honestly whether the browser opened.
+  const native = getHost().available(external);
+  const openNatively = useCallback(async (url: string | undefined) => {
+    let opened = false;
+    let reason: string | undefined;
+    if (!isAllowedJimengAuthUrl(url)) reason = 'invalid_address';
+    else {
+      try {
+        const result = await getHost().invoke<{ ok: boolean }>(external, 'openExternal', { url });
+        opened = result.ok && result.data.ok;
+        if (!opened) reason = 'blocked_or_failed';
+      } catch {
+        reason = 'host_unavailable';
+      }
+    }
+    await act('/jimeng/login/open', 'none', { clientOpened: opened, reason });
+  }, [act]);
+
+  // The first time a sign-in link shows up, open it automatically (once per link).
+  const autoOpened = useRef<string | undefined>(undefined);
+  const authUrl = view?.login.phase === 'waiting' ? view.login.authUrl : undefined;
+  useEffect(() => {
+    if (!native || !authUrl || autoOpened.current === authUrl) return;
+    autoOpened.current = authUrl;
+    void openNatively(authUrl);
+  }, [native, authUrl, openNatively]);
+
   return {
     view,
     failed,
     busy,
     refresh,
-    login: () => act('/jimeng/login'),
-    openAuthPage: () => act('/jimeng/login/open', 'none'),
+    login: () => act('/jimeng/login', 'refresh', native ? { clientOpens: true } : undefined),
+    openAuthPage: () => (native ? openNatively(authUrl) : act('/jimeng/login/open', 'none')),
     cancelLogin: () => act('/jimeng/login/cancel'),
     dismissLogin: () => act('/jimeng/login/dismiss', 'none'),
     logout: () => act('/jimeng/logout', 'none'),

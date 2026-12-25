@@ -398,3 +398,14 @@ git diff v0.1.4 <新版本标签> -- shared/brand.json shared/api-environment.ts
 | 46.3 | `desktop/scripts/shutdown-health.mjs`、`tracking-profile.mjs`、`updates.test.mjs` | 6 项原本失败的测试改写（不删除）：有无错误上报地址/统计地址两种情况都覆盖 |
 | 46.4 | `web/src/utils/canvasInput.ts`、`VoiceDock.tsx`、`VoiceCompanion.tsx`、`OpenSkydiveSettingsSection.tsx`、`web/src/i18n/openskydive.ts` | 语音助手按键提示：Mac 显示 ⌥Space，Linux 显示 Alt+Space，**Windows 不显示**（Windows 上 Alt+Space 是系统窗口菜单，该快捷键本来就被禁用） |
 | 46.5 | `web/src/i18n/account-channel.ts`、`OpenSkydiveSettingsSection.tsx` | 非 Mac 电脑上，语音助手设置页不再说"内置离线视觉模型仍可使用"（该模型只支持 Apple 芯片 Mac） |
+
+## RAI-49：即梦登录在桌面版里由程序自己的主进程打开浏览器
+
+原因：以前"登录"和"打开授权网页"都由后台服务启动 `rundll32` 去开浏览器，Windows 上被 360 之类的安全软件拦下后，界面仍当作已打开。现在桌面版改走主进程已有的 `shell.openExternal`，并如实报告结果；网页版/命令行版保持原方式。
+
+| # | 文件 | 改动 |
+|---|---|---|
+| 49.1 | `server/providers/jimeng-cli.ts` | `startJimengLogin` 新增选项 `clientOpens`（桌面窗口自己开网页时，服务端不再启动浏览器）；`reopenJimengAuthPage` 可接收窗口回报的"开成功/没开成"；只记录固定的原因类别（`blocked_or_failed` / `host_unavailable` / `invalid_address` / `server_launch_failed`），日志里不写授权地址 |
+| 49.2 | `server/jimeng-routes.ts` | `POST /jimeng/login` 可带 `clientOpens`；`POST /jimeng/login/open` 可带 `clientOpened`、`reason`。没有新增路由 |
+| 49.3 | `web/src/components/jimeng/useJimengStatus.ts` | 桌面版：授权地址出现后自动通过 `openExternal` 打开（每个地址一次）；"打开授权网页"同样走它；打开前先用 `isAllowedJimengAuthUrl` 校验只允许即梦官方授权地址；结果回报服务端，没打开时窗口显示"请复制下面的地址" |
+| 49.4 | `tests/jimeng-cli.test.ts` | 两条新测试（窗口负责打开时服务端不启动浏览器并记录回报、日志不含地址；服务端启动失败时记录原因类别） |

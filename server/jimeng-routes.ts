@@ -36,11 +36,19 @@ export function registerJimengRoutes(api: Hono, env: NodeJS.ProcessEnv): void {
 
   api.get('/jimeng/status', async (c) => c.json(await snapshot(c.req.raw.signal)));
 
+  // RAI-49: the desktop window opens the page itself (`clientOpens`) and reports the outcome to `/login/open`.
   api.post('/jimeng/login', async (c) => {
+    const body = await c.req.json().catch(() => ({})) as { clientOpens?: unknown } | null;
     forgetJimengStatus();
-    return c.json({ login: await startJimengLogin(env) });
+    return c.json({ login: await startJimengLogin(env, { clientOpens: body?.clientOpens === true }) });
   });
-  api.post('/jimeng/login/open', async (c) => c.json({ login: await reopenJimengAuthPage() }));
+  api.post('/jimeng/login/open', async (c) => {
+    const body = await c.req.json().catch(() => ({})) as { clientOpened?: unknown; reason?: unknown } | null;
+    const report = typeof body?.clientOpened === 'boolean'
+      ? { opened: body.clientOpened, reason: typeof body.reason === 'string' ? body.reason.slice(0, 40) : undefined }
+      : undefined;
+    return c.json({ login: await reopenJimengAuthPage(report) });
+  });
   api.post('/jimeng/login/cancel', async (c) => c.json({ login: await cancelJimengLogin() }));
   api.post('/jimeng/login/dismiss', (c) => c.json({ login: dismissJimengLogin() }));
 
