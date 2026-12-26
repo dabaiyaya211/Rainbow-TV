@@ -689,3 +689,48 @@ test('server: signed out, the node fails with a Chinese hint instead of crashing
   assert.equal(after.data.status, 'error');
   assert.match(after.data.errorMessage ?? '', /还没有连接即梦账号/);
 });
+
+test('login (desktop window opens the page): the server does not open a browser and records what the window reports', async t => {
+  const { env, opened } = await fakeTool(t, { loggedIn: false, waitOutcome: 'hang' });
+  await startJimengLogin(env, { clientOpens: true });
+  await until(() => !!getJimengLoginProgress().authUrl);
+  const waiting = getJimengLoginProgress();
+  assert.equal(waiting.browserOpened, undefined, 'not known yet: the window is about to open it');
+  assert.deepEqual(opened, [], 'no helper process is started by the server');
+  const logs: string[] = [];
+  const original = console.error;
+  console.error = (...args: unknown[]) => { logs.push(args.join(' ')); };
+  try {
+    const failed = await reopenJimengAuthPage({ opened: false, reason: 'blocked_or_failed' });
+    assert.equal(failed.browserOpened, false, 'the window says honestly that it could not open the browser');
+    const worded = await reopenJimengAuthPage({ opened: false, reason: `anything ${waiting.authUrl}` });
+    assert.equal(worded.browserOpened, false);
+    assert.ok(logs.some(l => l.includes('blocked_or_failed')), 'the short reason category is logged');
+    assert.ok(logs.every(l => !l.includes('jimeng.jianying.com')), 'the address itself is never logged');
+    const ok = await reopenJimengAuthPage({ opened: true });
+    assert.equal(ok.browserOpened, true);
+  } finally {
+    console.error = original;
+  }
+  assert.deepEqual(opened, [], 'still nothing opened by the server');
+  await cancelJimengLogin();
+  const after = await reopenJimengAuthPage({ opened: true });
+  assert.notEqual(after.phase, 'waiting', 'a report after cancel changes nothing');
+});
+
+test('login: when the server-side launch does not work, the failure is logged by category and the window is told', async t => {
+  const { env } = await fakeTool(t, { loggedIn: false, waitOutcome: 'hang' });
+  configureJimengBrowser(async () => false);
+  const logs: string[] = [];
+  const original = console.error;
+  console.error = (...args: unknown[]) => { logs.push(args.join(' ')); };
+  try {
+    await startJimengLogin(env);
+    await until(() => getJimengLoginProgress().authUrl !== undefined && logs.length > 0);
+  } finally {
+    console.error = original;
+  }
+  assert.equal(getJimengLoginProgress().browserOpened, false);
+  assert.ok(logs.some(l => l.includes('server_launch_failed')));
+  assert.ok(logs.every(l => !l.includes('jimeng.jianying.com')));
+});

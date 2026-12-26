@@ -374,11 +374,25 @@ let browserOpener: BrowserOpener = openInSystemBrowser;
 /** Whether the browser could be opened. A failure only changes the wording in the window (the link stays visible). */
 async function openBrowser(url: string): Promise<boolean> {
   try {
-    return await browserOpener(url);
+    const opened = await browserOpener(url);
+    if (!opened) console.error('Jimeng: the browser could not be opened (reason: server_launch_failed)');
+    return opened;
   } catch (error) {
     console.error('Jimeng: opening the browser failed:', (error as NodeJS.ErrnoException).code ?? 'unexpected error');
     return false;
   }
+}
+
+/**
+ * RAI-49: in the desktop app the window itself opens the page (Electron's shell.openExternal) and tells us how
+ * it went. Only a fixed set of reason words is accepted and logged; the address is never written to the log.
+ */
+export type JimengClientOpenReport = { opened: boolean; reason?: string };
+const CLIENT_OPEN_REASONS = new Set(['blocked_or_failed', 'host_unavailable', 'invalid_address']);
+function logClientOpen(report: JimengClientOpenReport): void {
+  if (report.opened) return;
+  const reason = report.reason && CLIENT_OPEN_REASONS.has(report.reason) ? report.reason : 'unknown';
+  console.error(`Jimeng: the desktop app could not open the browser (reason: ${reason})`);
 }
 export function configureJimengBrowser(opener: BrowserOpener | undefined): void {
   browserOpener = opener ?? openInSystemBrowser;
@@ -408,7 +422,7 @@ export function parseLoginAnswer(envelope: Envelope | undefined): { status: 'log
 }
 
 /** Starts the official web authorization. Returns at once; poll `getJimengLoginProgress`. */
-export async function startJimengLogin(env: NodeJS.ProcessEnv = configuredEnv): Promise<JimengLoginProgress> {
+export async function startJimengLogin(env: NodeJS.ProcessEnv = configuredEnv, options: { clientOpens?: boolean } = {}): Promise<JimengLoginProgress> {
   if (loginProgress.phase === 'waiting') return getJimengLoginProgress();
   const bin = await resolveCanvasCli(env);
   if (!bin) {
@@ -418,11 +432,11 @@ export async function startJimengLogin(env: NodeJS.ProcessEnv = configuredEnv): 
   const abort = new AbortController();
   loginAbort = abort;
   loginProgress = { phase: 'waiting' };
-  void runLogin(bin, env, abort);
+  void runLogin(bin, env, abort, options.clientOpens === true);
   return getJimengLoginProgress();
 }
 
-async function runLogin(bin: string, env: NodeJS.ProcessEnv, abort: AbortController): Promise<void> {
+async function runLogin(bin: string, env: NodeJS.ProcessEnv, abort: AbortController, clientOpens: boolean): Promise<void> {
   const current = () => loginAbort === abort && !abort.signal.aborted;
   const finish = (next: JimengLoginProgress) => {
     if (loginAbort !== abort) return; // cancelled, or a newer sign-in took over
@@ -438,10 +452,13 @@ async function runLogin(bin: string, env: NodeJS.ProcessEnv, abort: AbortControl
     if (!answer) return finish({ phase: 'failed', error: first.code === 0 ? 'tool_error' : classifyFailure(first) });
     if (answer.status === 'unsafe') return finish({ phase: 'failed', error: 'unsafe_auth_url' });
     if (answer.status === 'logged_in') return finish({ phase: 'success' });
-    loginProgress = { phase: 'waiting', authUrl: answer.url, expiresAt: answer.expiresAt, browserOpened: false };
-    const opened = await openBrowser(answer.url);
-    if (!current()) return;
-    loginProgress = { ...loginProgress, browserOpened: opened };
+    // `browserOpened` stays unset while the desktop window is the one opening the page (it reports back).
+    loginProgress = { phase: 'waiting', authUrl: answer.url, expiresAt: answer.expiresAt, ...(clientOpens ? {} : { browserOpened: false }) };
+    if (!clientOpens) {
+      const opened = await openBrowser(answer.url);
+      if (!current()) return;
+      loginProgress = { ...loginProgress, browserOpened: opened };
+    }
     // The tool waits for us; one `auth wait` may end early (code 40011), so ask again within the 5-minute budget.
     for (;;) {
       const remaining = LOGIN_BUDGET_MS - (Date.now() - started);
@@ -463,9 +480,14 @@ async function runLogin(bin: string, env: NodeJS.ProcessEnv, abort: AbortControl
 }
 
 /** Opens the authorization page again (the "打开授权网页" button). Only a page the tool itself gave us. */
-export async function reopenJimengAuthPage(): Promise<JimengLoginProgress> {
+export async function reopenJimengAuthPage(report?: JimengClientOpenReport): Promise<JimengLoginProgress> {
   const url = loginProgress.phase === 'waiting' ? loginProgress.authUrl : undefined;
   if (!isAllowedJimengAuthUrl(url)) return getJimengLoginProgress();
+  if (report) { // the desktop window already tried to open it: just record the outcome
+    logClientOpen(report);
+    loginProgress = { ...loginProgress, browserOpened: report.opened === true };
+    return getJimengLoginProgress();
+  }
   const opened = await openBrowser(url);
   if (loginProgress.phase === 'waiting') loginProgress = { ...loginProgress, browserOpened: opened };
   return getJimengLoginProgress();
