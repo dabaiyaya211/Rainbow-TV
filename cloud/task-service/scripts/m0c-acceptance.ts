@@ -9,7 +9,7 @@
 // task up by client_request_id; it never resubmits under a new id and never re-runs a
 // failed model (CEO decision 2026-12-19: a failed model is reported, not retried).
 //
-//   RTV_ADMIN_KEY=… RTV_LOGIN_USER=demo-customer RTV_LOGIN_PASSWORD=… \
+//   RTV_ADMIN_KEY=… RTV_LOGIN_EMAIL=demo-customer RTV_LOGIN_PASSWORD=… \
 //   node scripts/m0c-acceptance.ts --base http://127.0.0.1:3310 --out ../rainbow-tv-testenv/m0c-run \
 //        --label mock --record /tmp/m0c-record.md [--hide-demo <pricing file used by the service>]
 import { createHash } from 'node:crypto';
@@ -31,9 +31,9 @@ const ONLY = arg('models');
 const PROMPT = arg('prompt', 'A gentle rainbow over green hills, the camera slowly pushes in, soft clouds drift, cinematic, calm')!;
 const TIMEOUT_MS = Number(arg('timeout-min', '40')) * 60_000;
 const ADMIN_KEY = process.env.RTV_ADMIN_KEY;
-const USER = process.env.RTV_LOGIN_USER;
+const USER = process.env.RTV_LOGIN_EMAIL;
 const PASSWORD = process.env.RTV_LOGIN_PASSWORD;
-if (!ADMIN_KEY || !USER || !PASSWORD) throw new Error('set RTV_ADMIN_KEY, RTV_LOGIN_USER, RTV_LOGIN_PASSWORD');
+if (!ADMIN_KEY || !USER || !PASSWORD) throw new Error('set RTV_ADMIN_KEY, RTV_LOGIN_EMAIL, RTV_LOGIN_PASSWORD');
 mkdirSync(OUT, { recursive: true });
 
 const sha = (b: Buffer): string => createHash('sha256').update(b).digest('hex');
@@ -54,7 +54,7 @@ async function call(method: string, path: string, o: { body?: unknown; raw?: Buf
 const rec: Record<string, any> = { label: LABEL, base: BASE, started_at: new Date().toISOString(), runs: [] as any[] };
 
 // 1. login like a customer
-const login = await call('POST', '/api/session', { body: { username: USER, password: PASSWORD }, noAuth: true });
+const login = await call('POST', '/api/session', { body: { email: USER, password: PASSWORD }, noAuth: true });
 if (login.status !== 201) throw new Error(`login failed: ${login.status} ${JSON.stringify(login.body)}`);
 token = login.body.token;
 rec.account_id = login.body.account_id;
@@ -143,7 +143,7 @@ for (const run of rec.runs.filter((x: any) => x.final?.stage === 'succeeded')) {
   log(`${run.model}: saved ${file} (${v.body.length} bytes, sha256 ok=${run.video.sha256_matches}, mp4=${run.video.mp4_ftyp}); server copy deleted=${run.server_copy_deleted}`);
 }
 
-// 7. money: customer side (New API balance) and our purchase cost per task
+// 7. money: customer side (sub2api balance) and our purchase cost per task
 const balanceAfter = (await call('GET', '/api/account')).body.balance;
 rec.balance_after = balanceAfter;
 for (const run of rec.runs.filter((x: any) => x.id)) {
@@ -217,7 +217,7 @@ if (RECORD) {
   L.push(`# M0-C 验收记录（${LABEL === 'real' ? '真实造片工厂' : '模拟上游'}）`, '');
   L.push(`由 \`cloud/task-service/scripts/m0c-acceptance.ts\` 自动生成。开始 ${rec.started_at}，结束 ${rec.finished_at}。`, '');
   L.push(`- 后台：${BASE}（钱包：${health.wallet}，供应商：${health.suppliers.join(', ')}）`);
-  L.push(`- 登录：客户账号 \`${USER}\` 用 \`POST /api/session\` 登录（New API 账号 id ${rec.account_id}），客户端只持有自己的 rtv_ 令牌`);
+  L.push(`- 登录：客户账号 \`${USER}\` 用 \`POST /api/session\` 登录（sub2api 账号 id ${rec.account_id}），客户端只持有自己的 rtv_ 令牌`);
   const fetchCount = Math.max(0, ...rec.runs.flatMap((x: any) => (x.admin?.assets ?? []).map((a: any) => a.fetch_count)));
   L.push(`- 参考图：本机文件 \`${imagePath.split('/').slice(-2).join('/')}\`（${image.length} 字节，sha256 \`${rec.reference.sha256.slice(0, 16)}…\`），上传为 \`${up.body.id}\`，所有模型共用这一张；上游通过签名链接共下载 ${fetchCount} 次；全部生成结束后后台已删除：**${asset.deleted ? '是' : '否'}**`);
   L.push(`- 测试花费上限：${spendBefore.cap_usd === null ? '未设置' : `$${spendBefore.cap_usd}`}；本次之前已用 $${spendBefore.committed_usd}，之后 $${spendAfter.committed_usd}`, '');
@@ -232,7 +232,7 @@ if (RECORD) {
     L.push(`| \`${r.model}\` | ${a.status}${a.error ? `：${a.error.code} ${a.error.message}` : ''} | \`${a.upstream_id ?? '–'}\` | ${a.requested_seconds} / ${a.actual_seconds ?? '–'} / ${a.billed_seconds ?? '–'} | ${r.elapsed_s ?? '–'} 秒 | ${fetched} | ${q(a.charged_quota)} | $${a.cost_usd} | ${vid} |`);
   }
   L.push('', '## 对账', '');
-  L.push(`- 客户余额（New API）：之前 ${q(balanceBefore.quota)}，之后 ${q(balanceAfter.quota)}，**减少 ${q(rec.money.balance_drop_quota)}**`);
+  L.push(`- 客户余额（sub2api）：之前 ${q(balanceBefore.quota)}，之后 ${q(balanceAfter.quota)}，**减少 ${q(rec.money.balance_drop_quota)}**`);
   L.push(`- 账本扣费合计：${q(charged)}${held ? `；仍冻结 ${q(held)}` : ''} → 余额变化与账本${rec.money.balance_matches_ledger ? '**一致**' : '**不一致**'}`);
   L.push(`- 我们的采购成本合计（按实际秒数 × 采购单价）：**$${rec.money.purchase_cost_usd}**`);
   if (rec.money.supplier_balance_drop_usd !== null) {

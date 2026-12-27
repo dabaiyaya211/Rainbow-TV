@@ -38,8 +38,8 @@ async function setup(t: TestContext, env: Record<string, string | undefined> = {
     return studio;
   };
   const studio = await open();
-  const login = (username: unknown, password: unknown) => studio.app.request('/api/account/rainbow/session', {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username, password }),
+  const login = (email: unknown, password: unknown) => studio.app.request('/api/account/rainbow/session', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password }),
   });
   return { home, backend, studio, open, runtime, sessionDir, login };
 }
@@ -75,7 +75,7 @@ test('not signed in: status says so and no request leaves the computer', async t
 
 test('wrong password: 401 from the backend becomes invalid_credentials and nothing is stored', async t => {
   const { login, studio, sessionDir } = await setup(t);
-  const res = await login('amy', 'nope');
+  const res = await login('amy@example.com', 'nope');
   assert.equal(res.status, 401);
   assert.equal(((await res.json()) as { error: { code: string } }).error.code, 'invalid_credentials');
   assert.equal((await studio.providers.getAccountStatus(true)).signedIn, false);
@@ -85,13 +85,13 @@ test('wrong password: 401 from the backend becomes invalid_credentials and nothi
 test('second-step verification, backend down and empty input each get their own code', async t => {
   const { login, backend } = await setup(t);
   backend.state.loginMode = 'verification';
-  let res = await login('amy', 'correct-password');
+  let res = await login('amy@example.com', 'correct-password');
   assert.deepEqual([res.status, ((await res.json()) as { error: { code: string } }).error.code], [403, 'login_verification_required']);
   backend.state.loginMode = 'unavailable';
-  res = await login('amy', 'correct-password');
+  res = await login('amy@example.com', 'correct-password');
   assert.deepEqual([res.status, ((await res.json()) as { error: { code: string } }).error.code], [503, 'login_unavailable']);
   backend.state.loginMode = 'junk';
-  res = await login('amy', 'correct-password');
+  res = await login('amy@example.com', 'correct-password');
   assert.equal(((await res.json()) as { error: { code: string } }).error.code, 'login_unavailable');
   backend.state.loginMode = undefined;
   const before = backend.state.logins.length;
@@ -104,13 +104,13 @@ test('second-step verification, backend down and empty input each get their own 
 test('backend unreachable at sign-in is reported as service unavailable', async t => {
   const { login, backend } = await setup(t);
   await backend.close();
-  const res = await login('amy', 'correct-password');
+  const res = await login('amy@example.com', 'correct-password');
   assert.deepEqual([res.status, ((await res.json()) as { error: { code: string } }).error.code], [503, 'login_unavailable']);
 });
 
 test('sign-in keeps only an encrypted token, shows the balance, survives a restart and sign-out revokes it', async t => {
   const { login, studio, backend, open, sessionDir } = await setup(t);
-  const res = await login('amy', 'correct-password');
+  const res = await login('amy@example.com', 'correct-password');
   assert.equal(res.status, 200);
   const { account } = await res.json() as { account: { signedIn: boolean; billing?: { balanceUsd: number } } };
   assert.equal(account.signedIn, true);
@@ -135,7 +135,7 @@ test('sign-in keeps only an encrypted token, shows the balance, survives a resta
 
 test('a 401 from any call forgets the token so the login page comes back', async t => {
   const { login, studio, backend } = await setup(t);
-  await login('amy', 'correct-password');
+  await login('amy@example.com', 'correct-password');
   assert.equal((await studio.providers.getAccountStatus(true)).signedIn, true);
   backend.state.validTokens.clear(); // the backend revokes the session
   const status = await studio.providers.getAccountStatus(true);
@@ -145,13 +145,13 @@ test('a 401 from any call forgets the token so the login page comes back', async
   assert.equal((await studio.providers.getAccountStatus(true)).signedIn, false);
   assert.equal(backend.state.requests.length, requestsBefore, 'no more requests with the dead token');
   // A fresh sign-in works again.
-  assert.equal((await login('amy', 'correct-password')).status, 200);
+  assert.equal((await login('amy@example.com', 'correct-password')).status, 200);
 });
 
 test('an unsafe place to keep the token fails the sign-in and revokes the new session', async t => {
   const { login, backend, sessionDir } = await setup(t);
   configureRainbowSessionStore({ dir: sessionDir, box: async () => { throw new Error('locked'); } });
-  const res = await login('amy', 'correct-password');
+  const res = await login('amy@example.com', 'correct-password');
   assert.equal(((await res.json()) as { error: { code: string } }).error.code, 'credential_persist_error');
   assert.equal(backend.state.sessionsRevoked, 1);
 });

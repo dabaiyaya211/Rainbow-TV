@@ -866,7 +866,7 @@ export class ProviderService {
       // M1-B2: the account entry is the Rainbow account channel here. Whatever a stored (possibly
       // legacy) config says, it is shown as Rainbow, and is always on; it never carries OpenDesign wording.
       if (p.kind === 'opendesign-account') {
-        return { ...p, enabled: true, name: 'Rainbow', notes: 'Rainbow account · sign in with your Rainbow username and password.' };
+        return { ...p, enabled: true, name: 'Rainbow', notes: 'Rainbow account · sign in with your Rainbow e-mail address and password.' };
       }
       return p.kind === 'local-video' || p.kind === 'local-agent' || p.kind === 'jimeng-cli' ? p : { ...p, enabled: false };
     });

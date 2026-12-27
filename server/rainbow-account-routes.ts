@@ -6,7 +6,7 @@ import LOGIN_MESSAGES from './rainbow-login.zh-CN.json' with { type: 'json' };
 
 async function accountBody(context: Context) {
   try {
-    return await context.req.json<{ username?: unknown; password?: unknown; code?: unknown }>();
+    return await context.req.json<{ email?: unknown; password?: unknown; code?: unknown }>();
   } catch (error) {
     if (error instanceof SyntaxError) return null;
     throw error;
@@ -14,7 +14,7 @@ async function accountBody(context: Context) {
 }
 
 export function registerRainbowAccount(api: Hono, agentRuntime: AgentRuntime, tracker: OpenTvTracker) {
-  // Rainbow: sign in with an account name and password (docs/cloud/rainbow-api-v1.md §1).
+  // Rainbow: sign in with an e-mail address and password (docs/cloud/rainbow-api-v1.md §1).
   api.post('/account/rainbow/session', async (c) => {
     c.header('Cache-Control', 'no-store');
     if (!isRainbowAccountEnabled()) return c.json({ error: { code: 'rainbow_disabled', message: 'Rainbow account is not enabled.' } }, 404);
@@ -23,7 +23,7 @@ export function registerRainbowAccount(api: Hono, agentRuntime: AgentRuntime, tr
     try {
       agentRuntime.invalidateAccountTurns();
       const account = await signInRainbowWithPassword(
-        typeof body.username === 'string' ? body.username : '',
+        typeof body.email === 'string' ? body.email : '',
         typeof body.password === 'string' ? body.password : '',
       );
       await agentRuntime.refreshAgentAccount();

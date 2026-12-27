@@ -26,7 +26,7 @@ async function setup(t: TestContext, signIn = true) {
   const studio = await createStudio({ projectsDir, configPath: path.join(home, 'config.json'), enableWatcher: false });
   runtime.trackStudio(studio);
   const post = (route: string, body: unknown) => studio.app.request(route, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  if (signIn) assert.equal((await post('/api/account/rainbow/session', { username: 'amy', password: 'correct-password' })).status, 200);
+  if (signIn) assert.equal((await post('/api/account/rainbow/session', { email: 'amy@example.com', password: 'correct-password' })).status, 200);
   const redeem = async (code: unknown) => {
     const res = await post('/api/account/rainbow/redeem', { code });
     return { status: res.status, body: await res.json() as any };

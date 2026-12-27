@@ -14,7 +14,7 @@
 | 内容 | 位置 |
 |---|---|
 | 统一接口规格（客户端对接用） | `docs/cloud/rainbow-api-v1.md` |
-| 客户登录：用 New API 账号密码换 Rainbow 令牌（只存哈希） | `cloud/task-service/src/auth.ts` |
+| 客户登录：用 sub2api 账号密码（邮箱）换 Rainbow 令牌（只存哈希） | `cloud/task-service/src/auth.ts` |
 | 素材中转服务（单独端口，只认签名链接） | `cloud/task-service/src/assets.ts` |
 | 素材存储可替换：本机 + 中转端口（阶段 0）/ S3 兼容对象存储（上线用：R2、OSS、COS、S3） | `cloud/task-service/src/storage.ts` |
 | 模型目录：时长范围、分辨率/质量（从低到高）、可用素材字段、默认值 | `cloud/task-service/src/catalog.ts`、`config/pricing.json` |
@@ -35,7 +35,7 @@
 - 链接用 HMAC 签名，默认 2 小时过期（真实测试时设为 1 小时）。签名不对或过期 → `403 Forbidden`；不存在或已删除 → `404 Not Found`；只返回状态文字，不列目录、不给错误细节。
 - 每次请求都记日志（时间、结果、素材编号、来源 IP、User-Agent），**不记签名**；`GET /admin/assets` 能看到最近的记录。
 - 素材在使用它的生成任务全部结束后自动删除；上传后一直没用的，24 小时后删除。
-- 上游密钥、New API、管理密钥都不经过这个端口。
+- 上游密钥、sub2api 管理密钥、管理密钥都不经过这个端口。
 
 **正式上线前**要换成公司自己的对象存储（CEO 2026-12-18 决定，开户由老板本人操作）。代码已经写好，改配置即可，不改业务代码：
 
@@ -56,12 +56,12 @@ RTV_S3_ACCESS_KEY_ID / RTV_S3_SECRET_ACCESS_KEY   # 放密钥管理，不进仓�
 ## 怎么自己验收（不懂代码也能做）
 
 1. **自动化测试**（约 15 秒，不花钱）：`cd cloud/task-service && npm test` → 应显示 `pass 43, fail 0`。
-2. **模拟上游全流程**（约 1 分钟，不花钱，用测试 New API 的测试额度）：先按 M0-B 文档启动 New API 和任务服务（不带供应商密钥即自动用模拟上游），然后：
+2. **模拟上游全流程**（约 1 分钟，不花钱，用测试 sub2api 的测试额度）：先按 M0-B 文档启动 sub2api 和任务服务（不带供应商密钥即自动用模拟上游），然后：
    ```bash
    T=../rainbow-tv-testenv
    set -a; source $T/task-service.secret.env; source $T/admin.secret.env; set +a
    cp cloud/task-service/config/pricing.json $T/pricing.json   # 启动任务服务时加 RTV_PRICING_FILE=$T/pricing.json
-   RTV_LOGIN_USER=demo-customer RTV_LOGIN_PASSWORD="$DEMO_CUSTOMER_PASSWORD" \
+   RTV_LOGIN_EMAIL=demo-customer@example.invalid RTV_LOGIN_PASSWORD="$DEMO_CUSTOMER_PASSWORD" \
      node cloud/task-service/scripts/m0c-acceptance.ts --out $T/m0c-run --label mock \
           --record /tmp/m0c-record.md --hide-demo $T/pricing.json
    ```
@@ -78,6 +78,6 @@ RTV_S3_ACCESS_KEY_ID / RTV_S3_SECRET_ACCESS_KEY   # 放密钥管理，不进仓�
 ## 已知限制 / 后续事项
 
 - 素材中转的公网地址目前是临时隧道，只在测试时打开；上线前换对象存储（见上）。
-- 登录只支持账号密码；开了二次验证的账号会被提示"不支持"。New API 自己有登录频率限制，我们这层还没有单独加。
+- 登录只支持邮箱+密码；开了二次验证的账号会被提示"不支持"。sub2api 自己有登录频率限制，登录请求会转发客户的来源地址，让限制按客户计算。
 - 取消生成：造片工厂没有取消接口，阶段 0 不支持。
 - 失败任务是否收费：造片工厂目前按"失败全额退回"配置。自然遇到失败时，用钱包余额对比确认上游有没有扣钱，再决定要不要改成"跟上游走"。

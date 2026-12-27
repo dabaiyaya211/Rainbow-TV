@@ -1,6 +1,6 @@
 # Rainbow 统一接口 v1（客户端 / 以后的网站版共用）
 
-> 对应任务 RAI-3（M0-C）。实现代码：`cloud/task-service`（New API 旁边的独立服务，不改 New API 源码）。
+> 对应任务 RAI-3（M0-C）。实现代码：`cloud/task-service`（sub2api 旁边的独立服务，不改 sub2api 源码）。
 > 本文是客户端对接的唯一依据；字段以本文为准。M0-B 文档里的旧字段仍保留一段时间（标"兼容"），新代码不要用。
 
 ## 0. 总原则
@@ -17,7 +17,7 @@
 ## 1. 登录（会话）
 
 ### `POST /api/session` 登录
-请求：`{"username": "...", "password": "..."}`（就是客户在 New API 的账号密码，后台去 New API 核对，不保存密码）
+请求：`{"email": "...", "password": "..."}`（就是客户在 sub2api 的邮箱和密码，后台去 sub2api 核对，不保存密码。账号 = 邮箱地址，与 sub2api 完全一致，不再使用 `username` 字段）
 
 成功 `201`：
 ```json
