@@ -16,7 +16,7 @@ test('account routes return localized prompts for malformed JSON and unexpected 
   const post = (route: string, body: string) => studio.app.request(`/api/account/rainbow/${route}`, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body,
   });
-  for (const [route, message] of [['session', '请输入账号和密码。'], ['redeem', '请输入兑换码。']]) {
+  for (const [route, message] of [['session', '请输入邮箱和密码。'], ['redeem', '请输入兑换码。']]) {
     const response = await post(route, '{');
     assert.equal(response.status, 400);
     assert.deepEqual(await response.json(), { error: { code: 'invalid_request', message } });
