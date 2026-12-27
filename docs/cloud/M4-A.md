@@ -17,7 +17,7 @@
 | 新接口：`POST /api/redeem`、`GET /api/topups`；管理接口 `/admin/redeem/*`、`/admin/topups*` | `cloud/task-service/src/server.ts`，文档见 rainbow-api-v1.md |
 | 余额和模型单价增加人民币显示值 | `GET /api/account`、`GET /api/models` |
 | 批量生成并导出 CSV 的命令 | `cloud/task-service/scripts/redeem-batch.ts` |
-| 对真实测试 New API 的验证脚本和记录 | `cloud/task-service/scripts/e2e-redeem-newapi.ts`、[M4-A-newapi-record.md](M4-A-newapi-record.md) |
+| 对真实测试 sub2api 的验证脚本 | `cloud/task-service/scripts/e2e-redeem-sub2api.ts` |
 | 客户端："兑换码充值"卡片；余额显示人民币；"余额不足"提示指向兑换码 | `web/src/components/home/RainbowRedeemCard.tsx`、`server/providers/rainbow-account.ts` 等，见 [CUSTOMIZATION_LIST.md](../rainbow/CUSTOMIZATION_LIST.md) |
 | 自动化测试：后台 16 项（`test/redeem.test.ts`）、客户端 7 项（`tests/rainbow-redeem.test.ts`） | — |
 | 客户端截图 | [M4-A-evidence/](M4-A-evidence/) |
@@ -30,7 +30,7 @@
 
 ## 人民币怎么记账（给老板决定的部分）
 
-账本内部不变：用 New API 的整数"额度"（1 美元 = 500000 额度），这是 M0 已验收的计费、预扣、退款所用的单位。对客户显示人民币，靠**一个可配置的售价换算**：
+账本内部不变：用整数"额度"（1 美元 = quota_per_usd 额度，见 pricing.json），这是 M0 已验收的计费、预扣、退款所用的单位。对客户显示人民币，靠**一个可配置的售价换算**：
 
 - 配置在 `cloud/task-service/config/pricing.json` 的 `cny` 段：`cny_per_usd`（客户付多少**元**买 1 美元额度）和 `version`（这套价的名字）。
 - **现在的值只是占位：`7.2` 元/美元，`placeholder-2026-12-22`。具体售价老板还没定，代码里没有写死任何价格。**
@@ -63,15 +63,15 @@ cd ../.. && node --experimental-strip-types --test tests/rainbow-redeem.test.ts 
 ```
 覆盖：正常兑换、重复使用、过期、输错、不存在、作废、限流（账号、来源地址、重启后仍有效、限制期满后恢复）、12 个请求同时核销同一个码（只成功一次）、余额服务失败/结果不明的处理、批次参数检查、数据库里没有明文码。
 
-### 2. 对真实测试 New API 的验证（不生成视频，不花钱）
+### 2. 对真实测试 sub2api 的验证（不生成视频，不花钱）
 
-先按 [M0-B-test-backend.md](M0-B-test-backend.md) 启动测试 New API（3300 端口），然后：
+先按 [M0-B-test-backend.md](M0-B-test-backend.md) 启动测试 sub2api（3400 端口），然后：
 ```bash
 T=<测试环境目录>/rainbow-tv-testenv
 cd cloud/task-service; set -a; source $T/task-service.secret.env; set +a
-node --disable-warning=ExperimentalWarning scripts/e2e-redeem-newapi.ts --out /tmp/m4a-record.md
+node --disable-warning=ExperimentalWarning scripts/e2e-redeem-sub2api.ts --out /tmp/m4a-record.md
 ```
-应全部"通过"：New API 里的余额恰好增加了到账额度、同一个码再用被拒绝、管理员能查到谁用了、对账无问题，最后会把测试额度从演示账号扣回。已有一份结果：[M4-A-newapi-record.md](M4-A-newapi-record.md)。
+应全部"通过"：sub2api 里的余额恰好增加了到账额度、同一个码再用被拒绝、管理员能查到谁用了、对账无问题，最后会把测试额度从演示账号扣回。
 
 ### 3. 管理员批量生成并导出
 

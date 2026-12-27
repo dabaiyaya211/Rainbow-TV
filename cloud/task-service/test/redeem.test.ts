@@ -20,7 +20,7 @@ const makeBatch = async (env: Env, body: Record<string, unknown> = {}): Promise<
   assert.equal(r.status, 201, JSON.stringify(r.body));
   return r.body;
 };
-// The local test wallet only knows accounts that exist; real New API users always do.
+// The local test wallet only knows accounts that exist; real sub2api users always do.
 const ensureWallet = (env: Env, account: string): void => { env.app.store.db.prepare('INSERT OR IGNORE INTO local_wallets (account_id, balance_quota) VALUES (?, 0)').run(account); };
 const redeem = (env: Env, code: string, account = ACCOUNT) => { ensureWallet(env, account); return env.call('POST', '/api/redeem', { code }, account); };
 const balanceQuota = async (env: Env, account = ACCOUNT): Promise<number> => (ensureWallet(env, account), await env.call('GET', '/api/account', undefined, account)).body.balance.quota;

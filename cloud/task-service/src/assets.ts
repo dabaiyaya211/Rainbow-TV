@@ -9,7 +9,7 @@
 //   - local (phase 0): our disk, served by a SEPARATE small listener (relay) that
 //     only knows GET/HEAD /r/<asset>/<expiry>/<signature>.<ext>. That listener is
 //     the only thing that ever has to be reachable from the internet (reverse
-//     proxy or tunnel to its port). The generation API, admin API and New API stay private.
+//     proxy or tunnel to its port). The generation API, admin API and sub2api stay private.
 //   - s3 (launch): S3-compatible object storage with presigned links; no relay listener.
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createReadStream } from 'node:fs';

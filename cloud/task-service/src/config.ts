@@ -83,7 +83,7 @@ export interface SupplierConfig {
 
 export type WalletConfig =
   | { kind: 'local'; initialBalances?: Record<string, number> }
-  | { kind: 'newapi'; url: string; pat: string };
+  | { kind: 'sub2api'; url: string; adminKey: string };
 
 export interface Config {
   host: string;
@@ -212,8 +212,9 @@ export function loadConfig(env: Env): Config {
     return v;
   };
   const walletKind = env.RTV_WALLET ?? 'local';
-  const wallet: WalletConfig = walletKind === 'newapi'
-    ? { kind: 'newapi', url: required('NEWAPI_URL'), pat: required('NEWAPI_ADMIN_PAT') }
+  if (walletKind !== 'local' && walletKind !== 'sub2api') throw new Error(`RTV_WALLET must be "sub2api" or "local" (got "${walletKind}")`);
+  const wallet: WalletConfig = walletKind === 'sub2api'
+    ? { kind: 'sub2api', url: required('SUB2API_URL'), adminKey: required('SUB2API_ADMIN_KEY') }
     : { kind: 'local' };
   const pricingPath = env.RTV_PRICING_FILE ?? resolve(import.meta.dirname, '../config/pricing.json');
   return {

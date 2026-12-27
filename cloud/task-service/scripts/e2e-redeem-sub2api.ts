@@ -1,29 +1,29 @@
-// Redeem-code check against the REAL test New API (customer balance lives there). No supplier, no
+// Redeem-code check against the REAL test sub2api (customer balance lives there). No supplier, no
 // generation, no cost: it makes one small batch, redeems one code for the demo account, compares the
-// New API balance before and after, tries the same code again, then takes the money back out so the
+// sub2api balance before and after, tries the same code again, then takes the money back out so the
 // demo account ends where it started. Writes a Markdown test record.
 //
-//   NEWAPI_URL=http://127.0.0.1:3300 NEWAPI_ADMIN_PAT=... RTV_DEMO_ACCOUNT=2 \
-//     node --disable-warning=ExperimentalWarning scripts/e2e-redeem-newapi.ts --out ../../docs/cloud/M4-A-newapi-record.md
+//   SUB2API_URL=http://127.0.0.1:3400 SUB2API_ADMIN_KEY=... RTV_DEMO_ACCOUNT=2 \
+//     node --disable-warning=ExperimentalWarning scripts/e2e-redeem-sub2api.ts --out ../../docs/cloud/M4-A-sub2api-record.md
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { type Config, loadPricing } from '../src/config.ts';
 import { startApp } from '../src/server.ts';
-import { NewApiWallet } from '../src/wallet.ts';
+import { Sub2ApiWallet } from '../src/wallet.ts';
 
 const env = process.env;
-const NEWAPI_URL = env.NEWAPI_URL ?? 'http://127.0.0.1:3300';
-const PAT = env.NEWAPI_ADMIN_PAT;
+const SUB2API_URL = env.SUB2API_URL ?? 'http://127.0.0.1:3400';
+const ADMIN_KEY = env.SUB2API_ADMIN_KEY;
 const ACCOUNT = env.RTV_DEMO_ACCOUNT ?? '2';
-if (!PAT) throw new Error('NEWAPI_ADMIN_PAT required (from task-service.secret.env)');
+if (!ADMIN_KEY) throw new Error('SUB2API_ADMIN_KEY required (from task-service.secret.env)');
 const outIdx = process.argv.indexOf('--out');
 const outPath = outIdx > 0 ? resolve(process.argv[outIdx + 1]) : undefined;
 
 const dataDir = mkdtempSync(join(tmpdir(), 'rtv-redeem-e2e-'));
 const cfg: Config = {
   host: '127.0.0.1', port: 0, dataDir, serviceKey: 'e2e-service-key', adminKey: 'e2e-admin-key',
-  wallet: { kind: 'newapi', url: NEWAPI_URL, pat: PAT }, suppliers: [],
+  wallet: { kind: 'sub2api', url: SUB2API_URL, adminKey: ADMIN_KEY }, suppliers: [],
   pricing: loadPricing(resolve(import.meta.dirname, '../config/pricing.json')),
   pollMinMs: 300, pollMaxMs: 500, pollBackoffMaxMs: 3_000, taskDeadlineMs: 120_000,
   submitTimeoutMs: 1_000, requestTimeoutMs: 5_000, downloadTimeoutMs: 10_000, downloadMaxAttempts: 3,
@@ -31,7 +31,7 @@ const cfg: Config = {
   relay: { port: 0, host: '127.0.0.1', allowHttp: true, secret: 'e2e-relay-secret', urlTtlMs: 60 * 60_000, maxAssetBytes: 10 * 1024 * 1024, unusedTtlMs: 24 * 60 * 60_000 },
   videoRetentionMs: 72 * 60 * 60_000, sessionTtlMs: 60 * 60_000,
 };
-const wallet = new NewApiWallet(NEWAPI_URL, PAT);
+const wallet = new Sub2ApiWallet(SUB2API_URL, ADMIN_KEY, cfg.pricing.quota_per_usd);
 const app = await startApp(cfg, { suppliers: new Map(), wallet, worker: false });
 const call = async (base: 'user' | 'admin', method: string, path: string, body?: unknown) => {
   const headers: Record<string, string> = { 'content-type': 'application/json', authorization: `Bearer ${base === 'admin' ? cfg.adminKey : cfg.serviceKey}` };
@@ -46,14 +46,14 @@ const check = (name: string, ok: boolean, detail = ''): void => { if (!ok) faile
 
 try {
   const before = await wallet.balance(ACCOUNT);
-  const batch = await call('admin', 'POST', '/admin/redeem/batches', { face_value_cny: 1, count: 2, valid_days: 1, note: 'e2e check (new-api)' });
+  const batch = await call('admin', 'POST', '/admin/redeem/batches', { face_value_cny: 1, count: 2, valid_days: 1, note: 'e2e check (sub2api)' });
   check('生成 2 个 ¥1.00 的码', batch.status === 201 && batch.body.codes.length === 2, `批次 ${batch.body.batch?.id}`);
   const [c1] = batch.body.codes as string[];
   const r1 = await call('user', 'POST', '/api/redeem', { code: c1 });
   const credited = r1.body.redeemed?.credited_quota as number;
   check('核销成功', r1.status === 200, `到账 ${credited} 额度，返回余额 ¥${r1.body.balance?.cny}`);
   const mid = await wallet.balance(ACCOUNT);
-  check('New API 里的余额恰好增加了到账额度', mid - before === credited, `${before} → ${mid}（+${mid - before}）`);
+  check('sub2api 里的余额恰好增加了到账额度', mid - before === credited, `${before} → ${mid}（+${mid - before}）`);
   const r2 = await call('user', 'POST', '/api/redeem', { code: c1 });
   check('同一个码再用被拒绝（redeem_code_used）', r2.status === 409 && r2.body.error.code === 'redeem_code_used');
   check('再用一次没有多加钱', (await wallet.balance(ACCOUNT)) === mid);
@@ -71,7 +71,7 @@ try {
   rmSync(dataDir, { recursive: true, force: true });
 }
 
-const md = ['# M4-A 兑换码对真实测试 New API 的验证记录', '', `- 时间：${new Date().toISOString()}`, `- 演示账号：${ACCOUNT}（用后已扣回，余额恢复原值）`, '- 供应商：无（本检查不生成视频，不花钱）', '', '| 检查 | 结果 | 说明 |', '|---|---|---|', ...lines, '', failed ? `**有 ${failed} 项失败**` : '全部通过。', ''].join('\n');
+const md = ['# M4-A 兑换码对真实测试 sub2api 的验证记录', '', `- 时间：${new Date().toISOString()}`, `- 演示账号：${ACCOUNT}（用后已扣回，余额恢复原值）`, '- 供应商：无（本检查不生成视频，不花钱）', '', '| 检查 | 结果 | 说明 |', '|---|---|---|', ...lines, '', failed ? `**有 ${failed} 项失败**` : '全部通过。', ''].join('\n');
 if (outPath) writeFileSync(outPath, md);
 console.log(md);
 process.exit(failed ? 1 : 0);

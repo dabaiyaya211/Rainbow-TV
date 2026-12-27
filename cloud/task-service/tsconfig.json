@@ -11,5 +11,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["src", "mock", "test", "scripts", "../newapi/bootstrap.ts"]
+  "include": ["src", "mock", "test", "scripts", "../sub2api/bootstrap.ts"]
 }
