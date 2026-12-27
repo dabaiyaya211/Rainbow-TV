@@ -61,5 +61,5 @@
 - 安装/重装：在仓库里运行 `bash scripts/rainbow/preview/install.sh`（可重复运行）。脚本都在 `scripts/rainbow/preview/`。
 - 目录：`~/rainbow-preview/`（`app` 是 GitHub main 的检出，`bin` 脚本，`data` 数据，`testenv` 测试后台，`logs` 日志）。
 - 服务：systemd 用户服务 `rainbow-tv-preview`；日志在 `~/rainbow-preview/logs/`（`update.log` 看更新）。
-- 端口：网页 41780；New API 3350；任务服务 3360（转发 3361）；模拟上游 3370/3371。
+- 端口：网页 41780；sub2api 3450；任务服务 3360（转发 3361）；模拟上游 3370/3371。
 - 已知限制：已试过用 systemd 的 `IPAddressDeny` 限制联网，这台电脑的 WSL 内核不生效，所以“不连外网”靠代码本身不联网加实测采样，不是系统强制。

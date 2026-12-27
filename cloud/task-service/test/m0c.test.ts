@@ -45,7 +45,7 @@ describe('M0-C Rainbow API v1 (simulated supplier)', () => {
     assert.equal((await http(env, 'DELETE', '/api/session', { token: other })).status, 204);
     const after = await http(env, 'GET', '/api/account', { token: other });
     assert.equal(after.status, 401);
-    // Password login needs New API; the local test wallet says so clearly.
+    // Password login needs sub2api; the local test wallet says so clearly.
     const login = await fetch(`${env.app.url}/api/session`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'a', password: 'b' }) });
     assert.equal(login.status, 501);
   });

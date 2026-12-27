@@ -12,7 +12,7 @@ import { Store } from './db.ts';
 import { buildSuppliers } from './suppliers/registry.ts';
 import type { SupplierAdapter } from './suppliers/types.ts';
 import { TaskService } from './tasks.ts';
-import { LocalWallet, NewApiWallet, type Wallet } from './wallet.ts';
+import { LocalWallet, Sub2ApiWallet, type Wallet } from './wallet.ts';
 
 export interface App {
   server: Server;
@@ -64,13 +64,13 @@ export interface StartOptions {
 export async function startApp(cfg: Config, opts: StartOptions = {}): Promise<App> {
   const store = new Store(cfg.dataDir);
   const suppliers = opts.suppliers ?? buildSuppliers(cfg);
-  const wallet: Wallet = opts.wallet ?? (cfg.wallet.kind === 'newapi' ? new NewApiWallet(cfg.wallet.url, cfg.wallet.pat) : new LocalWallet(store));
+  const wallet: Wallet = opts.wallet ?? (cfg.wallet.kind === 'sub2api' ? new Sub2ApiWallet(cfg.wallet.url, cfg.wallet.adminKey, cfg.pricing.quota_per_usd) : new LocalWallet(store));
   const live = cfg.pricingFile ? new LivePricing(cfg.pricingFile, cfg.pricing) : undefined;
   const catalog = new Catalog(suppliers, live ? () => live.get() : () => cfg.pricing, cfg.catalogTtlMs);
   const { assetStore } = cfg;
   const assets = new AssetService(store, cfg.relay, assetStore?.kind === 's3' ? new S3BlobStore(assetStore) : undefined);
   await assets.startRelay();
-  const sessions = new Sessions(store, cfg.sessionTtlMs, cfg.wallet.kind === 'newapi' ? cfg.wallet.url : undefined);
+  const sessions = new Sessions(store, cfg.sessionTtlMs, cfg.wallet.kind === 'sub2api' ? cfg.wallet.url : undefined);
   const tasks = new TaskService(store, wallet, suppliers, catalog, cfg, assets);
   tasks.recoverOnStartup();
   const redeem = new RedeemService(store, wallet, cfg);
@@ -178,7 +178,7 @@ export async function startApp(cfg: Config, opts: StartOptions = {}): Promise<Ap
 
     if (path.startsWith('/api/')) {
       if (path === '/api/session' && method === 'POST') {
-        const s = await sessions.login(await readJson(req));
+        const s = await sessions.login(await readJson(req), req.socket.remoteAddress);
         return send(res, 201, { token: s.token, account_id: s.account_id, expires_at: s.expires_at });
       }
       const who = callerAccount(req);

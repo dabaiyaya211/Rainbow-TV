@@ -323,7 +323,7 @@ export class TaskService {
   private async applyHold(id: string, amount: number): Promise<'ok' | HttpResult> {
     const task = this.reload(id);
     const ledgerId = this.store.addLedger({ task_id: id, account_id: task.account_id, type: 'hold', amount_quota: amount, seconds: task.requested_seconds, cost_usd_micros: 0, wallet_status: 'pending', note: null });
-    const out = await this.wallet.debit(task.account_id, amount);
+    const out = await this.wallet.debit(task.account_id, amount, `rainbow task ${id} hold`);
     switch (out.kind) {
       case 'applied':
         this.store.tx(() => {
@@ -403,7 +403,7 @@ export class TaskService {
       // Atomically claim the row so the same refund can never be sent twice,
       // even if two code paths (or two processes) look at it at once.
       if (!this.store.claimLedger(row.id, 'pending', 'in_flight')) continue;
-      const out = await this.wallet.credit(row.account_id, row.amount_quota);
+      const out = await this.wallet.credit(row.account_id, row.amount_quota, `rainbow task ${id} refund`);
       if (out.kind === 'applied') {
         this.store.tx(() => {
           this.store.setLedgerWallet(row.id, 'applied');

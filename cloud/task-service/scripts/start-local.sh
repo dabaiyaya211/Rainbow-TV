@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start the Rainbow-TV test task service next to the test New API.
+# Start the Rainbow-TV test task service next to the test sub2api.
 #
 #   RTV_TESTENV=/path/to/rainbow-tv-testenv cloud/task-service/scripts/start-local.sh
 #
@@ -27,10 +27,10 @@ add_secret RTV_ADMIN_KEY
 add_secret MOCK_TOKENFREE_KEY
 add_secret RTV_RELAY_SECRET
 set -a; source "$SECRETS"; set +a
-: "${NEWAPI_ADMIN_PAT:?run cloud/newapi/bootstrap.ts first}"
+: "${SUB2API_ADMIN_KEY:?run cloud/sub2api/bootstrap.ts first}"
 
-export RTV_WALLET=newapi
-export NEWAPI_URL="${NEWAPI_URL:-http://127.0.0.1:3300}"
+export RTV_WALLET=sub2api
+export SUB2API_URL="${SUB2API_URL:-http://127.0.0.1:3400}"
 export RTV_DATA_DIR="${RTV_DATA_DIR:-$TESTENV/task-service-data}"
 export RTV_PORT="${RTV_PORT:-3310}"
 # Outbound proxy: by default honour HTTPS_PROXY. RTV_SUPPLIER_DIRECT=1 connects to the supplier
