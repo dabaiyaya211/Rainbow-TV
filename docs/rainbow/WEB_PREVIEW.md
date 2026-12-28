@@ -41,7 +41,7 @@
 ## 4. 安全边界（已实测，证据见 RAI-48 任务）
 
 - **只监听本机**（127.0.0.1）。同一个 Wi-Fi 的手机、其他电脑用 `http://192.168.1.2:41780` 之类打不开（连接被拒绝）。
-- 预览用的“测试后台”（端口 3350/3360/3370）只有本机用；其中 3350 端口程序本身监听所有网卡，但 Windows 防火墙没有放行它，外面连不进来。
+- 预览用的“测试后台”（端口 3350/3360/3370；PostgreSQL 55432、Redis 56379 只绑定本机）只有本机用；其中 3350（sub2api）只绑定 127.0.0.1，外面连不进来。
 - **数据完全独立**：全部放在 `~/rainbow-preview/data/`（WSL 里），**不碰**你自己装的 RainbowTV（`C:\Users\dell\AppData\Roaming\RainbowTV`、`RainbowTVProjects`）、即梦组件和即梦登录、真实客户数据。
 - 测试后台没有任何真实供应商密钥，只有模拟上游。
 - 预览不连官方 OpenTV/OpenDesign 服务，关闭了统计；实测一整套流程（登录→生成→设置→退出）没有任何对外连接。唯一会联网的是“检查更新”，只访问 GitHub 上我们自己的仓库。
@@ -58,8 +58,10 @@
 
 ## 6. 给工程师的备忘
 
+- 安装前先装一次 PostgreSQL 和 Redis：`sudo apt install postgresql redis-server`（预览用自己的私有副本，系统服务可以不启动）。缺少时 install.sh 会提示并停止。
+- 首次使用：预览后台启动后，老板本人打开 http://127.0.0.1:3350，用 `~/rainbow-preview/testenv/admin.secret.env` 里的管理员邮箱和密码登录，阅读并接受《部署与运营合规承诺》。接受之前任务服务不会启动（日志 `testenv/logs/task-service.log` 有提示）；接受后下一次启动（最多约 10 分钟，或重启预览服务）会自动建演示客户和受限管理密钥。演示客户的邮箱和密码也在同一个文件里，预览登录页用邮箱登录。
 - 安装/重装：在仓库里运行 `bash scripts/rainbow/preview/install.sh`（可重复运行）。脚本都在 `scripts/rainbow/preview/`。
 - 目录：`~/rainbow-preview/`（`app` 是 GitHub main 的检出，`bin` 脚本，`data` 数据，`testenv` 测试后台，`logs` 日志）。
 - 服务：systemd 用户服务 `rainbow-tv-preview`；日志在 `~/rainbow-preview/logs/`（`update.log` 看更新）。
-- 端口：网页 41780；sub2api 3450；任务服务 3360（转发 3361）；模拟上游 3370/3371。
+- 端口：网页 41780；sub2api 3350；任务服务 3360（转发 3361）；模拟上游 3370/3371。
 - 已知限制：已试过用 systemd 的 `IPAddressDeny` 限制联网，这台电脑的 WSL 内核不生效，所以“不连外网”靠代码本身不联网加实测采样，不是系统强制。
