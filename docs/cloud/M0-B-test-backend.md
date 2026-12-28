@@ -8,21 +8,17 @@
 
 | 组件 | 作用 | 地址 |
 | --- | --- | --- |
-| **New API**（官方 v1.0.0-rc.53，未改源码） | 客户账户、余额、兑换码、在线充值、管理后台 | http://localhost:3300 |
+| **sub2api**（官方发布包 v0.2.32，未改源码，LGPL-3.0） | 客户账户、余额、模型网关（转发给上游 AI）、管理后台 | http://localhost:3400 |
 | **Rainbow 生成任务服务**（我们自己的代码，`cloud/task-service`） | 视频生成任务：预扣 → 提交（只提交一次）→ 轮询 → 下载 → 按实际秒数扣费 / 失败退回；模型目录；对账 | http://localhost:3310 |
 | 模拟造片工厂（仅测试用） | 假装成上游供应商，不产生费用 | http://127.0.0.1:3320（成片"CDN"在 :3321） |
 
-客户的钱只存在 New API 里。任务服务通过 New API 的管理接口（`POST /api/user/manage` 的 `add_quota`，New API 内部是一次加锁的数据库事务）来预扣和退回。每一笔预扣、扣费、退回都记在任务服务自己的账本里，账本和 New API 余额可以逐笔对上。
+客户的钱存在 sub2api 里（美元，8 位精度）。任务服务通过 sub2api 的受限管理 API 密钥（只有 `users.read + users.balance.read/write` 三项权限）来读余额和原子加减。每笔预扣、扣费、退回都记在任务服务自己的账本里，可逐笔对上。
 
 ```
 客户端 ──► Rainbow 生成任务服务 ──► 供应商适配器（造片工厂 / 以后第二家）──► 上游
                │  账本：预扣 / 扣费 / 退回 + 采购成本
-               └──► New API（客户余额、账户、兑换码、充值）
+               └──► sub2api（客户余额、账户、兑换码）
 ```
-
-### 为什么不直接用 New API 自带的视频转发
-
-New API 自带视频任务转发，但是：(1) 它不按"实际生成秒数"结算；(2) 它不保证"提交超时后不重提"（默认失败会换渠道重试）；(3) 不记录我们的采购成本。按规定，这些定制功能放在 New API 外面的独立服务里，New API 只通过配置和它公开的管理接口使用，不改源码（AGPLv3 无需公开我们的代码）。另外已把 New API 的 `RetryTimes` 设为 0，防止它自动重发请求。
 
 ## 测试环境目录（不在仓库里）
 
@@ -30,11 +26,11 @@ New API 自带视频任务转发，但是：(1) 它不按"实际生成秒数"结
 
 | 文件 / 目录 | 内容 |
 | --- | --- |
-| `bin/new-api-v1.0.0-rc.53` | 官方发布的程序（启动脚本会核对 sha256） |
-| `newapi-data/new-api.db` | New API 数据库（SQLite） |
-| `newapi.env` | New API 的 SESSION_SECRET / CRYPTO_SECRET（自动生成，600） |
-| `admin.secret.env` | New API 管理员账号 `rtvadmin` 的密码、演示客户密码（600） |
-| `task-service.secret.env` | 任务服务用的 New API 访问令牌（只有"读/改用户"权限，90 天有效）、服务密钥、管理密钥（600） |
+| `bin/sub2api-v0.2.32` | 官方发布的程序（启动脚本会核对 sha256） |
+| `sub2api-data/sub2api.db` | sub2api 数据库（PostgreSQL；外部数据库时这行不适用） |
+| `sub2api.env` | sub2api 的 JWT_SECRET / 数据库连接等（自动生成，600） |
+| `admin.secret.env` | sub2api 管理员邮箱和密码、演示客户邮箱和密码（600） |
+| `task-service.secret.env` | 任务服务用的受限管理 API 密钥（users.read + users.balance.read/write）、服务密钥、管理密钥（600） |
 | `task-service-data/` | 任务服务数据库 `tasks.db` 和下载的成片 `videos/` |
 | `logs/` | 任务服务和模拟上游日志 |
 
@@ -44,32 +40,31 @@ New API 自带视频任务转发，但是：(1) 它不按"实际生成秒数"结
 cd Rainbow-TV                     # 仓库目录
 export RTV_TESTENV=../rainbow-tv-testenv   # 相对路径也可以，脚本会自动换成绝对路径
 
-# 1) New API（首次会下载官方程序并核对校验和）
-setsid nohup cloud/newapi/start-local.sh > $RTV_TESTENV/newapi-stdout.log 2>&1 &
+# 1) 首先：在 sub2api 管理后台（http://localhost:3400）完成一次性合规确认（阅读并接受部署与运营合规承诺）
+#    这一步必须由管理员本人在界面上完成，脚本无法代做。
 
-# 2) 首次：初始化管理员、关闭自动重发、建演示客户、给任务服务发访问令牌（可重复执行）
-node cloud/newapi/bootstrap.ts
+# 2) bootstrap：初始化管理员账号、建演示客户、给任务服务发受限管理密钥（可重复执行）
+node cloud/sub2api/bootstrap.ts
 
 # 3) 任务服务（没有造片工厂密钥时，自动启用模拟上游）
 setsid nohup cloud/task-service/scripts/start-local.sh > $RTV_TESTENV/start-task-service.out 2>&1 &
 
 # 停止：结束对应进程
-kill $(cat $RTV_TESTENV/task-service.pid) $(cat $RTV_TESTENV/mock-tokenfree.pid) ; pkill -f new-api-v1.0.0-rc.53
-# 只按 PID 文件停止自己的进程；不要用 pkill 按名字匹配，会误杀别人在同一台机器上起的副本
+kill $(cat $RTV_TESTENV/task-service.pid) $(cat $RTV_TESTENV/mock-tokenfree.pid)
 ```
 
 需要 Node.js ≥ 24.2，没有其他依赖（不用 `npm install`）。
 
 ## 怎么验收（不懂代码也能做）
 
-1. **打开 New API 后台**：浏览器访问 http://localhost:3300 ，用 `rtvadmin` 登录（密码在 `admin.secret.env`）。在"用户管理"里能看到 `demo-customer`（id=2）和它的余额。
-2. **看测试记录**：[M0-B-test-record.md](M0-B-test-record.md)。它是脚本自动生成的，12 个场景都连着真实的 New API 余额跑：模型目录（客户只看到 3 个有价格的模型）、正常、时长变短、失败退款、失败但上游扣了我们的钱、重复提交、提交超时、提交 500、轮询 429/503、余额不足、把失败规则改成"跟上游走"、下架模型。开头核对"New API 实际少掉的钱 = 我们账本记的扣费合计"。
+1. **打开 sub2api 后台**：浏览器访问 http://localhost:3400 ，用管理员邮箱登录（密码在 `admin.secret.env`）。在"用户管理"里能看到 `demo-customer@example.invalid` 和它的余额。
+2. **看测试记录**：[M0-B-test-record.md](M0-B-test-record.md)。它是脚本自动生成的，12 个场景都连着真实的 sub2api 余额跑：模型目录（客户只看到 3 个有价格的模型）、正常、时长变短、失败退款、失败但上游扣了我们的钱、重复提交、提交超时、提交 500、轮询 429/503、余额不足、把失败规则改成"跟上游走"、下架模型。开头核对"sub2api 实际少掉的钱 = 我们账本记的扣费合计"。
 3. **自己重跑一遍**（约 1 分钟，不花钱）：
    ```bash
    set -a; source $RTV_TESTENV/task-service.secret.env; set +a
-   RTV_DEMO_ACCOUNT=2 node cloud/task-service/scripts/e2e-newapi.ts --out /tmp/record.md
+   RTV_DEMO_ACCOUNT=2 node cloud/task-service/scripts/e2e-sub2api.ts --out /tmp/record.md
    ```
-   跑完后，在 New API 后台刷新 demo-customer，余额会减少 $2.625（就是记录里写的扣费合计）。
+   跑完后，在 sub2api 后台刷新演示客户，余额会减少（就是记录里写的扣费合计）。
 4. **自动化测试**（30 项，含超时/重复提交防护、失败计费规则、下架开关、模型目录隐藏规则）：
    ```bash
    cd cloud/task-service && npm test
@@ -77,12 +72,12 @@ kill $(cat $RTV_TESTENV/task-service.pid) $(cat $RTV_TESTENV/mock-tokenfree.pid)
 
 ## 生成任务服务接口（测试版）
 
-测试阶段的客户端鉴权是临时的：`Authorization: Bearer <RTV_SERVICE_KEY>` + `X-Rainbow-Account: <New API 用户 id>`。正式的客户登录（用客户自己的 New API 令牌）放到后续里程碑。
+测试阶段的客户端鉴权是临时的：`Authorization: Bearer <RTV_SERVICE_KEY>` + `X-Rainbow-Account: <sub2api 用户 id>`。正式的客户登录（用客户自己的账号密码）放到后续里程碑。
 
 | 接口 | 说明 |
 | --- | --- |
 | `GET /api/models` | 模型目录：实时读取供应商 `GET /v1/models`（缓存 10 分钟），再合并价格表 `cloud/task-service/config/pricing.json`。**客户只看到在售的模型**：供应商有、但我们没定价的模型，以及价格表里标了 `"hidden": true` 或 `"alias_of"` 的模型，都不显示、也不能下单。这样供应商以后新增模型时，在我们定价之前客户看不到。 |
-| `GET /api/account` | 当前余额（New API 额度；1 美元 = 500 000 额度） |
+| `GET /api/account` | 当前余额（额度；1 美元 = quota_per_usd 额度，见 pricing.json） |
 | `POST /api/generations` | 提交生成。必填 `client_request_id`（同一请求重试时必须用同一个值）、`model`、`prompt`、`duration`、`resolution`；可选 `ratio`、`reference_images`/`reference_videos`/`reference_audios`（HTTPS 数组）、`input_reference`、`last_frame`。返回 202 + 任务。余额不足 402；参数错误 400；同一编号换了内容 409。 |
 | `GET /api/generations/{id}` | 查询状态 |
 | `GET /api/generations/{id}/content` | 下载成片（成功后） |
@@ -98,7 +93,7 @@ kill $(cat $RTV_TESTENV/task-service.pid) $(cat $RTV_TESTENV/mock-tokenfree.pid)
 
 ## 计费规则
 
-- **预扣**：提交前按"请求秒数 × 每秒售价"从 New API 余额里扣出来。余额不够就直接拒绝，不调用上游。
+- **预扣**：提交前按"请求秒数 × 每秒售价"从 sub2api 余额里扣出来。余额不够就直接拒绝，不调用上游。
 - **成功**：按实际生成秒数扣费（优先用供应商返回的 `video.duration`），最多不超过请求秒数；多预扣的部分退回。没有返回时长时按请求秒数收费，并在事件里记一笔。
 - **失败**：按供应商配置的"失败计费规则"处理（见下一节），默认全额退回。上游明确拒绝提交（4xx，没建任务）、管理员确认没提交上去，一律全额退回。
 - **采购成本**：每次成功都按"实际秒数 × 采购单价"记录美元成本（以微美元整数存储，不丢精度）。失败任务如果上游报告扣了我们的钱，也记下这笔成本（即使客户全额退回），对账能看出亏损。
@@ -155,7 +150,7 @@ kill $(cat $RTV_TESTENV/task-service.pid) $(cat $RTV_TESTENV/mock-tokenfree.pid)
    - 确认上游没有任务：`{"action":"not_submitted"}`，全额退回。
 5. 轮询期间遇到 429/5xx/超时/404：继续查同一个编号，遵循 `Retry-After`，并指数退避（最长 60 秒）。超过 60 分钟还没结束 → `needs_review`，可用 `resume` 继续或 `fail_and_refund` 退款。
 6. 服务重启：正在轮询的任务接着查原编号；重启那一刻正在提交的任务变成 `submit_unknown`（不重发）；正在退款的那一笔变成"结果不明"等人工确认（不会重复退款）。
-7. 退款这一步每一笔都先"抢占"（数据库条件更新），保证同一笔退款不会发两次。这是测试中发现并修好的问题：最初版本里，管理员操作和后台轮询同时处理同一个任务时，会重复退款一次（New API 日志里多出一次 add_quota）。现在有专门的回归测试。
+7. 退款这一步每一笔都先"抢占"（数据库条件更新），保证同一笔退款不会发两次。这是测试中发现并修好的问题：最初版本里，管理员操作和后台轮询同时处理同一个任务时，会重复退款一次（sub2api 日志里多出一次余额操作）。现在有专门的回归测试。
 
 ## 下载成片
 
@@ -188,29 +183,28 @@ node --disable-warning=ExperimentalWarning cloud/task-service/scripts/check-upst
 
 ## 已知限制 / 后续事项
 
-- **部署位置**：现在在本机（WSL）上跑，只有本机能访问。上云需要公司云服务器和域名（由 CEO / 负责人开通），届时改为 HTTPS + 反向代理，并把 New API 的 `SESSION_COOKIE_SECURE`、`TRUSTED_PROXIES` 配好。没有 Docker，所以用的是官方单文件程序 + SQLite；上云后建议换 MySQL/PostgreSQL 并加定时备份。
+- **部署位置**：现在在本机（WSL）上跑，只有本机能访问。上云需要公司云服务器和域名（由 CEO / 负责人开通），届时改为 HTTPS + 反向代理，并配置 sub2api 的信任代理选项。没有 Docker，所以用的是官方单文件程序 + PostgreSQL/Redis；上云后需要加定时备份。
 - **客户鉴权**：测试版用共享服务密钥 + 账户 id，只适合内部测试。
-- **New API 余额扣减**：New API 的减额接口不会拒绝扣成负数，所以我们先查余额再扣；同一账户的预扣在服务内是排队执行的，但如果将来部署多个任务服务实例，需要再加一层跨实例的锁。
+- **sub2api 余额扣减**：sub2api 的减额接口拒绝扣成负数（返回 HTTP 500），我们先查余额再扣作为快速拦截；同一账户的预扣在服务内是排队执行的，但如果将来部署多个任务服务实例，需要再加一层跨实例的锁。每次余额操作都带 Idempotency-Key，超时后安全重试不会重复移动余额。
 - **造片工厂 `/v1/models` 只返回模型名**（已用真实密钥确认）：时长/分辨率/价格靠 `pricing.json` 维护，供应商调价或改范围时需要人工同步。
 - **失败任务供应商是否收费、在哪个字段返回**：未知，M0-C 实测确认；在此之前造片工厂用"失败全额退回"。
 - **只接入一家**：第二家供应商按 2026-12-18 决定暂不接入、不测试，只保留接入步骤说明（[adding-a-supplier.md](adding-a-supplier.md)）。
-- **New API 版本**：v1.0.0-rc.53 属于候选版本（该项目近期只发 rc 版）。启动脚本固定了版本和校验和，升级时改脚本里的两行。
+- **sub2api 上线前，管理员必须本人在 sub2api 后台完成合规声明**（阅读并接受部署与运营合规承诺，包括遵守上游平台服务条款），这是 bootstrap 脚本无法代做的一次性操作。
 - **素材中转**（把客户本地素材变成上游可访问的 HTTPS 链接）不在本次范围，当前只接受客户已给出的公开 HTTPS 链接。
 
 ## 代码位置
 
 | 路径 | 说明 |
 | --- | --- |
-| `cloud/newapi/start-local.sh` | 下载并校验官方 New API 程序、生成运行密钥、启动 |
-| `cloud/newapi/bootstrap.ts` | 只通过 New API 公开接口完成初始化配置 |
+| `cloud/sub2api/bootstrap.ts` | 只通过 sub2api 公开接口完成初始化配置 |
 | `cloud/task-service/src/tasks.ts` | 任务生命周期 + 账本（预扣/扣费/退回）+ 人工处理 + 对账 |
-| `cloud/task-service/src/wallet.ts` | 余额接口：New API 实现 + 测试用本地实现 |
+| `cloud/task-service/src/wallet.ts` | 余额接口：sub2api 实现 + 测试用本地实现 |
 | `cloud/task-service/src/suppliers/` | 供应商适配器（`types.ts` 是统一约定，`tokenfree.ts` 是造片工厂） |
 | `cloud/task-service/src/catalog.ts` | 模型目录（供应商 `/v1/models` + 价格表，含下架开关） |
 | `cloud/task-service/config/pricing.json` | 价格、模型范围、下架开关、各供应商失败计费规则（改了即生效） |
 | `cloud/task-service/mock/tokenfree-mock.ts` | 模拟造片工厂 |
 | `cloud/task-service/test/flow.test.ts` | 自动化测试：主流程、超时/重复提交、并发退款（20 项） |
 | `cloud/task-service/test/catalog-billing.test.ts` | 自动化测试：失败计费规则、下架开关、价格表热更新（9 项） |
-| `cloud/task-service/scripts/e2e-newapi.ts` | 连真实 New API 的全流程测试，生成测试记录 |
+| `cloud/task-service/scripts/e2e-sub2api.ts` | 连真实 sub2api 的全流程测试，生成测试记录 |
 | `cloud/task-service/scripts/check-upstream-models.ts` | 拿到密钥后的免费连通性检查 |
 | [adding-a-supplier.md](adding-a-supplier.md) | 接入第二家供应商的步骤 |

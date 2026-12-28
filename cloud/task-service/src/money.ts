@@ -1,6 +1,6 @@
 // Money conversions for the yuan (RMB) display and for redeem codes.
 //
-// The ledger is in integer "quota" (New API's unit; 1 USD = quota_per_usd). The customer
+// The ledger is in integer "quota" (our own unit; 1 USD = quota_per_usd, and sub2api keeps the same money as dollars). The customer
 // sees yuan. Face values are integer fen (1/100 yuan). The sale rate is stored as an
 // integer too (yuan per USD x 1,000,000) so no floating point touches money. BigInt is
 // used for the intermediate products because they exceed 2^53.

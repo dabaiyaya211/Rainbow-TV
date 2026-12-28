@@ -23,7 +23,7 @@ export function RainbowLoginPage() {
   const account = useAppStore(s => s.accountStatus);
   const refreshAccount = useAppStore(s => s.refreshAccount);
   const text = rainbowLogin[locale] ?? rainbowLogin['en-US'];
-  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [reveal, setReveal] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -35,7 +35,7 @@ export function RainbowLoginPage() {
     setBusy(true);
     setError(undefined);
     try {
-      await api.signInRainbow(username.trim(), password);
+      await api.signInRainbow(email.trim(), password);
       setPassword('');
       await refreshAccount(true);
     } catch (e) {
@@ -57,11 +57,11 @@ export function RainbowLoginPage() {
         <h1>{BRAND.displayName}</h1>
         <p className="otv-rainbow-login-sub">{text.subtitle}</p>
         <label>
-          <span>{text.username}</span>
+          <span>{text.email}</span>
           <input
-            className="otv-input" name="username" autoComplete="username" autoFocus
-            data-testid="rainbow-login-username"
-            value={username} onChange={e => setUsername(e.target.value)} disabled={busy}
+            className="otv-input" type="email" name="email" autoComplete="email" autoFocus
+            data-testid="rainbow-login-email"
+            value={email} onChange={e => setEmail(e.target.value)} disabled={busy}
           />
         </label>
         <label>

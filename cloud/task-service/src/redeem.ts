@@ -180,7 +180,7 @@ export class RedeemService {
     });
     if (claim !== 'ok') return this.fail(account, source, claim);
 
-    const outcome = await this.wallet.credit(account, quota);
+    const outcome = await this.wallet.credit(account, quota, `rainbow redeem top-up ${topupId}`);
     if (outcome.kind === 'applied') {
       this.setTopupStatus(topupId, 'applied', null);
       let balance: unknown = null;

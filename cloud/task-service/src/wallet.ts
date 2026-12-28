@@ -1,13 +1,18 @@
 // Customer wallet = where the spendable balance lives.
 //
-//  - NewApiWallet: the balance ("quota") of a New API user. We only move money
-//    with New API's admin endpoint POST /api/user/manage {action:"add_quota"},
-//    which is an atomic add/subtract inside one DB transaction on New API's side.
+//  - Sub2ApiWallet: the balance of a sub2api user (sub2api keeps it in USD with
+//    8 decimals; our ledger keeps integer "quota", 1 USD = quota_per_usd). We only
+//    move money with sub2api's admin endpoint POST /api/v1/admin/users/{id}/balance
+//    (operation add / subtract): one atomic SQL update on sub2api's side that
+//    refuses to go below zero and writes its own balance-history record. Every call
+//    carries an Idempotency-Key, so repeating a call whose answer was lost cannot
+//    move the money twice.
 //  - LocalWallet: a table in our own SQLite file, used by automated tests.
 //
 // Every wallet call returns one of three outcomes. "unknown" means the request
 // may or may not have been applied (e.g. timeout); callers must NOT retry it
 // automatically — that is how money gets moved twice.
+import { randomUUID } from 'node:crypto';
 import type { Store } from './db.ts';
 
 export type WalletOutcome =
@@ -19,10 +24,10 @@ export type WalletOutcome =
 export interface Wallet {
   readonly kind: string;
   balance(accountId: string): Promise<number>;
-  /** Move `amount` out of the spendable balance (fails with "insufficient" if not enough). */
-  debit(accountId: string, amount: number): Promise<WalletOutcome>;
+  /** Move `amount` out of the spendable balance (fails with "insufficient" if not enough). `note` is only for the wallet's own history. */
+  debit(accountId: string, amount: number, note?: string): Promise<WalletOutcome>;
   /** Give `amount` back to the spendable balance. */
-  credit(accountId: string, amount: number): Promise<WalletOutcome>;
+  credit(accountId: string, amount: number, note?: string): Promise<WalletOutcome>;
 }
 
 export class LocalWallet implements Wallet {
@@ -59,61 +64,94 @@ export function networkErrorMayHaveBeenDelivered(err: unknown): boolean {
   return true; // timeouts, resets, socket closed mid-flight: unknown
 }
 
-export class NewApiWallet implements Wallet {
-  readonly kind = 'newapi';
+export class Sub2ApiWallet implements Wallet {
+  readonly kind = 'sub2api';
   private readonly base: string;
-  private readonly pat: string;
+  private readonly adminKey: string;
+  private readonly quotaPerUsd: number;
   private readonly timeoutMs: number;
-  constructor(url: string, pat: string, timeoutMs = 15_000) {
-    this.base = url.replace(/\/$/, '');
-    this.pat = pat;
-    this.timeoutMs = timeoutMs;
+  private readonly retryDelayMs: number;
+  constructor(url: string, adminKey: string, quotaPerUsd: number, opts: { timeoutMs?: number; retryDelayMs?: number } = {}) {
+    // sub2api stores 8 decimals of a dollar; a quota step must be a whole number of those, or amounts would be rounded.
+    if (!Number.isInteger(quotaPerUsd) || quotaPerUsd <= 0 || 100_000_000 % quotaPerUsd !== 0) {
+      throw new Error(`quota_per_usd (${quotaPerUsd}) must divide 100000000 so that every quota amount is exact in sub2api`);
+    }
+    this.base = url.replace(/\/+$/, '');
+    this.adminKey = adminKey;
+    this.quotaPerUsd = quotaPerUsd;
+    this.timeoutMs = opts.timeoutMs ?? 15_000;
+    this.retryDelayMs = opts.retryDelayMs ?? 1_000;
   }
 
-  private headers(): Record<string, string> {
-    return { authorization: `Bearer ${this.pat}`, 'content-type': 'application/json' };
+  private headers(extra: Record<string, string> = {}): Record<string, string> {
+    return { 'x-api-key': this.adminKey, 'content-type': 'application/json', ...extra };
+  }
+
+  private static userPath(accountId: string): string {
+    if (!/^\d{1,18}$/.test(accountId) || Number(accountId) <= 0) throw new Error('sub2api account ids are positive integers');
+    return `/api/v1/admin/users/${accountId}`;
   }
 
   async balance(accountId: string): Promise<number> {
-    const res = await fetch(`${this.base}/api/user/${encodeURIComponent(accountId)}`, { headers: this.headers(), signal: AbortSignal.timeout(this.timeoutMs) });
-    const body = await res.json() as { success?: boolean; message?: string; data?: { quota?: number } };
-    if (!res.ok || !body.success || typeof body.data?.quota !== 'number') {
-      throw new Error(`New API balance lookup failed: HTTP ${res.status} ${body.message ?? ''}`);
+    const res = await fetch(this.base + Sub2ApiWallet.userPath(accountId), { headers: this.headers(), signal: AbortSignal.timeout(this.timeoutMs) });
+    let body: { code?: number; message?: string; data?: { balance?: number } } = {};
+    try { body = await res.json() as typeof body; } catch { /* non-JSON */ }
+    if (!res.ok || body.code !== 0 || typeof body.data?.balance !== 'number') {
+      throw new Error(`sub2api balance lookup failed: HTTP ${res.status} ${body.message ?? ''}`.trim());
     }
-    return body.data.quota;
+    return Math.round(body.data.balance * this.quotaPerUsd);
   }
 
-  private async adjust(accountId: string, mode: 'add' | 'subtract', amount: number): Promise<WalletOutcome> {
-    if (amount <= 0) return { kind: 'applied' };
+  /** One attempt. `applied` also covers an idempotent replay of an earlier success. */
+  private async attempt(accountId: string, operation: 'add' | 'subtract', amount: number, key: string, note: string): Promise<WalletOutcome | { kind: 'network'; reason: string; maybeDelivered: boolean }> {
     let res: Response;
     try {
-      res = await fetch(`${this.base}/api/user/manage`, {
-        method: 'POST', headers: this.headers(), signal: AbortSignal.timeout(this.timeoutMs),
-        body: JSON.stringify({ id: Number(accountId), action: 'add_quota', mode, value: amount }),
+      res = await fetch(`${this.base}${Sub2ApiWallet.userPath(accountId)}/balance`, {
+        method: 'POST', headers: this.headers({ 'idempotency-key': key }), signal: AbortSignal.timeout(this.timeoutMs),
+        body: JSON.stringify({ balance: Number((amount / this.quotaPerUsd).toFixed(8)), operation, notes: note }),
       });
     } catch (err) {
-      const reason = `network: ${(err as Error).name}`;
-      return networkErrorMayHaveBeenDelivered(err) ? { kind: 'unknown', reason } : { kind: 'failed', reason };
+      return { kind: 'network', reason: `network: ${(err as Error).name}`, maybeDelivered: networkErrorMayHaveBeenDelivered(err) };
     }
-    let body: { success?: boolean; message?: string } = {};
+    let body: { code?: number | string; message?: string } = {};
     try { body = await res.json() as typeof body; } catch { /* non-JSON */ }
-    if (res.ok && body.success) return { kind: 'applied' };
-    if (res.status >= 500) return { kind: 'unknown', reason: `HTTP ${res.status}` };
+    if (res.ok && body.code === 0) return { kind: 'applied' };
+    // 409 = a call with the same key is still running or just failed: not known to be applied.
+    if (res.status >= 500 || res.status === 409) return { kind: 'unknown', reason: `HTTP ${res.status}` };
     return { kind: 'failed', reason: `HTTP ${res.status} ${body.message ?? ''}`.trim() };
   }
 
-  async debit(accountId: string, amount: number): Promise<WalletOutcome> {
-    // New API's subtract does not refuse to go negative, so check first. Two
-    // concurrent holds for the same customer can both pass this check; the
-    // overdraft is bounded by one task's hold and shows up in reconciliation.
-    // A production version should serialize holds per account.
+  private async adjust(accountId: string, operation: 'add' | 'subtract', amount: number, note: string): Promise<WalletOutcome> {
+    if (amount <= 0) return { kind: 'applied' };
+    const key = randomUUID();
+    let out = await this.attempt(accountId, operation, amount, key, note);
+    if (out.kind === 'network' && out.maybeDelivered) {
+      // The answer was lost. Ask again with the SAME key: if the first call was applied, sub2api
+      // replays its success; if it was not, this call applies it once. Never a double move.
+      if (this.retryDelayMs > 0) await new Promise((r) => setTimeout(r, this.retryDelayMs));
+      out = await this.attempt(accountId, operation, amount, key, note);
+    }
+    if (out.kind === 'network') return out.maybeDelivered ? { kind: 'unknown', reason: out.reason } : { kind: 'failed', reason: out.reason };
+    return out;
+  }
+
+  async debit(accountId: string, amount: number, note = 'rainbow-tv debit'): Promise<WalletOutcome> {
     let balance: number;
     try { balance = await this.balance(accountId); } catch (err) { return { kind: 'failed', reason: (err as Error).message }; }
     if (balance < amount) return { kind: 'insufficient', balance };
-    return this.adjust(accountId, 'subtract', amount);
+    const out = await this.adjust(accountId, 'subtract', amount, note);
+    // sub2api refuses a subtract that would go below zero (a concurrent spend got there first),
+    // but answers HTTP 500 "internal error" for it. Read the balance again to tell the two apart.
+    if (out.kind === 'unknown' && /^HTTP 500\b/.test(out.reason)) {
+      try {
+        const now = await this.balance(accountId);
+        if (now < amount) return { kind: 'insufficient', balance: now };
+      } catch { /* keep "unknown" */ }
+    }
+    return out;
   }
 
-  async credit(accountId: string, amount: number): Promise<WalletOutcome> {
-    return this.adjust(accountId, 'add', amount);
+  async credit(accountId: string, amount: number, note = 'rainbow-tv credit'): Promise<WalletOutcome> {
+    return this.adjust(accountId, 'add', amount, note);
   }
 }

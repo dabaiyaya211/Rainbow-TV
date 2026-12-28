@@ -31,7 +31,7 @@ export interface CatalogModel {
   hidden: boolean;
   /** Set when this supplier model id is an old name for another model; implies hidden. */
   aliasOf?: string;
-  /** Customer price in New API quota units per second (integer). */
+  /** Customer price in quota units per second (integer). */
   priceQuotaPerSecond: number;
   priceUsdPerSecond: number;
   /** Our purchase cost, micro-USD per second (integer). Internal only. */

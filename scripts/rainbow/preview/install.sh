@@ -12,8 +12,6 @@ REPO_URL="${PREVIEW_REPO_URL:-https://github.com/dabaiyaya211/Rainbow-TV}"
 WIN_USER="${WIN_USER:-$(id -un)}"
 WIN_DIR="/mnt/c/Users/$WIN_USER/RainbowTV-Preview"
 DISTRO="${WSL_DISTRO_NAME:-Ubuntu}"
-NEWAPI_VERSION=v1.0.0-rc.53
-NEWAPI_SHA256=d44f4b89220c9f42363aa763dc085fa381b0fd59938ab0488be6c7a76d534d15
 if (echo > /dev/tcp/127.0.0.1/7897) 2>/dev/null; then export https_proxy=http://127.0.0.1:7897; fi
 
 command -v node >/dev/null || { echo "node (>=22.19) not found on PATH"; exit 1; }
@@ -23,12 +21,14 @@ ln -sfn "$(dirname "$(readlink -f "$(command -v node)")")" "$BASE/nodebin"
 export PATH="$BASE/nodebin:$PATH"
 [[ -d "$BASE/app/.git" ]] || git clone --depth 1 --branch main "$REPO_URL" "$BASE/app"
 (cd "$BASE/app" && npm ci --include=optional --ignore-scripts > "$BASE/logs/npm-ci.log" 2>&1)
-NA="$BASE/testenv/bin/new-api-$NEWAPI_VERSION"
-if [[ ! -f "$NA" ]]; then
-  curl -fsSL -o "$NA.part" "https://github.com/QuantumNous/new-api/releases/download/$NEWAPI_VERSION/new-api-$NEWAPI_VERSION"
-  chmod +x "$NA.part"; mv "$NA.part" "$NA"
+# The test backend (sub2api) needs PostgreSQL and Redis; cloud/sub2api/start-local.sh downloads sub2api itself.
+have_pg() { command -v pg_ctl >/dev/null || ls /usr/lib/postgresql/*/bin/pg_ctl >/dev/null 2>&1; }
+if ! have_pg || ! command -v redis-server >/dev/null; then
+  echo "PostgreSQL and Redis are needed for the test backend. Install them once, then run this script again:"
+  echo "  sudo apt install postgresql redis-server"
+  echo "  sudo systemctl disable --now postgresql redis-server   # optional: the preview runs its own private copies"
+  exit 1
 fi
-echo "$NEWAPI_SHA256  $NA" | sha256sum -c --quiet -
 for f in run-server.sh run-backend.sh supervisor.sh update.sh write-info.sh preview-server.ts; do install -m 755 "$SRC/$f" "$BASE/bin/$f"; done
 "$BASE/bin/update.sh" --force
 

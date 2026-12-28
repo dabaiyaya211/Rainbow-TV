@@ -49,7 +49,7 @@ export async function startFakeRainbow(opts: FakeRainbowOptions = {}) {
     validTokens: new Set<string>([token]),
     /** Login answer to force: 'verification' (403), 'unavailable' (503), 'junk' (201 without a token). */
     loginMode: undefined as undefined | 'verification' | 'unavailable' | 'junk',
-    logins: [] as Array<{ username: string; password: string }>,
+    logins: [] as Array<{ email: string; password: string }>,
     /** Redeem codes the fake knows: code -> 'ok' (adds $13.89 once) or the error code to answer with. */
     redeemCodes: new Map<string, string>(),
     redeemCalls: [] as string[],
@@ -74,12 +74,12 @@ export async function startFakeRainbow(opts: FakeRainbowOptions = {}) {
       res.end(JSON.stringify(body));
     };
     if (req.method === 'POST' && url.pathname === '/api/session') {
-      const body = JSON.parse((await readBody(req)).toString('utf8') || '{}') as { username?: string; password?: string };
-      state.logins.push({ username: String(body.username), password: String(body.password) });
+      const body = JSON.parse((await readBody(req)).toString('utf8') || '{}') as { email?: string; password?: string };
+      state.logins.push({ email: String(body.email), password: String(body.password) });
       if (state.loginMode === 'unavailable') return json(503, { error: { code: 'login_unavailable', message: 'down' } });
       if (state.loginMode === 'verification') return json(403, { error: { code: 'login_verification_required', message: '2fa' } });
       if (state.loginMode === 'junk') return json(201, { ok: true });
-      if (body.username !== 'amy' || body.password !== 'correct-password') {
+      if (body.email !== 'amy@example.com' || body.password !== 'correct-password') {
         return json(401, { error: { code: 'invalid_credentials', message: 'bad' } });
       }
       const issued = `rtv_login_${state.logins.length}`;

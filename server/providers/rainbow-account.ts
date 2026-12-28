@@ -267,12 +267,12 @@ async function revokeToken(cfg: RainbowConfig, token: string) {
 }
 
 /**
- * Sign in with a Rainbow account name and password: POST /api/session (API v1 §1).
+ * Sign in with a Rainbow account e-mail address and password: POST /api/session (API v1 §1).
  * The password is sent once to the backend and never stored or logged; only the returned
  * session token is kept (encrypted in the desktop app).
  */
-export async function signInRainbowWithPassword(username: string, password: string): Promise<AccountStatus> {
-  const name = typeof username === 'string' ? username.trim() : '';
+export async function signInRainbowWithPassword(email: string, password: string): Promise<AccountStatus> {
+  const name = typeof email === 'string' ? email.trim() : '';
   if (!name || typeof password !== 'string' || !password) {
     throw new RainbowLoginError('invalid_request', 400, LOGIN_MESSAGES.invalid_request);
   }
@@ -282,7 +282,7 @@ export async function signInRainbowWithPassword(username: string, password: stri
     res = await rainbowFetch(cfg.apiUrl + '/api/session', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ username: name, password }),
+      body: JSON.stringify({ email: name, password }),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
   } catch {
