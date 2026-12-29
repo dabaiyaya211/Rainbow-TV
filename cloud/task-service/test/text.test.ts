@@ -163,6 +163,28 @@ describe('text AI', () => {
     } finally { await env.stop(); }
   });
 
+  test('stream ending without a usage chunk releases the hold and charges nothing', async () => {
+    const env = await startTextEnv(mock, {}, 10);
+    (mock as any).omitStreamUsage = true;
+    try {
+      const b0 = (await env.call('GET', '/api/account')).body.balance_quota;
+      const res = await fetch(env.app.url + '/api/text/chat', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${env.cfg.serviceKey}`, 'x-rainbow-account': ACCOUNT, 'content-type': 'application/json' },
+        body: JSON.stringify({ client_request_id: 'nu1', stream: true, messages: [{ role: 'user', content: 'no usage' }] }),
+      });
+      assert.equal(res.status, 200);
+      await res.text();
+      await new Promise((r) => setTimeout(r, 100));
+      const b1 = (await env.call('GET', '/api/account')).body.balance_quota;
+      assert.equal(b1, b0, 'hold released, nothing charged');
+      const list = await env.call('GET', '/api/text/requests');
+      const row = list.body.data.find((x: any) => x.client_request_id === 'nu1');
+      assert.equal(row.status, 'succeeded');
+      assert.equal(env.app.store.getTextRequest(row.id)!.error_code, 'usage_missing');
+    } finally { (mock as any).omitStreamUsage = false; await env.stop(); }
+  });
+
   test('unknown model -> 400', async () => {
     const env = await startTextEnv(mock);
     try {

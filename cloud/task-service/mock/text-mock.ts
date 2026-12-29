@@ -13,6 +13,8 @@ export interface TextMockOptions {
   hangMs?: number;
   /** Never respond (until aborted). */
   hangForever?: boolean;
+  /** Streams end without a usage chunk. */
+  omitStreamUsage?: boolean;
 }
 
 export interface TextMock {
@@ -88,7 +90,7 @@ export async function startTextMock(opts: TextMockOptions = {}): Promise<TextMoc
       };
       chunk({ role: 'assistant' });
       chunk({ content: 'mock' });
-      chunk({ content: ' reply' }, 'stop', true);
+      chunk({ content: ' reply' }, 'stop', !(opts.omitStreamUsage || (mock as any).omitStreamUsage));
       res.write('data: [DONE]\n\n');
       res.end();
       return;

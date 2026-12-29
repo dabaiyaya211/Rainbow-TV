@@ -409,6 +409,8 @@ export class TextService {
       await this.settle(id, accountId, tier, promptTokens, completionTokens, 'succeeded', null);
     };
 
+    // `this` inside the ReadableStream source methods is the source object, not the service.
+    const self = this;
     const stream = new ReadableStream<Uint8Array>({
       async start(controller) {
         const reader = upstream.getReader();
@@ -436,7 +438,7 @@ export class TextService {
         } catch (err) {
           // Client disconnected or upstream broke mid-stream: we cannot tell if it finished.
           hasNeedsReview = true;
-          this.store.updateTextRequest(id, { status: 'needs_review', error_code: 'stream_interrupted', error_message: (err as Error).message });
+          self.store.updateTextRequest(id, { status: 'needs_review', error_code: 'stream_interrupted', error_message: (err as Error).message });
           return;
         } finally {
           clearTimeout(timer);
@@ -448,8 +450,8 @@ export class TextService {
           else {
             // No usage reported: charge nothing, release the whole hold.
             settled = true;
-            this.store.updateTextRequest(id, { status: 'succeeded', error_code: 'usage_missing', completed_at: Date.now() });
-            await this.releaseHold(id, accountId, 'stream ended without usage');
+            self.store.updateTextRequest(id, { status: 'succeeded', error_code: 'usage_missing', completed_at: Date.now() });
+            await self.releaseHold(id, accountId, 'stream ended without usage');
           }
         }
       },
