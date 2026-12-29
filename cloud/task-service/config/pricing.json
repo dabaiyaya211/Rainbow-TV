@@ -71,5 +71,33 @@
     "tokenfree": {
       "failure_billing": "refund_all"
     }
+  },
+  "text": {
+    "_comment": "Text AI (chat completions) sold through POST /api/text/chat. gift_usd: one-time gift per account, granted lazily on first text use, never resets. Per tier: upstream_model is the model id sent to sub2api (empty = tier hidden); prices are USD per 1M tokens charged to the customer; cost_* is what we pay upstream (internal); max_output_tokens caps completion length and drives the wallet hold estimate. Edits hot-reload.",
+    "gift_usd": 2,
+    "default_markup": 1.5,
+    "default_max_output_tokens": 4096,
+    "models": {
+      "default_tier": "default",
+      "pro_tier": "pro",
+      "tiers": {
+        "default": {
+          "upstream_model": "deepseek-v4.1-flash",
+          "display_name": "DeepSeek V4.1 Flash",
+          "price_usd_per_1m_input_tokens": 0.3,
+          "price_usd_per_1m_output_tokens": 1.2,
+          "cost_usd_per_1m_input_tokens": 0.2,
+          "cost_usd_per_1m_output_tokens": 0.8,
+          "max_output_tokens": 8192
+        },
+        "pro": {
+          "upstream_model": "",
+          "display_name": "GPT",
+          "price_usd_per_1m_input_tokens": 0,
+          "price_usd_per_1m_output_tokens": 0,
+          "max_output_tokens": 8192
+        }
+      }
+    }
   }
 }

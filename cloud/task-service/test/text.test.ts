@@ -1,0 +1,173 @@
+// Text AI tests: gift quota, wallet hold/capture/release, streaming, idempotency.
+// Uses a simulated OpenAI-compatible upstream; no network, no real money.
+import assert from 'node:assert/strict';
+import { after, before, describe, test } from 'node:test';
+import { startTextMock, type TextMock } from '../mock/text-mock.ts';
+import { ACCOUNT, QUOTA_PER_USD, startEnv, testConfig, type Env } from './helpers.ts';
+import { startApp, type App } from '../src/server.ts';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { loadPricing, type Config } from '../src/config.ts';
+import { LocalWallet } from '../src/wallet.ts';
+import { Store } from '../src/db.ts';
+
+const Q = QUOTA_PER_USD; // 500_000 quota = $1
+
+function textConfig(dataDir: string, upstreamUrl: string, upstreamKey: string, over: Partial<Config> = {}): Config {
+  const cfg = testConfig(dataDir, over);
+  cfg.text = { enabled: true, upstream_url: upstreamUrl, upstream_key: upstreamKey, timeoutMs: 5_000 } as Config['text'];
+  // pricing.json already has the text section; ensure gift_usd = 2 and a pro tier unconfigured.
+  return cfg;
+}
+
+async function startTextEnv(mock: TextMock, over: Partial<Config> = {}, balanceUsd = 10) {
+  const dataDir = mkdtempSync(join(tmpdir(), 'rtv-text-'));
+  const cfg = textConfig(dataDir, mock.url, 'mock-text-key', over);
+  const app = await startApp(cfg);
+  if (app.wallet instanceof LocalWallet) app.wallet.setBalance(ACCOUNT, Math.round(balanceUsd * Q));
+  const env = {
+    app, cfg, dataDir,
+    async call(method: string, path: string, body?: unknown, account = ACCOUNT) {
+      const res = await fetch(app.url + path, {
+        method,
+        headers: { authorization: `Bearer ${cfg.serviceKey}`, 'x-rainbow-account': account, 'content-type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      const ct = res.headers.get('content-type') ?? '';
+      return { status: res.status, body: ct.includes('json') ? await res.json() : Buffer.from(await res.arrayBuffer()) };
+    },
+    async stop() { await app.stop(); rmSync(dataDir, { recursive: true, force: true }); },
+  };
+  return env;
+}
+
+describe('text AI', () => {
+  let mock: TextMock;
+  before(async () => { mock = await startTextMock({ apiKey: 'mock-text-key' }); });
+  after(async () => { await mock.close(); });
+
+  test('models endpoint lists default tier; pro hidden when unconfigured', async () => {
+    const env = await startTextEnv(mock);
+    try {
+      const r = await env.call('GET', '/api/text/models');
+      assert.equal(r.status, 200);
+      assert.equal(r.body.enabled, true);
+      const ids = r.body.data.map((m: any) => m.id);
+      assert.deepEqual(ids, ['default']); // pro has no upstream_model in pricing.json
+      assert.equal(r.body.data[0].upstream_model, 'deepseek-v4.1-flash');
+    } finally { await env.stop(); }
+  });
+
+  test('gift granted once on first use; charge splits gift then wallet', async () => {
+    const env = await startTextEnv(mock, {}, 10);
+    try {
+      const b0 = (await env.call('GET', '/api/account')).body;
+      assert.equal(b0.gift.granted_quota, 0); // not granted until first text use
+      assert.equal(b0.balance_quota, 10 * Q);
+
+      const r = await env.call('POST', '/api/text/chat', {
+        client_request_id: 't1', model: 'default',
+        messages: [{ role: 'user', content: 'hi' }], max_tokens: 64,
+      });
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      assert.equal(r.body.rainbow.tier, 'default');
+      assert.ok(r.body.rainbow.charge_quota > 0);
+
+      const acc = (await env.call('GET', '/api/account')).body;
+      assert.equal(acc.gift.granted_quota, 2 * Q); // $2 gift
+      assert.ok(acc.gift.remaining_quota < 2 * Q, 'gift was consumed');
+      assert.ok(acc.gift.remaining_quota >= 0);
+      // Wallet only paid the part above the gift (or nothing if gift covered it).
+      const expectedWallet = Math.max(0, r.body.rainbow.charge_quota - (2 * Q - acc.gift.remaining_quota));
+      assert.equal(acc.balance_quota, 10 * Q - expectedWallet);
+
+      // Second call does not re-grant.
+      await env.call('POST', '/api/text/chat', { client_request_id: 't2', messages: [{ role: 'user', content: 'again' }] });
+      const acc2 = (await env.call('GET', '/api/account')).body;
+      assert.equal(acc2.gift.granted_quota, 2 * Q);
+    } finally { await env.stop(); }
+  });
+
+  test('idempotent replay: same client_request_id returns same request, no double charge', async () => {
+    const env = await startTextEnv(mock);
+    try {
+      const before = mock.stats.chatRequests;
+      const body = { client_request_id: 'idem-1', messages: [{ role: 'user', content: 'hello' }] };
+      const r1 = await env.call('POST', '/api/text/chat', body);
+      const r2 = await env.call('POST', '/api/text/chat', body);
+      assert.equal(r1.status, 200);
+      assert.equal(r2.status, 200);
+      assert.equal(r2.body.idempotent_replay, true);
+      assert.equal(r2.body.id, r1.body.id);
+      // Upstream saw exactly one call.
+      assert.equal(mock.stats.chatRequests, before + 1);
+      const list = await env.call('GET', '/api/text/requests');
+      assert.equal(list.body.data.filter((x: any) => x.client_request_id === 'idem-1').length, 1);
+    } finally { await env.stop(); }
+  });
+
+  test('insufficient balance -> 402, nothing charged upstream', async () => {
+    const env = await startTextEnv(mock, {}, 0); // empty wallet
+    try {
+      // First request succeeds entirely on the $2 gift even with an empty wallet.
+      const r = await env.call('POST', '/api/text/chat', { messages: [{ role: 'user', content: 'hi' }] });
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      // Drain gift artificially, then a new request cannot be held -> 402.
+      env.app.store.db.prepare('UPDATE gift_grants SET remaining_quota = 0').run();
+      const before = mock.stats.chatRequests;
+      const r2 = await env.call('POST', '/api/text/chat', { messages: [{ role: 'user', content: 'more' }] });
+      assert.equal(r2.status, 402);
+      assert.equal(r2.body.error.code, 'insufficient_balance');
+      assert.equal(mock.stats.chatRequests, before, 'upstream not called when hold fails');
+    } finally { await env.stop(); }
+  });
+
+  test('upstream failure releases the whole hold (wallet refunded)', async () => {
+    mock.pushFailure({ status: 500, body: { error: { message: 'boom' } } });
+    const env = await startTextEnv(mock, {}, 10);
+    try {
+      const b0 = (await env.call('GET', '/api/account')).body.balance_quota;
+      const r = await env.call('POST', '/api/text/chat', { messages: [{ role: 'user', content: 'hi' }] });
+      assert.equal(r.status, 502);
+      const b1 = (await env.call('GET', '/api/account')).body.balance_quota;
+      assert.equal(b1, b0, 'hold fully released after upstream 500');
+      const req = await env.call('GET', `/api/text/requests/${r.body.request_id ?? ''}`).catch(() => null);
+      // request_id is in error body only sometimes; check list
+      const list = await env.call('GET', '/api/text/requests');
+      const last = list.body.data[0];
+      assert.equal(last.status, 'failed');
+    } finally { await env.stop(); }
+  });
+
+  test('streaming request settles with usage from the stream', async () => {
+    const env = await startTextEnv(mock, {}, 10);
+    try {
+      const res = await fetch(env.app.url + '/api/text/chat', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${env.cfg.serviceKey}`, 'x-rainbow-account': ACCOUNT, 'content-type': 'application/json' },
+        body: JSON.stringify({ client_request_id: 's1', stream: true, messages: [{ role: 'user', content: 'stream please' }] }),
+      });
+      assert.equal(res.status, 200);
+      const text = await res.text();
+      assert.ok(text.includes('mock'), 'SSE content received');
+      assert.ok(text.includes('[DONE]'));
+      // give settlement a tick
+      await new Promise((r) => setTimeout(r, 50));
+      const list = await env.call('GET', '/api/text/requests');
+      const row = list.body.data.find((x: any) => x.client_request_id === 's1');
+      assert.equal(row.status, 'succeeded');
+      assert.ok(row.prompt_tokens > 0);
+      assert.ok(row.completion_tokens > 0);
+      assert.ok(row.charge_quota >= 0);
+    } finally { await env.stop(); }
+  });
+
+  test('unknown model -> 400', async () => {
+    const env = await startTextEnv(mock);
+    try {
+      const r = await env.call('POST', '/api/text/chat', { model: 'nope', messages: [{ role: 'user', content: 'x' }] });
+      assert.equal(r.status, 400);
+    } finally { await env.stop(); }
+  });
+});

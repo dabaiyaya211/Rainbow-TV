@@ -73,6 +73,7 @@ import type {
   UserSettingsConfig,
 } from '../../shared/types.ts';
 import { rainbowModeEnabled } from '../../shared/rainbow-config.ts';
+import { generateRainbowText, isRainbowAccountEnabled } from './rainbow-account.ts';
 // Rainbow M10: the customer's own Jimeng account, through the official `dreamina-canvas` tool (see docs/rainbow/M10.md).
 import { JIMENG_COPY, JIMENG_PROVIDER_ID, JimengError, isJimengModelId } from '../../shared/jimeng.ts';
 import { generateJimengImage, generateJimengVideo, getJimengStatusCached, listJimengModels } from './jimeng-cli.ts';
@@ -2710,6 +2711,17 @@ export class ProviderService {
     const scope = await this.getOpenDesignScopeOptions();
     const enabled = (await this.listProviders()).some(p => p.enabled && p.kind === 'opendesign-account');
     if (!enabled) throw new Error('请先在设置中启用 OpenDesign。');
+    if (isRainbowAccountEnabled()) {
+      const rainbowModel = opts.model?.startsWith('opendesign:') ? opts.model.slice('opendesign:'.length) : opts.model;
+      const res = await generateRainbowText({
+        model: rainbowModel,
+        messages: opts.messages as unknown as Array<Record<string, unknown>>,
+        temperature: opts.temperature,
+        maxTokens: opts.maxTokens,
+        signal: opts.signal,
+      });
+      return { content: res.content, ...(res.reasoning ? { reasoning: res.reasoning } : {}), toolCalls: [], ...(res.finishReason ? { finishReason: res.finishReason } : {}), usage: res.usage };
+    }
     return generateOpenDesignText({ ...opts, ...scope });
   }
 
@@ -2718,6 +2730,21 @@ export class ProviderService {
     const scope = await this.getOpenDesignScopeOptions();
     const enabled = (await this.listProviders()).some(p => p.enabled && p.kind === 'opendesign-account');
     if (!enabled) throw new Error('OpenDesign is disabled');
+    if (isRainbowAccountEnabled()) {
+      const res = await generateRainbowText({
+        model: 'default',
+        signal,
+        temperature: 0.1, maxTokens: 2500, responseFormat: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: system },
+          { role: 'user', content: [
+            { type: 'text', text: prompt },
+            ...images.map(url => ({ type: 'image_url' as const, image_url: { url } })),
+          ] },
+        ] as unknown as Array<Record<string, unknown>>,
+      });
+      return res.content ?? '';
+    }
     const catalog = await listOpenDesignTextModels(false, signal, scope);
     const model = ['opendesign:deepseek-v4.1-flash-1214', 'opendesign:deepseek-v4.1-flash']
       .find(id => catalog.some(m => m.id === id && isModelAvailable(m)));
@@ -2842,6 +2869,31 @@ export class ProviderService {
     }
 
     if (provider.kind === 'opendesign-account') {
+      // Rainbow mode: text goes through our own backend (sub2api gateway + gift/balance billing).
+      if (isRainbowAccountEnabled()) {
+        const rainbowModel = model.id.startsWith('opendesign:') ? model.id.slice('opendesign:'.length) : model.id;
+        const res = await generateRainbowText({
+          model: rainbowModel,
+          messages: req.messages as unknown as Array<Record<string, unknown>>,
+          temperature: req.temperature,
+          maxTokens: req.maxTokens,
+          stream: req.stream,
+          responseFormat: req.responseFormat,
+          tools: req.tools as unknown[] | undefined,
+          onDelta: req.onDelta,
+          signal: req.signal,
+        });
+        return {
+          content: res.content,
+          ...(res.reasoning ? { reasoning: res.reasoning } : {}),
+          toolCalls: (res.toolCalls ?? []) as never[],
+          ...(res.finishReason ? { finishReason: res.finishReason } : {}),
+          ...(res.usage ? { usage: res.usage } : {}),
+          modelId: model.id,
+          providerId: provider.id,
+          estimatedCostUsd: 0,
+        };
+      }
       const scope = await this.getOpenDesignScopeOptions();
       const res = await generateOpenDesignText({ ...req, model: model.id, ...scope });
       return {

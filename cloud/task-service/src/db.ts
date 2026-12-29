@@ -95,6 +95,56 @@ export interface LedgerRow {
   updated_at: number;
 }
 
+export interface GiftGrantRow {
+  account_id: string;
+  amount_quota: number;
+  remaining_quota: number;
+  granted_at: number;
+  note: string | null;
+}
+
+export type TextRequestStatus =
+  | 'created'      // row exists, nothing charged yet
+  | 'calling'      // wallet hold applied (if needed), upstream request in flight
+  | 'succeeded'
+  | 'failed'       // upstream failed or was rejected; holds released
+  | 'needs_review';// outcome unknown (timeout mid-stream etc.); operator decides
+
+export interface TextRequestRow {
+  id: string;
+  account_id: string;
+  client_request_id: string;
+  request_hash: string;
+  tier: string;
+  upstream_model: string;
+  request_json: string;
+  status: TextRequestStatus;
+  prompt_tokens: number | null;
+  completion_tokens: number | null;
+  charge_quota: number | null;
+  gift_quota: number | null;
+  wallet_quota: number | null;
+  hold_quota: number;
+  wallet_status: WalletStatus;
+  error_code: string | null;
+  error_message: string | null;
+  created_at: number;
+  completed_at: number | null;
+}
+
+export interface TextLedgerRow {
+  id: number;
+  request_id: string;
+  account_id: string;
+  /** 'gift' = consumed gift quota (no wallet movement), others mirror LedgerType. */
+  type: LedgerType | 'gift';
+  amount_quota: number;
+  cost_usd_micros: number;
+  wallet_status: WalletStatus;
+  note: string | null;
+  created_at: number;
+}
+
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS tasks (
   id TEXT PRIMARY KEY,
@@ -260,6 +310,54 @@ CREATE TABLE IF NOT EXISTS local_wallets (
   account_id TEXT PRIMARY KEY,
   balance_quota INTEGER NOT NULL
 );
+
+-- One-time sign-up gift for text AI: one row per account, created lazily on first text use.
+CREATE TABLE IF NOT EXISTS gift_grants (
+  account_id TEXT PRIMARY KEY,
+  amount_quota INTEGER NOT NULL,
+  remaining_quota INTEGER NOT NULL,
+  granted_at INTEGER NOT NULL,
+  note TEXT
+);
+
+-- Text AI chat requests: the metering + billing record for POST /api/text/chat.
+CREATE TABLE IF NOT EXISTS text_requests (
+  id TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL,
+  client_request_id TEXT NOT NULL,
+  request_hash TEXT NOT NULL,
+  tier TEXT NOT NULL,
+  upstream_model TEXT NOT NULL,
+  request_json TEXT NOT NULL,
+  status TEXT NOT NULL,
+  prompt_tokens INTEGER,
+  completion_tokens INTEGER,
+  charge_quota INTEGER,
+  gift_quota INTEGER,
+  wallet_quota INTEGER,
+  hold_quota INTEGER NOT NULL DEFAULT 0,
+  wallet_status TEXT NOT NULL DEFAULT 'none',
+  error_code TEXT,
+  error_message TEXT,
+  created_at INTEGER NOT NULL,
+  completed_at INTEGER
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_text_requests_crid ON text_requests(account_id, client_request_id);
+CREATE INDEX IF NOT EXISTS idx_text_requests_account ON text_requests(account_id, id);
+
+-- Text billing audit rows (hold / capture / release / gift), parallel to the video ledger.
+CREATE TABLE IF NOT EXISTS text_ledger (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  request_id TEXT NOT NULL REFERENCES text_requests(id),
+  account_id TEXT NOT NULL,
+  type TEXT NOT NULL,
+  amount_quota INTEGER NOT NULL,
+  cost_usd_micros INTEGER NOT NULL DEFAULT 0,
+  wallet_status TEXT NOT NULL DEFAULT 'none',
+  note TEXT,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_text_ledger_request ON text_ledger(request_id, id);
 `;
 
 export class Store {
@@ -422,6 +520,70 @@ export class Store {
   }
   allLedger(): LedgerRow[] {
     return this.db.prepare('SELECT * FROM ledger ORDER BY id').all() as unknown as LedgerRow[];
+  }
+
+  // ---------- gift grants ----------
+  getGiftGrant(accountId: string): GiftGrantRow | undefined {
+    return this.db.prepare('SELECT * FROM gift_grants WHERE account_id = ?').get(accountId) as unknown as GiftGrantRow | undefined;
+  }
+  /** Insert the grant only if absent; returns the row (existing or new). Idempotent. */
+  ensureGiftGrant(accountId: string, amountQuota: number, note?: string): GiftGrantRow {
+    this.db.prepare('INSERT OR IGNORE INTO gift_grants (account_id, amount_quota, remaining_quota, granted_at, note) VALUES (?,?,?,?,?)')
+      .run(accountId, amountQuota, amountQuota, Date.now(), note ?? null);
+    return this.getGiftGrant(accountId)!;
+  }
+  /** Atomically take `quota` from the remaining gift; returns the amount actually taken (0 if none left). */
+  takeGift(accountId: string, quota: number): number {
+    const take = Math.max(0, Math.floor(quota));
+    if (take === 0) return 0;
+    const r = this.db.prepare('UPDATE gift_grants SET remaining_quota = remaining_quota - ? WHERE account_id = ? AND remaining_quota >= ?')
+      .run(take, accountId, take);
+    return Number(r.changes) === 1 ? take : 0;
+  }
+  addGift(accountId: string, quota: number): void {
+    this.db.prepare('INSERT INTO gift_grants (account_id, amount_quota, remaining_quota, granted_at, note) VALUES (?,?,?,?,?) ON CONFLICT(account_id) DO UPDATE SET remaining_quota = remaining_quota + excluded.remaining_quota, amount_quota = amount_quota + excluded.amount_quota')
+      .run(accountId, quota, quota, Date.now(), 'admin top-up');
+  }
+
+  // ---------- text requests ----------
+  insertTextRequest(r: TextRequestRow): void {
+    this.db.prepare(`INSERT INTO text_requests (id, account_id, client_request_id, request_hash, tier, upstream_model, request_json, status, hold_quota, created_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?)`)
+      .run(r.id, r.account_id, r.client_request_id, r.request_hash, r.tier, r.upstream_model, r.request_json, r.status, r.hold_quota, r.created_at);
+  }
+  getTextRequest(id: string): TextRequestRow | undefined {
+    return this.db.prepare('SELECT * FROM text_requests WHERE id = ?').get(id) as unknown as TextRequestRow | undefined;
+  }
+  findTextByClientRequest(accountId: string, clientRequestId: string): TextRequestRow | undefined {
+    return this.db.prepare('SELECT * FROM text_requests WHERE account_id = ? AND client_request_id = ?').get(accountId, clientRequestId) as unknown as TextRequestRow | undefined;
+  }
+  updateTextRequest(id: string, patch: Partial<TextRequestRow>): void {
+    const keys = Object.keys(patch).filter((k) => k !== 'id');
+    if (!keys.length) return;
+    this.db.prepare(`UPDATE text_requests SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`)
+      .run(...keys.map((k) => (patch as Record<string, unknown>)[k] as never), id);
+  }
+  listTextRequests(accountId: string, limit = 50): TextRequestRow[] {
+    return this.db.prepare('SELECT * FROM text_requests WHERE account_id = ? ORDER BY created_at DESC LIMIT ?').all(accountId, limit) as unknown as TextRequestRow[];
+  }
+
+  addTextLedger(r: Omit<TextLedgerRow, 'id' | 'created_at'>): number {
+    const res = this.db.prepare('INSERT INTO text_ledger (request_id, account_id, type, amount_quota, cost_usd_micros, wallet_status, note, created_at) VALUES (?,?,?,?,?,?,?,?)')
+      .run(r.request_id, r.account_id, r.type, r.amount_quota, r.cost_usd_micros, r.wallet_status, r.note, Date.now());
+    return Number(res.lastInsertRowid);
+  }
+  textLedgerFor(requestId: string): TextLedgerRow[] {
+    return this.db.prepare('SELECT * FROM text_ledger WHERE request_id = ? ORDER BY id').all(requestId) as unknown as TextLedgerRow[];
+  }
+  setTextLedgerWallet(id: number, status: WalletStatus, error?: string | null): void {
+    this.db.prepare('UPDATE text_ledger SET wallet_status = ?, note = COALESCE(?, note) WHERE id = ?').run(status, error ?? null, id);
+  }
+  getTextLedger(id: number): TextLedgerRow | undefined {
+    return this.db.prepare('SELECT * FROM text_ledger WHERE id = ?').get(id) as unknown as TextLedgerRow | undefined;
+  }
+  /** Release ledger rows still pending for a text request. */
+  pendingTextReleases(requestId: string): TextLedgerRow[] {
+    return this.db.prepare(`SELECT * FROM text_ledger WHERE request_id = ? AND type = 'release' AND wallet_status IN ('pending','failed') ORDER BY id`).all(requestId) as unknown as TextLedgerRow[];
   }
 
   event(taskId: string, kind: string, detail?: unknown): void {

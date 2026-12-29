@@ -55,6 +55,9 @@ export async function startFakeRainbow(opts: FakeRainbowOptions = {}) {
     redeemCalls: [] as string[],
     /** Drop the connection before creating the task on the next N POSTs (request never arrived). */
     dropBeforeCreate: 0,
+    /** Text chat calls received (RAI-52). */
+    textChats: 0,
+    lastTextChat: undefined as Record<string, unknown> | undefined,
   };
   const models = [
     { id: 'tokenfree/muse-video-2.0', display_name: 'Muse Video 2.0', durations: { min: 1, max: 60 }, resolutions: ['720p'], qualities: ['standard'], inputs: ['reference_images', 'input_reference', 'last_frame'],
@@ -112,6 +115,36 @@ export async function startFakeRainbow(opts: FakeRainbowOptions = {}) {
     }
     if (req.method === 'GET' && url.pathname === '/api/models') {
       return json(200, { object: 'list', data: models.filter(m => !state.hidden.has(m.id)) });
+    }
+    // Text AI (RAI-52): model list + chat completions. Records calls so tests can prove wiring.
+    if (req.method === 'GET' && url.pathname === '/api/text/models') {
+      return json(200, {
+        object: 'list', enabled: true,
+        data: [
+          { id: 'default', tier: 'default', display_name: 'DeepSeek V4.1 Flash', upstream_model: 'deepseek-v4.1-flash',
+            price: { usd_per_1m_input_tokens: 0.3, usd_per_1m_output_tokens: 1.2 }, max_output_tokens: 8192 },
+        ],
+      });
+    }
+    if (req.method === 'POST' && url.pathname === '/api/text/chat') {
+      const body = JSON.parse((await readBody(req)).toString('utf8') || '{}') as Record<string, unknown>;
+      state.textChats = (state.textChats ?? 0) + 1;
+      state.lastTextChat = body;
+      if (body.stream === true) {
+        res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
+        const usage = { prompt_tokens: 12, completion_tokens: 8 };
+        res.write(`data: ${JSON.stringify({ id: 't1', object: 'chat.completion.chunk', model: 'deepseek-v4.1-flash', choices: [{ index: 0, delta: { role: 'assistant', content: '{"ok":true}' }, finish_reason: null }] })}\n\n`);
+        res.write(`data: ${JSON.stringify({ id: 't1', object: 'chat.completion.chunk', model: 'deepseek-v4.1-flash', choices: [{ index: 0, delta: {}, finish_reason: 'stop' }], usage })}\n\n`);
+        res.write('data: [DONE]\n\n');
+        res.end();
+        return;
+      }
+      return json(200, {
+        id: 'txt_fake', object: 'chat.completion', model: 'deepseek-v4.1-flash',
+        choices: [{ index: 0, message: { role: 'assistant', content: '{"story":"fake","scenes":[]}' }, finish_reason: 'stop' }],
+        usage: { prompt_tokens: 12, completion_tokens: 8 },
+        rainbow: { request_id: 'txt_fake', tier: 'default', usage: { prompt_tokens: 12, completion_tokens: 8 }, charge_quota: 1, gift_quota: 1, wallet_quota: 0 },
+      });
     }
     if (req.method === 'POST' && url.pathname === '/api/assets') {
       const bytes = await readBody(req);

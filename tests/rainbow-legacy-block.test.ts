@@ -183,18 +183,15 @@ test('canvas "no model" reasons never say OpenDesign or offer to configure your 
 
 // RAI-35: the owner's screenshot. In Rainbow mode the text AI gateway is not connected; "start breakdown" must not
 // say "OpenDesign Link HTTP 401 … 请重新登录 OpenDesign" (the customer IS signed in) and must not contact any old service.
-test('short-drama breakdown in Rainbow mode says the feature is not open yet, in plain Chinese, without any old brand or outside call (RAI-35)', async t => {
+test('short-drama breakdown in Rainbow mode goes to the Rainbow text endpoint, never to an old brand service (RAI-35 / RAI-52)', async t => {
   const { studio, cloud, backend } = await setup(t, 'on', true);
-  const before = backend.state.requests.length;
   const res = await studio.app.request('/api/remake/adapt/analyze', {
     method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ storyText: '一个雨夜，旧友重逢，彼此都藏着一个秘密。'.repeat(4), title: 'RAI-35' }),
   });
-  const body = await res.json() as { error?: { code?: string; message?: string } | string; code?: string; message?: string };
-  const text = JSON.stringify(body);
-  assert.notEqual(res.status, 201, text);
+  const text = JSON.stringify(await res.json().catch(() => ({})));
   assert.doesNotMatch(text, /OpenDesign|OpenTV|Vela|HTTP 401|Sign in to/i, text);
-  assert.match(text, /内测期间暂未开放/, text);
   assert.deepEqual(cloud.hits, [], 'the old cloud is never called');
-  assert.equal(backend.state.requests.slice(before).some(r => /chat|completions|models\/text/i.test(String(r))), false, 'no text request is sent to the Rainbow backend either');
+  assert.ok(backend.state.requests.some(r => r === 'POST /api/text/chat'), 'the text request went to the Rainbow backend');
+  assert.ok(backend.state.textChats >= 1);
 });

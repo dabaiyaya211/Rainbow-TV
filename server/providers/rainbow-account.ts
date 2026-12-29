@@ -476,18 +476,33 @@ export async function listRainbowCatalog(forceRefresh = false, signal?: AbortSig
 export async function listRainbowModelsWithWarnings(forceRefresh = false, modality?: ModelModality) {
   const status = await getRainbowAccountStatus(false);
   if (!status.signedIn) return { models: [] as ModelDescriptor[], warnings: [] };
-  if (modality && modality !== 'video') return { models: [] as ModelDescriptor[], warnings: [] };
-  try {
-    return { models: (await listRainbowCatalog(forceRefresh)).map(toRainbowDescriptor), warnings: [] };
-  } catch (error) {
-    return {
-      models: [] as ModelDescriptor[],
-      warnings: [{
-        providerId: PROVIDER_ID, modality: 'video' as ModelModality, code: 'media_catalog_failed' as const,
+  const wantsVideo = !modality || modality === 'video';
+  const wantsText = !modality || modality === 'text';
+  const models: ModelDescriptor[] = [];
+  const warnings: { providerId: string; modality?: ModelModality; code: 'media_catalog_failed' | 'text_catalog_failed'; message: string }[] = [];
+
+  if (wantsVideo) {
+    try {
+      models.push(...(await listRainbowCatalog(forceRefresh)).map(toRainbowDescriptor));
+    } catch (error) {
+      warnings.push({
+        providerId: PROVIDER_ID, modality: 'video', code: 'media_catalog_failed',
         message: `Rainbow 模型列表加载失败：${error instanceof Error ? error.message : String(error)}`,
-      }],
-    };
+      });
+    }
   }
+  if (wantsText) {
+    try {
+      const { enabled, models: textModels } = await listRainbowTextModels(forceRefresh);
+      if (enabled) models.push(...textModels.map(toRainbowTextDescriptor));
+    } catch (error) {
+      warnings.push({
+        providerId: PROVIDER_ID, modality: 'text', code: 'text_catalog_failed',
+        message: `Rainbow 文字模型列表加载失败：${error instanceof Error ? error.message : String(error)}`,
+      });
+    }
+  }
+  return { models, warnings };
 }
 
 // ---------- video ----------
@@ -986,5 +1001,217 @@ export async function redeemRainbowCode(code: string): Promise<RainbowRedeemResu
     ...(str(balance.cny) ? { balanceCny: str(balance.cny) } : {}),
     ...(num(balance.usd) !== undefined ? { balanceUsd: num(balance.usd) } : {}),
     account,
+  };
+}
+
+// ---------- text AI ----------
+
+/** A text model the Rainbow backend sells (GET /api/text/models). `id` is the public tier key. */
+export interface RainbowTextModel {
+  id: string;
+  tier: 'default' | 'pro';
+  displayName: string;
+  upstreamModel: string;
+  priceUsdPer1mInput?: number;
+  priceUsdPer1mOutput?: number;
+  maxOutputTokens?: number;
+}
+
+let textModelsCache: { at: number; key: string; models: RainbowTextModel[]; enabled: boolean } | null = null;
+
+export function clearRainbowTextModelsCache() { textModelsCache = null; }
+
+export function parseRainbowTextModels(payload: unknown): { enabled: boolean; models: RainbowTextModel[] } {
+  const root = obj(payload);
+  const enabled = root.enabled === true;
+  const data = Array.isArray(root.data) ? root.data : [];
+  const models: RainbowTextModel[] = [];
+  for (const raw of data) {
+    const m = obj(raw);
+    const id = str(m.id);
+    if (!id) continue;
+    const price = obj(m.price);
+    models.push({
+      id,
+      tier: m.tier === 'pro' ? 'pro' : 'default',
+      displayName: str(m.display_name) ?? str(m.upstream_model) ?? id,
+      upstreamModel: str(m.upstream_model) ?? id,
+      ...(num(price.usd_per_1m_input_tokens) !== undefined ? { priceUsdPer1mInput: num(price.usd_per_1m_input_tokens) } : {}),
+      ...(num(price.usd_per_1m_output_tokens) !== undefined ? { priceUsdPer1mOutput: num(price.usd_per_1m_output_tokens) } : {}),
+      ...(num(m.max_output_tokens) !== undefined ? { maxOutputTokens: num(m.max_output_tokens) } : {}),
+    });
+  }
+  return { enabled, models };
+}
+
+export function toRainbowTextDescriptor(m: RainbowTextModel): ModelDescriptor {
+  // Use the upstream model id as the client-visible id when we have one, so existing
+  // callers that ask for 'deepseek-v4.1-flash' resolve directly; fall back to the tier key.
+  const clientId = m.upstreamModel || m.id;
+  return {
+    id: RAINBOW_MODEL_PREFIX + clientId,
+    name: m.displayName,
+    displayName: m.displayName,
+    providerId: PROVIDER_ID,
+    providerKind: 'opendesign-account',
+    modality: 'text' as ModelModality,
+    categories: ['LLM', m.tier === 'pro' ? 'PREMIUM' : 'FAST'],
+    costTier: m.tier === 'pro' ? 'standard' : 'budget-10x',
+    ...(m.priceUsdPer1mOutput !== undefined ? { priceUsd: m.priceUsdPer1mOutput, priceUnit: '1m-tokens' as const } : {}),
+    priceLabel: 'Rainbow',
+    supportedModes: ['chat', 'director'],
+    aliases: [m.id, m.upstreamModel].filter((x): x is string => Boolean(x) && x !== clientId),
+    isDefault: m.tier === 'default',
+    available: true,
+  };
+}
+
+export async function listRainbowTextModels(forceRefresh = false, signal?: AbortSignal): Promise<{ enabled: boolean; models: RainbowTextModel[] }> {
+  const cfg = await requireConfig();
+  const key = configKey(cfg);
+  if (!forceRefresh && textModelsCache?.key === key && Date.now() - textModelsCache.at < MODELS_TTL_MS) {
+    return { enabled: textModelsCache.enabled, models: textModelsCache.models };
+  }
+  const payload = await getJson(cfg, '/api/text/models', signal);
+  const parsed = parseRainbowTextModels(payload);
+  textModelsCache = { at: Date.now(), key, ...parsed };
+  return parsed;
+}
+
+export interface RainbowTextResult {
+  content: string;
+  reasoning?: string;
+  toolCalls?: unknown[];
+  finishReason?: string;
+  usage?: { promptTokens?: number; completionTokens?: number; totalTokens?: number; costUsd?: number };
+  modelId: string;
+  providerId: string;
+}
+
+/**
+ * POST /api/text/chat on the Rainbow backend. The backend proxies to our own
+ * sub2api gateway, meters tokens and bills gift/balance; the client never sees
+ * the gateway key. `model` is the public tier id ('default' | 'pro' | upstream id).
+ */
+export async function generateRainbowText(opts: {
+  model?: string;
+  messages: Array<Record<string, unknown>>;
+  temperature?: number;
+  maxTokens?: number;
+  stream?: boolean;
+  responseFormat?: { type: 'json_object' | 'text' };
+  tools?: unknown[];
+  onDelta?: (delta: string) => void | Promise<void>;
+  onReasoningDelta?: (delta: string) => void | Promise<void>;
+  clientRequestId?: string;
+  signal?: AbortSignal;
+}): Promise<RainbowTextResult> {
+  const cfg = await requireConfig();
+  if (!cfg.token) throw new MissingProviderCredentialsError('Rainbow 登录已失效，请重新登录。');
+  const wantStream = Boolean(opts.stream || opts.onDelta);
+  const res = await rainbowFetch(`${cfg.apiUrl}/api/text/chat`, {
+    method: 'POST',
+    headers: headers(cfg, { Accept: wantStream ? 'text/event-stream' : 'application/json', 'Content-Type': 'application/json' }),
+    body: JSON.stringify({
+      ...(opts.model ? { model: opts.model } : {}),
+      messages: opts.messages,
+      ...(opts.temperature !== undefined ? { temperature: opts.temperature } : {}),
+      ...(opts.maxTokens !== undefined ? { max_tokens: opts.maxTokens } : {}),
+      ...(opts.responseFormat ? { response_format: opts.responseFormat } : {}),
+      ...(opts.tools?.length ? { tools: opts.tools, tool_choice: 'auto' } : {}),
+      ...(opts.clientRequestId ? { client_request_id: opts.clientRequestId } : {}),
+      stream: wantStream,
+    }),
+    signal: signalWithTimeout(300_000, opts.signal),
+  });
+  if (!res.ok) {
+    const err = await errorFrom(res);
+    // 402 = balance exhausted; give the client a code it can show as "余额不足".
+    if (err.status === 402 || err.code === 'insufficient_balance') {
+      throw new RainbowApiError(402, 'insufficient_balance', '余额不足，请充值或兑换码充值后再试。');
+    }
+    if (err.status === 503 && (err.code === 'text_unavailable' || err.code === 'hold_outcome_unknown')) {
+      throw new RainbowApiError(503, 'text_unavailable', '文字 AI 暂不可用，请稍后再试。');
+    }
+    throw err;
+  }
+  const ct = res.headers.get('content-type') ?? '';
+  if (wantStream && ct.includes('text/event-stream') && res.body) {
+    return readRainbowTextStream(res.body, opts);
+  }
+  const json = await res.json() as Record<string, unknown>;
+  const choice = (json.choices as any[])?.[0];
+  const rainbow = obj(json.rainbow);
+  const usageRaw = obj(rainbow.usage);
+  return {
+    content: choice?.message?.content ?? '',
+    ...(choice?.message?.reasoning_content ? { reasoning: choice.message.reasoning_content } : {}),
+    ...(Array.isArray(choice?.message?.tool_calls) ? { toolCalls: choice.message.tool_calls } : {}),
+    ...(typeof choice?.finish_reason === 'string' ? { finishReason: choice.finish_reason } : {}),
+    usage: {
+      ...(num(usageRaw.prompt_tokens) !== undefined ? { promptTokens: num(usageRaw.prompt_tokens) } : {}),
+      ...(num(usageRaw.completion_tokens) !== undefined ? { completionTokens: num(usageRaw.completion_tokens) } : {}),
+    },
+    modelId: str(json.model) ?? opts.model ?? 'default',
+    providerId: PROVIDER_ID,
+  };
+}
+
+async function readRainbowTextStream(body: ReadableStream<Uint8Array>, opts: { onDelta?: (d: string) => void | Promise<void>; onReasoningDelta?: (d: string) => void | Promise<void>; signal?: AbortSignal }): Promise<RainbowTextResult> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buf = '';
+  let content = '';
+  let reasoning = '';
+  let finishReason: string | undefined;
+  let usage: RainbowTextResult['usage'];
+  const toolCalls: unknown[] = [];
+  const onAbort = () => { void reader.cancel().catch(() => {}); };
+  opts.signal?.addEventListener('abort', onAbort, { once: true });
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      let idx: number;
+      while ((idx = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, idx).trim();
+        buf = buf.slice(idx + 1);
+        if (!line.startsWith('data:')) continue;
+        const raw = line.slice(5).trim();
+        if (raw === '[DONE]') continue;
+        let chunk: any;
+        try { chunk = JSON.parse(raw); } catch { continue; }
+        if (chunk?.error) {
+          const e = chunk.error as { code?: string; message?: string };
+          throw new RainbowApiError(502, e.code, e.message ?? 'text upstream error');
+        }
+        const rainbowUsage = obj(obj(chunk).rainbow).usage;
+        const u = rainbowUsage && typeof rainbowUsage === 'object' ? rainbowUsage as Record<string, unknown> : undefined;
+        if (u) {
+          usage = {
+            ...(num(u.prompt_tokens) !== undefined ? { promptTokens: num(u.prompt_tokens) } : {}),
+            ...(num(u.completion_tokens) !== undefined ? { completionTokens: num(u.completion_tokens) } : {}),
+          };
+        }
+        const choice = chunk?.choices?.[0];
+        if (!choice) continue;
+        if (typeof choice.finish_reason === 'string') finishReason = choice.finish_reason;
+        const delta = choice.delta ?? {};
+        const piece = typeof delta.content === 'string' ? delta.content : '';
+        if (piece) { content += piece; await opts.onDelta?.(piece); }
+        const rPiece = typeof delta.reasoning_content === 'string' ? delta.reasoning_content : (typeof delta.reasoning === 'string' ? delta.reasoning : '');
+        if (rPiece) { reasoning += rPiece; await opts.onReasoningDelta?.(rPiece); }
+        if (Array.isArray(delta.tool_calls)) toolCalls.push(...delta.tool_calls);
+      }
+    }
+  } finally {
+    opts.signal?.removeEventListener('abort', onAbort);
+    try { reader.releaseLock(); } catch { /* noop */ }
+  }
+  return {
+    content, ...(reasoning ? { reasoning } : {}), ...(toolCalls.length ? { toolCalls } : {}),
+    ...(finishReason ? { finishReason } : {}), ...(usage ? { usage } : {}),
+    modelId: 'default', providerId: PROVIDER_ID,
   };
 }
