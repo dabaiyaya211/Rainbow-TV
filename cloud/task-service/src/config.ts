@@ -72,6 +72,24 @@ export interface Pricing {
   models: Record<string, PricingEntry>;
   /** keyed by supplier id */
   suppliers: Record<string, SupplierBilling>;
+  /** Text AI (chat) pricing: gift amount, markup and the model tier list. Hot-reloaded with this file. */
+  text?: TextPricingFile;
+}
+
+export interface TextPricingFile {
+  /** One-time sign-up gift per account, in USD of text quota. 0 disables. */
+  gift_usd: number;
+  /** Markup applied to our token cost when a tier has no explicit price. */
+  default_markup?: number;
+  /** Estimated output tokens for the wallet hold when the client omits max_tokens. */
+  default_max_output_tokens?: number;
+  models: {
+    /** Tier key shown as the default choice. */
+    default_tier: string;
+    /** Tier key shown as the pro choice; hidden when its upstream_model is empty. */
+    pro_tier: string;
+    tiers: Record<string, TextModelConfig>;
+  };
 }
 
 export interface SupplierConfig {
@@ -84,6 +102,43 @@ export interface SupplierConfig {
 export type WalletConfig =
   | { kind: 'local'; initialBalances?: Record<string, number> }
   | { kind: 'sub2api'; url: string; adminKey: string };
+
+export interface TextModelConfig {
+  /** Upstream (sub2api) model id sent in the chat request. Empty = tier not configured. */
+  upstream_model: string;
+  /** Customer price in USD per 1M tokens. */
+  price_usd_per_1m_input_tokens: number;
+  price_usd_per_1m_output_tokens: number;
+  /** Our purchase cost in USD per 1M tokens (internal only). */
+  cost_usd_per_1m_input_tokens?: number;
+  cost_usd_per_1m_output_tokens?: number;
+  /** Optional customer-facing display name. */
+  display_name?: string;
+  /** Largest completion we allow per request (used for the hold estimate). */
+  max_output_tokens: number;
+}
+
+export interface TextPricing {
+  enabled: boolean;
+  /** sub2api OpenAI-compatible base, e.g. http://127.0.0.1:3350/v1 */
+  upstream_url: string;
+  upstream_key?: string;
+  /** One-time sign-up gift per account, in USD of text quota. 0 disables. */
+  gift_usd: number;
+  /** Markup applied to our token cost when no explicit price is set (default 1.5). */
+  default_markup: number;
+  models: {
+    /** Tier key shown as the default choice. */
+    default_tier: string;
+    /** Tier key shown as the pro choice; hidden when its model is unconfigured. */
+    pro_tier: string;
+    tiers: Record<string, TextModelConfig>;
+  };
+  /** Estimated output tokens for the wallet hold when the client omits max_tokens. */
+  default_max_output_tokens: number;
+  /** Upstream request timeout (ms). */
+  request_timeout_ms: number;
+}
 
 export interface Config {
   host: string;
@@ -120,6 +175,8 @@ export interface Config {
   sessionTtlMs: number;
   /** Redeem-code guessing limits. Optional: defaults in redeem.ts. */
   redeem?: Partial<RedeemLimits>;
+  /** Text AI (chat completions): upstream URL/key come from env, pricing/gift/models hot-reload from pricing.json's "text" section. */
+  text?: { enabled?: boolean; upstream_url?: string; upstream_key?: string; request_timeout_ms?: number };
 }
 
 export interface RelayConfig {
@@ -160,7 +217,7 @@ export function loadPricing(path: string): Pricing {
   }
   const cny = { ...DEFAULT_CNY, ...(raw.cny ?? {}) };
   if (!(cny.cny_per_usd > 0) || cny.cny_per_usd > 1000 || !cny.version || typeof cny.version !== 'string') throw new Error(`${path}: cny needs cny_per_usd (0..1000) and a version label`);
-  return { quota_per_usd: raw.quota_per_usd, cny, default_markup: raw.default_markup ?? 1, models: raw.models, suppliers };
+  return { quota_per_usd: raw.quota_per_usd, cny, default_markup: raw.default_markup ?? 1, models: raw.models, suppliers, ...(raw.text ? { text: raw.text } : {}) };
 }
 
 export function failureRule(p: Pricing, supplier: string): Required<SupplierBilling> {
@@ -269,6 +326,12 @@ export function loadConfig(env: Env): Config {
       maxFailsPerSource: num(env.RTV_REDEEM_MAX_FAILS_PER_SOURCE, 20),
       windowMs: num(env.RTV_REDEEM_WINDOW_MS, 10 * 60_000),
       trustProxy: env.RTV_TRUST_PROXY === '1',
+    },
+    text: {
+      enabled: env.RTV_TEXT_ENABLED !== '0',
+      upstream_url: env.RTV_TEXT_UPSTREAM_URL ?? (walletKind === 'sub2api' ? `${env.SUB2API_URL}/v1` : ''),
+      upstream_key: env.RTV_TEXT_UPSTREAM_KEY ?? env.RTV_TEXT_API_KEY,
+      request_timeout_ms: num(env.RTV_TEXT_TIMEOUT_MS, 120_000),
     },
   };
 }

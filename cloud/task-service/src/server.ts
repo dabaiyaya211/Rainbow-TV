@@ -12,6 +12,7 @@ import { Store } from './db.ts';
 import { buildSuppliers } from './suppliers/registry.ts';
 import type { SupplierAdapter } from './suppliers/types.ts';
 import { TaskService } from './tasks.ts';
+import { TextService } from './text.ts';
 import { LocalWallet, Sub2ApiWallet, type Wallet } from './wallet.ts';
 
 export interface App {
@@ -23,6 +24,7 @@ export interface App {
   assets: AssetService;
   sessions: Sessions;
   redeem: RedeemService;
+  text: TextService;
   stop(): Promise<void>;
 }
 
@@ -74,6 +76,18 @@ export async function startApp(cfg: Config, opts: StartOptions = {}): Promise<Ap
   const tasks = new TaskService(store, wallet, suppliers, catalog, cfg, assets);
   tasks.recoverOnStartup();
   const redeem = new RedeemService(store, wallet, cfg);
+  const text = new TextService(
+    store, wallet,
+    live ? () => live.get() : () => cfg.pricing,
+    {
+      upstreamUrl: cfg.text?.upstream_url ?? '',
+      upstreamKey: cfg.text?.upstream_key,
+      enabled: cfg.text?.enabled !== false,
+      timeoutMs: cfg.text?.request_timeout_ms ?? 120_000,
+    },
+    cfg.pricing.quota_per_usd,
+    cfg.pricing.cny,
+  );
   const stuckTopups = redeem.recoverOnStartup();
   if (stuckTopups > 0) console.warn(`[task-service] ${stuckTopups} top-up(s) were in flight at the last stop; marked unknown for review (GET /admin/topups)`);
 
@@ -158,6 +172,30 @@ export async function startApp(cfg: Config, opts: StartOptions = {}): Promise<Ap
         const r = await tasks.resolve(m[1], (await readJson(req) ?? {}) as Record<string, unknown>);
         return send(res, r.status, r.body);
       }
+      // ---- text AI admin ----
+      if (method === 'GET' && path === '/admin/text/models') return send(res, 200, text.listModels());
+      if (method === 'GET' && path === '/admin/text/requests') {
+        const account = url.searchParams.get('account');
+        const limit = Math.min(500, Math.max(1, Number(url.searchParams.get('limit')) || 100));
+        const rows = account ? store.listTextRequests(account, limit) : store.db.prepare('SELECT * FROM text_requests ORDER BY created_at DESC LIMIT ?').all(limit) as never[];
+        return send(res, 200, { data: (rows as never[]).map((r) => text.adminView(r)) });
+      }
+      const tr = /^\/admin\/text\/requests\/([\w-]+)$/.exec(path);
+      if (tr && method === 'GET') {
+        const row = store.getTextRequest(tr[1]);
+        return row ? send(res, 200, text.adminView(row)) : send(res, 404, { error: { code: 'not_found' } });
+      }
+      const tg = /^\/admin\/accounts\/([\w-]{1,64})\/gift$/.exec(path);
+      if (tg && method === 'GET') return send(res, 200, text.giftView(tg[1]));
+      if (tg && method === 'POST') {
+        const b = (await readJson(req) ?? {}) as { quota?: unknown; usd?: unknown; amount_quota?: unknown; note?: unknown };
+        const quota = typeof b.amount_quota === 'number' ? Math.floor(b.amount_quota)
+          : typeof b.quota === 'number' ? Math.floor(b.quota)
+          : typeof b.usd === 'number' ? Math.round(b.usd * cfg.pricing.quota_per_usd) : NaN;
+        if (!Number.isFinite(quota) || quota <= 0) return send(res, 400, { error: { code: 'invalid_request', message: 'amount_quota, quota, or usd (>0) required' } });
+        store.addGift(tg[1], quota);
+        return send(res, 200, text.giftView(tg[1]));
+      }
       // Issue a customer session without a password (tests / demo accounts in the local wallet).
       m = /^\/admin\/accounts\/([\w-]{1,64})\/sessions$/.exec(path);
       if (m && method === 'POST') return send(res, 201, sessions.issue(m[1], 'admin'));
@@ -198,7 +236,39 @@ export async function startApp(cfg: Config, opts: StartOptions = {}): Promise<Ap
       if (method === 'GET' && path === '/api/account') {
         const balance = await wallet.balance(account);
         const q = cfg.pricing.quota_per_usd;
-        return send(res, 200, { account_id: account, balance: redeem.balanceView(balance), quota_per_usd: q, balance_quota: balance, balance_usd: balance / q });
+        return send(res, 200, { account_id: account, balance: redeem.balanceView(balance), quota_per_usd: q, balance_quota: balance, balance_usd: balance / q, gift: text.giftView(account) });
+      }
+      // ---- text AI ----
+      if (method === 'GET' && path === '/api/text/models') {
+        return send(res, 200, text.listModels());
+      }
+      if (method === 'POST' && path === '/api/text/chat') {
+        const body = await readJson(req, 4 * 1024 * 1024);
+        const r = await text.chat(account, body);
+        if ('stream' in r) {
+          // Pipe the web ReadableStream into the node response.
+          const web = r.stream;
+          res.writeHead(web.status, Object.fromEntries(web.headers.entries()));
+          if (!web.body) { res.end(); return; }
+          const reader = web.body.getReader();
+          try {
+            for (;;) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              res.write(value);
+            }
+          } finally { res.end(); }
+          return;
+        }
+        return send(res, r.status, r.body);
+      }
+      if (method === 'GET' && path === '/api/text/requests') {
+        return send(res, 200, { object: 'list', data: text.listForAccount(account) });
+      }
+      const tm = /^\/api\/text\/requests\/([\w-]+)$/.exec(path);
+      if (tm && method === 'GET') {
+        const row = store.getTextRequest(tm[1]);
+        return row && row.account_id === account ? send(res, 200, text.view(row)) : send(res, 404, { error: { code: 'not_found' } });
       }
       if (method === 'POST' && path === '/api/redeem') {
         const xff = redeem.trustProxy ? String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim() : '';
@@ -278,7 +348,7 @@ export async function startApp(cfg: Config, opts: StartOptions = {}): Promise<Ap
   }
 
   return {
-    server, store, tasks, wallet, assets, sessions, redeem,
+    server, store, tasks, wallet, assets, sessions, redeem, text,
     url: `http://${addr.address}:${addr.port}`,
     async stop() {
       if (timer) clearInterval(timer);
