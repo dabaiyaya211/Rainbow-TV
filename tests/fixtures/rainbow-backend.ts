@@ -90,6 +90,58 @@ export async function startFakeRainbow(opts: FakeRainbowOptions = {}) {
       state.authFailures += 1;
       return json(401, { error: { code: 'unauthorized', message: 'bad token' } });
     }
+    // --- RAI-57 text AI contract (RAI-55 v1) ---
+    if (req.method === 'GET' && url.pathname === '/api/text/v1/models') {
+      return json(200, {
+        object: 'list',
+        default_model: 'deepseek-v4.1-flash',
+        data: [
+          { id: 'deepseek-v4.1-flash', object: 'model', display_name: 'DeepSeek V4.1 Flash', tier: 'default', is_default: true,
+            context_window: 32768, max_output_tokens: 8192,
+            supports: { stream: true, tools: true, vision: true },
+            price_per_million_tokens: { input_usd: 0.14, output_usd: 0.28 },
+            available: true },
+          { id: 'glm-5.3-flash', object: 'model', display_name: 'GLM 5.3 Flash', tier: 'default',
+            context_window: 32768, max_output_tokens: 8192,
+            supports: { stream: true, tools: true, vision: false },
+            price_per_million_tokens: { input_usd: 0.20, output_usd: 0.40 },
+            available: true },
+          { id: 'deepseek-v4.1-pro', object: 'model', display_name: 'DeepSeek V4.1 Pro', tier: 'premium',
+            context_window: 65536, max_output_tokens: 16384,
+            supports: { stream: true, tools: true, vision: false },
+            price_per_million_tokens: { input_usd: 1.40, output_usd: 2.80 },
+            available: false },
+        ],
+      });
+    }
+    if (req.method === 'GET' && url.pathname === '/api/text/v1/account') {
+      return json(200, {
+        balance: { quota: state.balanceUsd * 500000, usd: state.balanceUsd, cny_fen: Math.floor(state.balanceUsd * 720), currency: 'CNY' },
+        quota_per_usd: 500000,
+        grant: { granted: true, granted_at: Date.now() - 86400_000, initial_quota: 2_000_000, initial_usd: 4.0, remaining_quota: 1_500_000 },
+        held_quota: 0,
+        usage_30d: { requests: 12, prompt_tokens: 80000, completion_tokens: 24000, charged_quota: 350000 },
+      });
+    }
+    if (req.method === 'POST' && url.pathname === '/api/text/v1/chat/completions') {
+      const body = JSON.parse((await readBody(req)).toString('utf8') || '{}') as { model?: string; stream?: boolean; messages?: unknown[] };
+      state.requests.push(`POST /api/text/v1/chat/completions model=${body.model ?? ''} stream=${body.stream === true}`);
+      const text = 'hello from fake text';
+      if (body.stream) {
+        res.writeHead(200, { 'content-type': 'text/event-stream' });
+        res.write(`data: ${JSON.stringify({ id: 't1', object: 'chat.completion.chunk', model: body.model ?? 'deepseek-v4.1-flash', choices: [{ index: 0, delta: { content: 'hello' } }] })}\n\n`);
+        res.write(`data: ${JSON.stringify({ id: 't1', object: 'chat.completion.chunk', model: body.model ?? 'deepseek-v4.1-flash', choices: [{ index: 0, delta: { content: ' world' } }] })}\n\n`);
+        res.write(`data: ${JSON.stringify({ id: 't1', object: 'chat.completion.chunk', model: body.model ?? 'deepseek-v4.1-flash', choices: [{ index: 0, delta: {}, finish_reason: 'stop' }], usage: { prompt_tokens: 10, completion_tokens: 2, total_tokens: 12 }, rainbow: { request_id: 'req_fake_1', charged_quota: 300, balance_quota: state.balanceUsd * 500000 } })}\n\n`);
+        res.end('data: [DONE]\n\n');
+        return;
+      }
+      return json(200, {
+        id: 't1', object: 'chat.completion', model: body.model ?? 'deepseek-v4.1-flash',
+        choices: [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: 'stop' }],
+        usage: { prompt_tokens: 10, completion_tokens: 4, total_tokens: 14 },
+        rainbow: { request_id: 'req_fake_2', charged_quota: 300, balance_quota: state.balanceUsd * 500000 },
+      });
+    }
     if (req.method === 'GET' && url.pathname === '/api/account') {
       return json(200, { account_id: '2', balance: { quota: state.balanceUsd * 500000, usd: state.balanceUsd, cny_fen: Math.floor(state.balanceUsd * 720), cny: (Math.floor(state.balanceUsd * 720) / 100).toFixed(2), currency: 'CNY' }, quota_per_usd: 500000 });
     }

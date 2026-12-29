@@ -906,7 +906,17 @@ function isRejectedProfile(tokenHash: string | undefined, runtimeKey: unknown) {
 // Read the active profile again on enable so rotation invalidates old previews.
 export async function getAgentLinkProfile(options?: GetAccountStatusOptions, generation = false) {
   // Rainbow: the Rainbow account channel replaces the OpenDesign cloud when configured.
-  if (rainbow.isRainbowAccountEnabled()) return null;
+  if (rainbow.isRainbowAccountEnabled()) {
+    // RAI-57: point text AI at our own gateway (`/api/text/v1`, OpenAI-compatible).
+    // The customer's session token is the Bearer credential; no upstream key is held.
+    const cfg = await rainbow.requireConfig();
+    if (!cfg.token) return null;
+    return {
+      runtimeKey: cfg.token,
+      linkBaseUrl: `${cfg.apiUrl}/api/text/v1`,
+      workspaceId: undefined,
+    };
+  }
   const bound = await verifiedWorkflowProfile(generation);
   if (bound === null) return null;
   if (bound) {
@@ -3743,6 +3753,25 @@ export async function generateOpenDesignText(
     workspaceByUser?: Record<string, string>;
   },
 ) {
+  // RAI-57: in Rainbow mode, text goes through our backend (`/api/text/v1/chat/completions`).
+  if (rainbow.isRainbowAccountEnabled()) {
+    const { generateRainbowText } = await import('./rainbow-text.ts');
+    const model = stripProviderPrefix(opts.model);
+    const res = await generateRainbowText({
+      model,
+      messages: opts.messages as ChatMessage[],
+      temperature: opts.temperature,
+      maxTokens: opts.maxTokens,
+      stream: opts.stream,
+      responseFormat: opts.responseFormat,
+      tools: opts.tools,
+      onDelta: opts.onDelta,
+      onReasoningDelta: opts.onReasoningDelta,
+      signal: opts.signal,
+    });
+    const { rainbow: _rainbow, ...safe } = res;
+    return safe;
+  }
   const scopeOpts: GetAccountStatusOptions | undefined =
     opts.workspaceId || opts.workspaceByUser
       ? { workspaceId: opts.workspaceId, workspaceByUser: opts.workspaceByUser }

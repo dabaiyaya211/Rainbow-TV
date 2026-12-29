@@ -38,12 +38,11 @@ export function rainbowModeEnabled(env: Record<string, string | undefined> = typ
 export const SHOW_THIRD_PARTY_KEY_ENTRIES: boolean = !rainbowModeEnabled();
 
 /**
- * RAI-35: the text AI features (short-drama breakdown/adaptation, the Agent's default model, the voice
- * assistant's cloud vision) still call the old text gateway, which Rainbow mode never connects. Until the
- * Rainbow backend offers a text model, those entries show "not open during the beta" instead of an error.
- * When the backend is ready, set this to `true` (and wire the text route in server/providers/opendesign.ts).
+ * RAI-57: text AI now goes through the Rainbow backend (`/api/text/v1/*`, OpenAI-compatible,
+ * gift quota + wallet billing, per RAI-55 contract). The flag stays so a build can be flipped
+ * back without a code change.
  */
-export const RAINBOW_TEXT_AI_AVAILABLE = false;
+export const RAINBOW_TEXT_AI_AVAILABLE = true;
 export const textAiNotOpen = (): boolean => rainbowModeEnabled() && !RAINBOW_TEXT_AI_AVAILABLE;
 
 /**

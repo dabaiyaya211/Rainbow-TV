@@ -738,6 +738,12 @@ export interface OpenDesignBillingOverview {
   balanceUsd: number;
   /** Rainbow beta: the balance in fen (1/100 yuan). When present, the client shows yuan instead of dollars. */
   balanceCnyFen?: number;
+  /** Rainbow text AI (RAI-57): raw quota units from the text gateway, when it reports them. */
+  balanceQuota?: number;
+  quotaPerUsd?: number;
+  /** One-time signup gift remaining quota (text AI). */
+  giftRemainingQuota?: number;
+  giftGranted?: boolean;
   subscriptionCreditsUsd?: number;
   rechargeCreditsUsd?: number;
   planTier?: string;
