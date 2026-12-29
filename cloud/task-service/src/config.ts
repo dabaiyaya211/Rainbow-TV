@@ -120,6 +120,15 @@ export interface Config {
   sessionTtlMs: number;
   /** Redeem-code guessing limits. Optional: defaults in redeem.ts. */
   redeem?: Partial<RedeemLimits>;
+  /** Text AI gateway (RAI-52): client text calls → task-service → sub2api /v1/*. */
+  text?: {
+    /** sub2api group id the per-customer `sk-` key binds to (the boss creates the group). Undefined = key gets no group. */
+    groupId?: number;
+    /** Candidate default model ids, in order; the first one visible to the key is marked `default`. */
+    defaultModels: string[];
+    /** Name of the key we create per customer inside sub2api. */
+    keyName: string;
+  };
 }
 
 export interface RelayConfig {
@@ -270,5 +279,14 @@ export function loadConfig(env: Env): Config {
       windowMs: num(env.RTV_REDEEM_WINDOW_MS, 10 * 60_000),
       trustProxy: env.RTV_TRUST_PROXY === '1',
     },
+    // RAI-52: text AI goes through sub2api. The default model list mirrors the
+    // OpenTV fallback order; the boss can change it without a client release.
+    text: walletKind === 'sub2api'
+      ? {
+        groupId: env.RTV_TEXT_GROUP_ID ? Number(env.RTV_TEXT_GROUP_ID) : undefined,
+        defaultModels: (env.RTV_TEXT_DEFAULT_MODELS ?? 'deepseek-v4.1-flash').split(',').map((s) => s.trim()).filter(Boolean),
+        keyName: env.RTV_TEXT_KEY_NAME ?? 'rainbow-text',
+      }
+      : undefined,
   };
 }

@@ -13,6 +13,7 @@ import { buildSuppliers } from './suppliers/registry.ts';
 import type { SupplierAdapter } from './suppliers/types.ts';
 import { TaskService } from './tasks.ts';
 import { LocalWallet, Sub2ApiWallet, type Wallet } from './wallet.ts';
+import { createSub2ApiTextGateway, handleTextRoute } from './text.ts';
 
 export interface App {
   server: Server;
@@ -71,6 +72,15 @@ export async function startApp(cfg: Config, opts: StartOptions = {}): Promise<Ap
   const assets = new AssetService(store, cfg.relay, assetStore?.kind === 's3' ? new S3BlobStore(assetStore) : undefined);
   await assets.startRelay();
   const sessions = new Sessions(store, cfg.sessionTtlMs, cfg.wallet.kind === 'sub2api' ? cfg.wallet.url : undefined);
+  const textGateway = cfg.text && cfg.wallet.kind === 'sub2api'
+    ? createSub2ApiTextGateway({
+      store,
+      sub2apiUrl: cfg.wallet.url,
+      defaultModels: cfg.text.defaultModels,
+      groupId: cfg.text.groupId,
+      keyName: cfg.text.keyName,
+    })
+    : undefined;
   const tasks = new TaskService(store, wallet, suppliers, catalog, cfg, assets);
   tasks.recoverOnStartup();
   const redeem = new RedeemService(store, wallet, cfg);
@@ -189,6 +199,13 @@ export async function startApp(cfg: Config, opts: StartOptions = {}): Promise<Ap
         sessions.revoke((req.headers.authorization ?? '').replace(/^Bearer\s+/i, ''));
         res.writeHead(204).end();
         return;
+      }
+      // RAI-52: text AI → sub2api bridge. The client speaks the OpenTV
+      // link-profile contract (/api/text/v1/models, /api/text/v1/chat/completions)
+      // with its Rainbow session token; billing stays in sub2api.
+      if (textGateway && path.startsWith('/api/text/')) {
+        const handled = await handleTextRoute(textGateway, req, res, path, method, account, () => readJson(req), send);
+        if (handled) return;
       }
       if (method === 'GET' && path === '/api/models') {
         const { models, suppliers: st } = await catalog.list();

@@ -70,7 +70,7 @@ export class Sessions {
     } catch {
       throw new HttpError(503, 'login_unavailable', 'account service unavailable, try again later');
     }
-    let out: { code?: number; data?: { requires_2fa?: boolean; user?: { id?: number; status?: string } } } = {};
+    let out: { code?: number; data?: { requires_2fa?: boolean; refresh_token?: string; user?: { id?: number; status?: string } } } = {};
     try { out = await res.json() as typeof out; } catch { /* not JSON */ }
     if (res.status === 429) throw new HttpError(429, 'too_many_attempts', 'too many sign-in attempts, wait a minute and try again');
     if (res.status >= 500) throw new HttpError(503, 'login_unavailable', 'account service unavailable, try again later');
@@ -81,6 +81,13 @@ export class Sessions {
     if (out.data?.requires_2fa) throw new HttpError(403, 'login_verification_required', 'this account needs a second login step, which the client does not support yet');
     const id = out.data?.user?.id;
     if (typeof id !== 'number' || id <= 0) throw new HttpError(503, 'login_unavailable', 'account service unavailable, try again later');
-    return this.issue(String(id), 'password');
+    const accountId = String(id);
+    const session = this.issue(accountId, 'password');
+    // RAI-52: keep the sub2api refresh token so the text gateway can mint the
+    // per-account `sk-` key lazily. The refresh token is a credential: it lives
+    // only in this database, never in logs or client responses.
+    const refreshToken = typeof out.data?.refresh_token === 'string' ? out.data.refresh_token : '';
+    if (refreshToken) this.store.putTextAuth(accountId, refreshToken);
+    return session;
   }
 }

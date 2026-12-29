@@ -260,6 +260,15 @@ CREATE TABLE IF NOT EXISTS local_wallets (
   account_id TEXT PRIMARY KEY,
   balance_quota INTEGER NOT NULL
 );
+
+-- Text AI gateway credentials (RAI-52): per sub2api user, the refresh token we
+-- keep from login plus the dedicated API key we minted for /v1/* calls.
+CREATE TABLE IF NOT EXISTS text_auth (
+  account_id TEXT PRIMARY KEY,
+  refresh_token TEXT NOT NULL,
+  api_key TEXT,
+  updated_at INTEGER NOT NULL
+);
 `;
 
 export class Store {
@@ -398,6 +407,19 @@ export class Store {
   }
   revokeSession(tokenSha256: string): void {
     this.db.prepare('UPDATE sessions SET revoked_at = ? WHERE token_sha256 = ? AND revoked_at IS NULL').run(Date.now(), tokenSha256);
+  }
+
+  // ---------- text gateway auth (RAI-52) ----------
+  getTextAuth(accountId: string): { refresh_token: string; api_key: string | null } | undefined {
+    return this.db.prepare('SELECT refresh_token, api_key FROM text_auth WHERE account_id = ?').get(accountId) as { refresh_token: string; api_key: string | null } | undefined;
+  }
+  putTextAuth(accountId: string, refreshToken: string, apiKey?: string): void {
+    this.db.prepare(`INSERT INTO text_auth (account_id, refresh_token, api_key, updated_at) VALUES (?,?,?,?)
+      ON CONFLICT(account_id) DO UPDATE SET refresh_token = excluded.refresh_token, api_key = COALESCE(excluded.api_key, text_auth.api_key), updated_at = excluded.updated_at`)
+      .run(accountId, refreshToken, apiKey ?? null, Date.now());
+  }
+  clearTextApiKey(accountId: string): void {
+    this.db.prepare('UPDATE text_auth SET api_key = NULL, updated_at = ? WHERE account_id = ?').run(Date.now(), accountId);
   }
 
   addLedger(e: Omit<LedgerRow, 'id' | 'created_at' | 'updated_at' | 'wallet_error'>): number {
