@@ -402,8 +402,9 @@ export class TextService {
     const encoder = new TextEncoder();
     let usage: { prompt_tokens?: number; completion_tokens?: number } | undefined;
     let settled = false;
+    let hasNeedsReview = false;
     const finish = async (promptTokens: number, completionTokens: number) => {
-      if (settled) return;
+      if (settled || hasNeedsReview) return;
       settled = true;
       await this.settle(id, accountId, tier, promptTokens, completionTokens, 'succeeded', null);
     };
@@ -434,11 +435,13 @@ export class TextService {
           }
         } catch (err) {
           // Client disconnected or upstream broke mid-stream: we cannot tell if it finished.
+          hasNeedsReview = true;
           this.store.updateTextRequest(id, { status: 'needs_review', error_code: 'stream_interrupted', error_message: (err as Error).message });
           return;
         } finally {
           clearTimeout(timer);
           try { controller.close(); } catch { /* already closed */ }
+          if (hasNeedsReview) return; // interrupted: row stays needs_review for an operator
           const pt = Number(usage?.prompt_tokens ?? 0) || 0;
           const ct = Number(usage?.completion_tokens ?? 0) || 0;
           if (pt + ct > 0) await finish(pt, ct);

@@ -16,7 +16,7 @@ const Q = QUOTA_PER_USD; // 500_000 quota = $1
 
 function textConfig(dataDir: string, upstreamUrl: string, upstreamKey: string, over: Partial<Config> = {}): Config {
   const cfg = testConfig(dataDir, over);
-  cfg.text = { enabled: true, upstream_url: upstreamUrl, upstream_key: upstreamKey, timeoutMs: 5_000 } as Config['text'];
+  cfg.text = { enabled: true, upstream_url: upstreamUrl, upstream_key: upstreamKey, request_timeout_ms: 120_000 } as Config['text'];
   // pricing.json already has the text section; ensure gift_usd = 2 and a pro tier unconfigured.
   return cfg;
 }
@@ -168,6 +168,41 @@ describe('text AI', () => {
     try {
       const r = await env.call('POST', '/api/text/chat', { model: 'nope', messages: [{ role: 'user', content: 'x' }] });
       assert.equal(r.status, 400);
+    } finally { await env.stop(); }
+  });
+
+  test('partial gift consumption: charge larger than remaining gift uses partial gift then wallet', async () => {
+    const env = await startTextEnv(mock, {}, 10);
+    try {
+      // Simulate a nearly-drained gift: the $2 grant exists but only 2000 quota (~$0.004) remains.
+      env.app.store.ensureGiftGrant(ACCOUNT, 2 * Q);
+      env.app.store.db.prepare('UPDATE gift_grants SET remaining_quota = 2000 WHERE account_id = ?').run(ACCOUNT);
+
+      // Upstream reports usage whose charge (~4.9K quota) exceeds the remaining gift
+      // but stays within the wallet hold estimate (max_tokens = 8192).
+      const origUsage = mock.usage;
+      mock.usage = { prompt_tokens: 4, completion_tokens: 8192 };
+      let r;
+      try {
+        r = await env.call('POST', '/api/text/chat', {
+          client_request_id: 'p2',
+          messages: [{ role: 'user', content: 'x' }],
+          max_tokens: 8192,
+        });
+      } finally { mock.usage = origUsage; }
+
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      const row = env.app.store.getTextRequest(r.body.rainbow.request_id);
+      assert.ok(row, 'request should exist');
+      assert.equal(row.gift_quota, 2000, 'gift part = the remaining gift, fully drained');
+      assert.ok((row.wallet_quota ?? 0) > 0, 'wallet charged for the part above the gift');
+      assert.equal(row.charge_quota, (row.gift_quota ?? 0) + (row.wallet_quota ?? 0), 'charge = gift + wallet (hold covered the rest)');
+
+      const ledger = env.app.store.textLedgerFor(row.id);
+      const ledgerTypes = ledger.map((x: any) => x.type);
+      assert.ok(ledgerTypes.includes('gift'), 'gift part should be in ledger');
+      assert.ok(ledgerTypes.includes('capture'), 'wallet capture part should be in ledger');
+      assert.equal(env.app.store.getGiftGrant(ACCOUNT)!.remaining_quota, 0, 'gift left at zero');
     } finally { await env.stop(); }
   });
 });

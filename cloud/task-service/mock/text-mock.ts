@@ -20,6 +20,7 @@ export interface TextMock {
   server: Server;
   stats: { chatRequests: number; streamRequests: number; lastBody: any; authFailures: number };
   pushFailure(f: { status: number; body?: unknown }): void;
+  usage?: { prompt_tokens: number; completion_tokens: number }; // runtime override
   close(): Promise<void>;
 }
 
@@ -27,6 +28,7 @@ export async function startTextMock(opts: TextMockOptions = {}): Promise<TextMoc
   const apiKey = opts.apiKey ?? 'mock-text-key';
   const failures = [...(opts.failNext ?? [])];
   const stats = { chatRequests: 0, streamRequests: 0, lastBody: null as any, authFailures: 0 };
+  const mock = {} as TextMock & { usage?: { prompt_tokens: number; completion_tokens: number } };
 
   const readJson = (req: IncomingMessage): Promise<any> => new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
@@ -63,7 +65,7 @@ export async function startTextMock(opts: TextMockOptions = {}): Promise<TextMoc
         return sendJson(res, f.status, f.body ?? { error: { message: 'mock failure' } });
       }
 
-      const usage = opts.usage ?? {
+      const usage = (opts.usage ?? mock.usage) ?? {
         prompt_tokens: Math.max(1, Math.ceil(JSON.stringify(body.messages ?? []).length / 4)),
         completion_tokens: 32,
       };
@@ -96,10 +98,10 @@ export async function startTextMock(opts: TextMockOptions = {}): Promise<TextMoc
 
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   const addr = server.address() as AddressInfo;
-  return {
-    url: `http://127.0.0.1:${addr.port}/v1`,
-    server, stats,
-    pushFailure(f) { failures.push(f); },
-    close: () => new Promise<void>((r) => { server.closeAllConnections(); server.close(() => r()); }),
-  };
+  mock.url = `http://127.0.0.1:${addr.port}/v1`;
+  mock.server = server;
+  mock.stats = stats;
+  mock.pushFailure = (f) => { failures.push(f); };
+  mock.close = () => new Promise<void>((r) => { server.closeAllConnections(); server.close(() => r()); });
+  return mock;
 }

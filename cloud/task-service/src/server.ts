@@ -188,9 +188,11 @@ export async function startApp(cfg: Config, opts: StartOptions = {}): Promise<Ap
       const tg = /^\/admin\/accounts\/([\w-]{1,64})\/gift$/.exec(path);
       if (tg && method === 'GET') return send(res, 200, text.giftView(tg[1]));
       if (tg && method === 'POST') {
-        const b = (await readJson(req) ?? {}) as { quota?: unknown; usd?: unknown; note?: unknown };
-        const quota = typeof b.quota === 'number' ? Math.floor(b.quota) : typeof b.usd === 'number' ? Math.round(b.usd * cfg.pricing.quota_per_usd) : NaN;
-        if (!Number.isFinite(quota) || quota <= 0) return send(res, 400, { error: { code: 'invalid_request', message: 'quota or usd (>0) required' } });
+        const b = (await readJson(req) ?? {}) as { quota?: unknown; usd?: unknown; amount_quota?: unknown; note?: unknown };
+        const quota = typeof b.amount_quota === 'number' ? Math.floor(b.amount_quota)
+          : typeof b.quota === 'number' ? Math.floor(b.quota)
+          : typeof b.usd === 'number' ? Math.round(b.usd * cfg.pricing.quota_per_usd) : NaN;
+        if (!Number.isFinite(quota) || quota <= 0) return send(res, 400, { error: { code: 'invalid_request', message: 'amount_quota, quota, or usd (>0) required' } });
         store.addGift(tg[1], quota);
         return send(res, 200, text.giftView(tg[1]));
       }

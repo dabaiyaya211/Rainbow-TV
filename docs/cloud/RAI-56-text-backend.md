@@ -19,7 +19,7 @@
 | `GET /admin/text/requests[?account=…]` | 管理员 | 全部文字请求，含完整 request 和账本 |
 | `GET /admin/text/requests/:id` | 管理员 | 单次请求完整视图 |
 | `GET /admin/accounts/:id/gift` | 管理员 | 查询账号的赠送额度 |
-| `POST /admin/accounts/:id/gift` | 管理员 | 追加账号赠送额度（`{"amount_quota": N}`） |
+| `POST /admin/accounts/:id/gift` | 管理员 | 追加账号赠送额度（`{"amount_quota": N}` 或 `{"quota": N}` 或 `{"usd": N}`） |
 | `GET /api/account` | 客户 | 新增 `gift` 字段（已赠/剩余/折算人民币） |
 
 ### 计费逻辑

@@ -532,13 +532,17 @@ export class Store {
       .run(accountId, amountQuota, amountQuota, Date.now(), note ?? null);
     return this.getGiftGrant(accountId)!;
   }
-  /** Atomically take `quota` from the remaining gift; returns the amount actually taken (0 if none left). */
+  /** Atomically take up to `quota` from the remaining gift; returns the amount actually taken (0 if none left). */
   takeGift(accountId: string, quota: number): number {
     const take = Math.max(0, Math.floor(quota));
     if (take === 0) return 0;
+    // Partial take: deduct MIN(take, remaining_quota) atomically (single-threaded sqlite).
+    const before = this.db.prepare('SELECT remaining_quota FROM gift_grants WHERE account_id = ?').get(accountId) as { remaining_quota: number } | undefined;
+    if (!before || before.remaining_quota <= 0) return 0;
+    const want = Math.min(take, before.remaining_quota);
     const r = this.db.prepare('UPDATE gift_grants SET remaining_quota = remaining_quota - ? WHERE account_id = ? AND remaining_quota >= ?')
-      .run(take, accountId, take);
-    return Number(r.changes) === 1 ? take : 0;
+      .run(want, accountId, want);
+    return Number(r.changes) === 1 ? want : 0;
   }
   addGift(accountId: string, quota: number): void {
     this.db.prepare('INSERT INTO gift_grants (account_id, amount_quota, remaining_quota, granted_at, note) VALUES (?,?,?,?,?) ON CONFLICT(account_id) DO UPDATE SET remaining_quota = remaining_quota + excluded.remaining_quota, amount_quota = amount_quota + excluded.amount_quota')
