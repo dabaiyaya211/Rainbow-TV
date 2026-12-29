@@ -175,8 +175,9 @@ export class TextService {
   // ---------- pricing helpers ----------
   private estimateInTokens(messages: unknown[]): number {
     try {
-      const chars = JSON.stringify(messages ?? []).length;
-      return Math.max(1, Math.ceil(chars / 4));
+      // UTF-8 bytes / 3: conservative for CJK (~1 token/char) and adequate for English (~4 chars/token).
+      const bytes = Buffer.byteLength(JSON.stringify(messages ?? []), 'utf8');
+      return Math.max(1, Math.ceil(bytes / 3));
     } catch { return 1_000; }
   }
 
@@ -250,7 +251,7 @@ export class TextService {
         tier: tier.key, upstream_model: tier.cfg.upstream_model,
         request_json: JSON.stringify(b), status: 'created',
         prompt_tokens: null, completion_tokens: null, charge_quota: null,
-        gift_quota: null, wallet_quota: null, hold_quota: 0,
+        gift_quota: null, wallet_quota: null, hold_quota: 0, gift_hold_quota: 0,
         wallet_status: 'none', error_code: null, error_message: null,
         created_at: now, completed_at: null,
       };
@@ -264,15 +265,21 @@ export class TextService {
         throw err;
       }
 
-      // Hold on the wallet for the part the gift cannot cover. The gift is consumed
-      // at settle time; holding only the remainder keeps "pay with gift" requests
-      // from failing on an empty wallet.
-      const giftRemaining = this.store.getGiftGrant(accountId)?.remaining_quota ?? 0;
+      // Reserve gift first (atomic, inside the account lock), then hold wallet for the remainder.
+      // Reserving here — not at settle — means concurrent requests each see the reduced gift balance,
+      // so they cannot all assume the full gift covers them and skip the wallet hold.
       const estimate = this.holdEstimate(tier, messages, maxOut);
-      const hold = Math.max(0, estimate - giftRemaining);
-      if (hold > 0) {
-        const held = await this.applyHold(id, accountId, hold);
-        if (held !== 'ok') return held;
+      const giftHold = this.store.takeGift(accountId, estimate);
+      if (giftHold > 0) this.store.updateTextRequest(id, { gift_hold_quota: giftHold });
+      const walletHold = estimate - giftHold;
+      if (walletHold > 0) {
+        const held = await this.applyHold(id, accountId, walletHold);
+        if (held !== 'ok') {
+          // Return the reserved gift since we are not calling upstream.
+          this.store.returnGift(accountId, giftHold);
+          this.store.updateTextRequest(id, { gift_hold_quota: 0 });
+          return held;
+        }
       } else {
         this.store.updateTextRequest(id, { status: 'calling' });
       }
@@ -340,10 +347,12 @@ export class TextService {
       await this.releaseHold(id, accountId, 'upstream unreachable');
       return { status: 502, body: { error: { code: 'upstream_error', message: 'text upstream is unreachable' } } };
     }
-    clearTimeout(timer);
+    // Keep the timer running until the body is fully read; clearing here would leave
+    // a stalled body read hanging indefinitely if the upstream stops responding mid-body.
 
     if (!res.ok) {
       const text = await res.text().catch(() => '');
+      clearTimeout(timer);
       const fail = this.classifyUpstreamError(res.status, text);
       this.store.updateTextRequest(id, { status: 'failed', error_code: fail.code, error_message: fail.message, completed_at: Date.now() });
       await this.releaseHold(id, accountId, `upstream HTTP ${res.status}`);
@@ -351,7 +360,8 @@ export class TextService {
     }
 
     let data: any;
-    try { data = await res.json(); } catch {
+    try { data = await res.json(); clearTimeout(timer); } catch {
+      clearTimeout(timer);
       this.store.updateTextRequest(id, { status: 'failed', error_code: 'upstream_bad_response', error_message: 'non-JSON upstream response', completed_at: Date.now() });
       await this.releaseHold(id, accountId, 'bad upstream response');
       return { status: 502, body: { error: { code: 'upstream_error', message: 'upstream returned a non-JSON response' } } };
@@ -479,15 +489,23 @@ export class TextService {
     const row = this.store.getTextRequest(id)!;
     const hold = row.hold_quota;
 
-    // Gift covers part of the charge first; wallet covers the rest, capped at the hold.
-    const giftPart = Math.min(chargeQuota, this.store.takeGift(accountId, chargeQuota));
+    // Gift was already reserved (gift_hold_quota) at request time.
+    // Apply as much of the reserved gift as needed, return any unused portion.
+    // If the actual charge exceeds the reserved gift, also take more from the remaining pool.
+    const giftHold = row.gift_hold_quota ?? 0;
+    let giftPart = Math.min(chargeQuota, giftHold);
+    const giftRefund = giftHold - giftPart;
     const walletNeeded = chargeQuota - giftPart;
     const walletPart = Math.min(walletNeeded, hold);
     const release = hold - walletPart;
-    // If the charge exceeds hold+gift (estimate overshot), log for reconciliation; customer still only pays up to gift+hold.
-    const uncollected = walletNeeded - walletPart;
+    // Shortfall: charge exceeded gift_hold + wallet_hold (estimate undershot). Try to take extra gift.
+    const shortfall = walletNeeded - walletPart;
+    const extraGift = shortfall > 0 ? this.store.takeGift(accountId, shortfall) : 0;
+    giftPart += extraGift;
+    const uncollected = shortfall - extraGift;
 
     this.store.tx(() => {
+      if (giftRefund > 0) this.store.returnGift(accountId, giftRefund);
       if (giftPart > 0) {
         this.store.addTextLedger({ request_id: id, account_id: accountId, type: 'gift', amount_quota: giftPart, cost_usd_micros: costMicros, wallet_status: 'none', note: 'signup gift used' });
       }
@@ -499,7 +517,7 @@ export class TextService {
       }
       this.store.updateTextRequest(id, {
         prompt_tokens: promptTokens, completion_tokens: completionTokens,
-        charge_quota: chargeQuota, gift_quota: giftPart, wallet_quota: walletPart,
+        charge_quota: chargeQuota, gift_quota: giftPart, wallet_quota: walletPart, gift_hold_quota: 0,
         completed_at: Date.now(),
       });
     });
@@ -510,6 +528,11 @@ export class TextService {
   private async releaseHold(id: string, accountId: string, reason: string): Promise<void> {
     const row = this.store.getTextRequest(id);
     if (!row) return;
+    // Return any reserved gift quota that was not consumed.
+    if ((row.gift_hold_quota ?? 0) > 0) {
+      this.store.returnGift(accountId, row.gift_hold_quota);
+      this.store.updateTextRequest(id, { gift_hold_quota: 0 });
+    }
     const release = row.hold_quota;
     if (release <= 0) return;
     this.store.addTextLedger({ request_id: id, account_id: accountId, type: 'release', amount_quota: release, cost_usd_micros: 0, wallet_status: 'pending', note: reason });

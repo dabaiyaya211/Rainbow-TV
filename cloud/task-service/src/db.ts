@@ -125,6 +125,7 @@ export interface TextRequestRow {
   gift_quota: number | null;
   wallet_quota: number | null;
   hold_quota: number;
+  gift_hold_quota: number;
   wallet_status: WalletStatus;
   error_code: string | null;
   error_message: string | null;
@@ -336,6 +337,7 @@ CREATE TABLE IF NOT EXISTS text_requests (
   gift_quota INTEGER,
   wallet_quota INTEGER,
   hold_quota INTEGER NOT NULL DEFAULT 0,
+  gift_hold_quota INTEGER NOT NULL DEFAULT 0,
   wallet_status TEXT NOT NULL DEFAULT 'none',
   error_code TEXT,
   error_message TEXT,
@@ -375,6 +377,8 @@ export class Store {
     const cols = new Set((this.db.prepare('PRAGMA table_info(tasks)').all() as { name: string }[]).map((c) => c.name));
     if (!cols.has('video_deleted_at')) this.db.exec('ALTER TABLE tasks ADD COLUMN video_deleted_at INTEGER');
     if (!cols.has('progress')) this.db.exec('ALTER TABLE tasks ADD COLUMN progress REAL');
+    const tcols = new Set((this.db.prepare('PRAGMA table_info(text_requests)').all() as { name: string }[]).map((c) => c.name));
+    if (!tcols.has('gift_hold_quota')) this.db.exec('ALTER TABLE text_requests ADD COLUMN gift_hold_quota INTEGER NOT NULL DEFAULT 0');
     this.assetDir = join(dataDir, 'assets');
     mkdirSync(this.assetDir, { recursive: true });
   }
@@ -543,6 +547,12 @@ export class Store {
     const r = this.db.prepare('UPDATE gift_grants SET remaining_quota = remaining_quota - ? WHERE account_id = ? AND remaining_quota >= ?')
       .run(want, accountId, want);
     return Number(r.changes) === 1 ? want : 0;
+  }
+  /** Give back gift quota that was reserved at hold time but not consumed. */
+  returnGift(accountId: string, quota: number): void {
+    const q = Math.max(0, Math.floor(quota));
+    if (q === 0) return;
+    this.db.prepare('UPDATE gift_grants SET remaining_quota = remaining_quota + ? WHERE account_id = ?').run(q, accountId);
   }
   addGift(accountId: string, quota: number): void {
     this.db.prepare('INSERT INTO gift_grants (account_id, amount_quota, remaining_quota, granted_at, note) VALUES (?,?,?,?,?) ON CONFLICT(account_id) DO UPDATE SET remaining_quota = remaining_quota + excluded.remaining_quota, amount_quota = amount_quota + excluded.amount_quota')

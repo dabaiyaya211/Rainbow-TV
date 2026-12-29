@@ -227,4 +227,53 @@ describe('text AI', () => {
       assert.equal(env.app.store.getGiftGrant(ACCOUNT)!.remaining_quota, 0, 'gift left at zero');
     } finally { await env.stop(); }
   });
+
+  test('two concurrent streaming requests cannot both rely on the same gift: second must hold wallet', async () => {
+    // Wallet balance large enough for both requests' wallet holds.
+    const env = await startTextEnv(mock, {}, 10);
+    try {
+      // Drain the gift to a small remainder: enough to partly cover one request, not two.
+      env.app.store.ensureGiftGrant(ACCOUNT, 2 * Q);
+      env.app.store.db.prepare('UPDATE gift_grants SET remaining_quota = 2000 WHERE account_id = ?').run(ACCOUNT);
+
+      const call = (crid: string) => fetch(env.app.url + '/api/text/chat', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${env.cfg.serviceKey}`, 'x-rainbow-account': ACCOUNT, 'content-type': 'application/json' },
+        body: JSON.stringify({ client_request_id: crid, stream: true, messages: [{ role: 'user', content: 'c' }] }),
+      });
+      // Fire two streaming requests concurrently for the same account.
+      const [r1, r2] = await Promise.all([call('cc1'), call('cc2')]);
+      assert.equal(r1.status, 200);
+      assert.equal(r2.status, 200);
+      await Promise.all([r1.text(), r2.text()]);
+      await new Promise((r) => setTimeout(r, 150));
+
+      const list = await env.call('GET', '/api/text/requests');
+      const rows = list.body.data.filter((x: any) => x.client_request_id === 'cc1' || x.client_request_id === 'cc2');
+      assert.equal(rows.length, 2);
+      const storeRows = rows.map((x: any) => env.app.store.getTextRequest(x.id)!);
+      for (const row of storeRows) assert.equal(row.status, 'succeeded', row.id);
+
+      // Every request must be fully collected: gift_part + wallet_part == charge_quota.
+      // The concurrent-streaming gift bug would leave uncollected quota in the capture ledger.
+      for (const row of storeRows) {
+        assert.ok(row.charge_quota !== null && row.charge_quota > 0, 'charge > 0');
+        assert.equal(
+          row.charge_quota,
+          (row.gift_quota ?? 0) + (row.wallet_quota ?? 0),
+          `charge fully covered by gift+wallet for ${row.id}`,
+        );
+      }
+      // Total wallet parts across both requests must cover everything the gift did not.
+      const giftTotal = storeRows.reduce((a: number, r: any) => a + (r.gift_quota ?? 0), 0);
+      const walletTotal = storeRows.reduce((a: number, r: any) => a + (r.wallet_quota ?? 0), 0);
+      assert.ok(giftTotal > 0, 'some gift should have been consumed');
+      assert.ok(walletTotal > 0, 'wallet must cover what gift cannot');
+      // No request may report uncollected quota in its capture ledger.
+      for (const row of storeRows) {
+        const ledger = env.app.store.textLedgerFor(row.id);
+        for (const e of ledger) assert.ok(!e.note || !e.note.includes('uncollected'), `no uncollected note for ${row.id}`);
+      }
+    } finally { await env.stop(); }
+  });
 });

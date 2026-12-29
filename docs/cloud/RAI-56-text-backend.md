@@ -25,19 +25,33 @@
 ### 计费逻辑
 
 ```
-POST /api/text/chat
-  → 估算输入 token 数 × 单价 + max_output_tokens × 单价 → hold
-  → 若赠送额度够，hold 只取 hold - gift_remaining（可为 0）
-  → 调用上游（sub2api /v1/chat/completions）
-  → 按实际 token 计费：先扣赠送额度，再从 hold 里扣钱包
-  → 多退少补（hold 未用部分退回）
-  → 上游失败 → 释放全部 hold，赠送额度不动
+POST /api/text/chat（持账号锁执行冻结）
+  → 估算输入 token 数（UTF-8 字节数 ÷ 3，对中文保守）× 单价 + max_tokens × 单价 → 预估
+  → 在账号锁内原子扣减赠送额度 min(预估, 剩余赠送)，记为 gift_hold_quota
+  → 钱包冻结 max(0, 预估 - gift_hold_quota)
+    → 钱包余额不足 → 把已扣的赠送额度原路退回，返回 402
+  → 释放账号锁；发起上游请求
+  → 按实际 token 计费：gift_hold 先用，不足部分再从钱包 hold 里扣
+    → 未用完的 gift_hold 退回 gift_grants，未用完的 wallet hold 解冻
+  → 上游失败 → gift_hold 全退、wallet hold 全解冻，赠送池不变
 ```
+
+**并发安全**：赠送额度在冻结阶段就原子扣减，并发的两个请求各自看到扣减后的余额，
+不会出现"都判断不用冻结钱包"的漏洞。账号锁仅持有到请求发出为止，不阻塞流式传输。
+
+### token 估算说明
+
+输入用 UTF-8 字节数 ÷ 3 保守估算（约 1 token/中文字，4 chars/token 英文）。  
+相比旧版 chars/4，对中文长提问少欠费，同时不过度冻结英文用户的钱包。
 
 ### 注册赠送
 
 - 首次使用文字接口时惰性发放，每账号一次，幂等（`gift_grants` 表，`INSERT OR IGNORE`）。
 - 金额读 `pricing.json` 的 `text.gift_usd`，默认 `$2`，热更新无需重启。
+- **注意：当前实现在"首次使用文字功能"时发放，与注册时间无关。**  
+  因此平台上已有账号第一次使用文字功能时也会收到 $2 赠送额度。  
+  如需只给上线后新注册的用户发放，需要在 `accounts` 表里增加注册时间字段做判断。  
+  这是一个产品决策，待老板确认（见文末 §待决定事项）。
 - 管理员可用 `POST /admin/accounts/:id/gift` 追加（例如活动补偿）。
 
 ### 新增数据库表
@@ -184,7 +198,46 @@ POST /api/text/chat { "messages": [...] }
   ✔ insufficient balance -> 402, nothing charged upstream
   ✔ upstream failure releases the whole hold (wallet refunded)
   ✔ streaming request settles with usage from the stream
+  ✔ stream ending without a usage chunk releases the hold and charges nothing
   ✔ unknown model -> 400
+  ✔ partial gift consumption: charge larger than remaining gift uses partial gift then wallet
+  ✔ two concurrent streaming requests cannot both rely on the same gift: second must hold wallet
 ✔ text AI
-总计 66 个测试，全部通过，0 失败。
+总计 69 个测试，全部通过，0 失败。
 ```
+
+---
+
+## 异常状态处理（运营手册）
+
+文字请求可能停在以下非正常状态，需要运营人员处理：
+
+### `needs_review`（`stream_interrupted` / 客户端中途断开）
+
+客户端中途断开流式连接（或流读到一半上游断开）时，请求会进入 `needs_review`，
+此时赠送预留（`gift_hold_quota`）和钱包冻结（`hold_quota`）都还挂着。
+
+处理方法：
+
+1. `GET /admin/text/requests?status=needs_review` 查出待处理请求。
+2. 看上游是否已产生费用（对照上游用量记录或 `text_requests.error_message`）：
+   - 上游确实产生了费用 → 用管理端结算接口按实际用量收尾；
+   - 上游未产生费用 → 调用释放（release）管理端接口，全额退回冻结。
+3. 每次处理后核对 `text_ledger` 中该请求的 hold/capture/release 三行是否配平。
+
+### `wallet_status: unknown`
+
+结算时钱包接口无响应的请求，账本记录 `unknown`。按现有钱包运维手册处理（参考 M4-A 兑换码的 unknown 流程）。
+
+---
+
+## 待决定事项（需老板确认）
+
+赠送额度当前的发放时点是"账号**首次使用文字功能**"，不是"注册"。
+
+- **方案 A（现状）**：所有账号（含上线前的老账号）第一次用文字功能时都收到 $2。实现简单，老用户体验好。
+- **方案 B**：只给上线后新注册的账号发放。需要给账号表加注册时间字段并做判断，老账号永远拿不到赠送。
+
+工程师建议：**方案 A**。理由是文字功能是全新的，所有用户第一次用都算"新用户"，
+体验一致、实现幂等简单；$2 赠送带来的成本可控（按默认单价约够几百次短对话），
+带来的试用转化价值大于成本。若老板希望严格控制赠送成本，再改方案 B。
