@@ -108,7 +108,8 @@ test('account and model list come only from the Rainbow backend', async t => {
   backend.state.hidden.add('tokenfree/wan3-t');
   const { models } = await studio.providers.listModelsWithWarnings({ refresh: true });
   const cloud = models.filter(m => m.providerId === 'opendesign-account').map(m => m.id).sort();
-  assert.deepEqual(cloud, ['opendesign:tokenfree/muse-video-2.0', 'opendesign:tokenfree/seedance-2.5']);
+  // RAI-52: the text tier (deepseek-v4.1-flash) is now sold alongside video models.
+  assert.deepEqual(cloud, ['opendesign:deepseek-v4.1-flash', 'opendesign:tokenfree/muse-video-2.0', 'opendesign:tokenfree/seedance-2.5']);
   // Nothing outside the configured backend was contacted with the Rainbow credential.
   assert.ok(backend.state.requests.every(r => r.startsWith('GET /api/')));
 });
