@@ -108,7 +108,11 @@ test('account and model list come only from the Rainbow backend', async t => {
   backend.state.hidden.add('tokenfree/wan3-t');
   const { models } = await studio.providers.listModelsWithWarnings({ refresh: true });
   const cloud = models.filter(m => m.providerId === 'opendesign-account').map(m => m.id).sort();
-  assert.deepEqual(cloud, ['opendesign:tokenfree/muse-video-2.0', 'opendesign:tokenfree/seedance-2.5']);
+  // RAI-57: text models are now part of the same catalog. Video entries stay, plus the text
+  // tiers the fake backend advertises. Filter to video ids to keep this test focused.
+  const videoOnly = cloud.filter(id => id.includes('tokenfree/'));
+  assert.deepEqual(videoOnly, ['opendesign:tokenfree/muse-video-2.0', 'opendesign:tokenfree/seedance-2.5']);
+  assert.ok(cloud.includes('opendesign:deepseek-v4.1-flash'), 'default text model is listed');
   // Nothing outside the configured backend was contacted with the Rainbow credential.
   assert.ok(backend.state.requests.every(r => r.startsWith('GET /api/')));
 });

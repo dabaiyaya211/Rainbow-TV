@@ -63,6 +63,8 @@ import {
 } from '../providers/opendesign.ts';
 import type { ProviderService } from '../providers/store.ts';
 import { LinkError } from '../providers/link.ts';
+import { rainbowModeEnabled } from '../../shared/rainbow-config.ts';
+import { listRainbowTextModels } from '../providers/rainbow-text.ts';
 import { checkSize, downloadVideo, RemakeError } from './url-ingest.ts';
 import type { RemakeService, UploadedFilePayload } from './service.ts';
 
@@ -111,6 +113,26 @@ function extractJsonObject(raw: string): Record<string, unknown> {
   }
 }
 
+// Rainbow mode: the backend sells a small tier list ('default' | 'premium' plus their upstream ids).
+// Candidates outside that list can never succeed; filter them before trying so we don't burn a round trip.
+let rainbowTextIds: { at: number; ids: Set<string> } | null = null;
+async function rainbowTextModelSet(): Promise<Set<string> | null> {
+  if (!rainbowModeEnabled()) return null;
+  if (rainbowTextIds && Date.now() - rainbowTextIds.at < 60_000) return rainbowTextIds.ids;
+  try {
+    const { models } = await listRainbowTextModels();
+    const ids = new Set<string>();
+    for (const m of models) {
+      ids.add(m.id);
+      if (m.upstreamModel) ids.add(m.upstreamModel);
+    }
+    rainbowTextIds = { at: Date.now(), ids };
+    return ids;
+  } catch {
+    return null; // on failure, don't filter — the backend will say what's wrong
+  }
+}
+
 async function callLinkLlmJson(
   providers: ProviderService, messages: OpenDesignChatMessage[],
   models: string[],
@@ -118,7 +140,9 @@ async function callLinkLlmJson(
   timeout?: number,
 ): Promise<{ data: Record<string, unknown>; modelUsed: string }> {
   let lastError: unknown;
-  for (const model of models) {
+  const allowed = await rainbowTextModelSet();
+  const candidates = allowed ? models.filter((m) => allowed.has(m) || allowed.has(`opendesign:${m}`)) : models;
+  for (const model of candidates.length ? candidates : models.slice(0, 1)) {
     try {
       const res = await providers.generateAdaptationText({
         model,
@@ -131,7 +155,10 @@ async function callLinkLlmJson(
       if (!res.content?.trim()) {
         throw new Error(`Empty response from ${model}`);
       }
-      return { data: extractJsonObject(res.content), modelUsed: `opendesign:${model}` };
+      // Rainbow mode: modelUsed is shown to customers (analysis header, draft cards). It must not
+      // leak the internal provider prefix; the upstream model id the backend used is what to show.
+      const usedModel = rainbowModeEnabled() ? model : `opendesign:${model}`;
+      return { data: extractJsonObject(res.content), modelUsed: usedModel };
     } catch (error) {
       lastError = error;
     }
@@ -1103,7 +1130,12 @@ export class AdaptService {
     ];
     // Let the writer rework the whole scene if its projected runtime does
     // not fit. Never drop the final shots or silently speed up dialogue.
-    const writers = sceneMode && analysis.modelUsed === 'opendesign:' + READER && await availableReader(this.providers)
+    // modelUsed has no 'opendesign:' prefix in Rainbow mode (see callLinkLlmJson),
+    // so compare against the bare READER id there.
+    const usedReader = rainbowModeEnabled()
+      ? analysis.modelUsed === READER
+      : analysis.modelUsed === 'opendesign:' + READER;
+    const writers = sceneMode && usedReader && await availableReader(this.providers)
       ? [READER, ...SCRIPT_MODEL_CANDIDATES] : SCRIPT_MODEL_CANDIDATES;
     let result = await this.generate(messages, writers, sceneMode ? 10000 : 16384);
     for (let attempt = 0; ; attempt++) {

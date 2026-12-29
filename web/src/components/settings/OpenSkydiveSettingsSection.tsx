@@ -15,6 +15,7 @@ import { Button } from 'open-design-ui/button';
 import { getHost, nativePermissions, relaunchAndReturn, type NativePermissionSnapshot } from '../../host';
 import { useI18n } from '../../store/useI18n';
 import { useAppStore } from '../../store/useAppStore';
+import { formatBalance } from '../../utils/accountBilling';
 import { LazyStyle } from '../common/LazyStyle';
 import voiceCss from '@/components/voice/voiceStyles';
 import { shortcutHint, voiceShortcutLabel } from '@/utils/canvasInput';
@@ -36,6 +37,24 @@ function formatSize(mb: number | null): string {
   if (mb === null) return '—';
   if (mb >= 1024) return `${(mb / 1024).toFixed(1)} GB`;
   return `${Math.round(mb)} MB`;
+}
+
+// RAI-57: Rainbow text AI balance + one-time gift. Show what the backend reports; fall back to
+// the generic "uses your account balance" copy when there's no billing payload yet.
+function visionBalanceLabel(
+  billing: { balanceUsd: number; balanceCnyFen?: number; giftRemainingQuota?: number; giftGranted?: boolean } | undefined | null,
+  t: { visionTextAiBalance: (balance: string, gift: string) => string; visionTextAiBalanceOnly: (balance: string) => string; visionTextAiGiftOnly: (gift: string) => string; visionBalance: string; visionTextAiFallback: string },
+): string {
+  if (!billing) return t.visionTextAiFallback;
+  const balance = formatBalance(billing);
+  const hasBalance = balance !== '—';
+  const hasGift = typeof billing.giftRemainingQuota === 'number' && billing.giftRemainingQuota > 0;
+  if (hasBalance && hasGift) {
+    return t.visionTextAiBalance(balance, String(billing.giftRemainingQuota));
+  }
+  if (hasBalance) return t.visionTextAiBalanceOnly(balance);
+  if (hasGift) return t.visionTextAiGiftOnly(String(billing.giftRemainingQuota));
+  return t.visionTextAiFallback;
 }
 
 export function OpenSkydiveSettingsSection() {
@@ -493,7 +512,7 @@ export function OpenSkydiveSettingsSection() {
                   ? t.visionNotOpenDesc
                   : rainbowModeEnabled()
                   ? accountStatus?.signedIn
-                    ? t.visionBalance
+                    ? visionBalanceLabel(accountStatus.billing, t)
                     : t.visionSignIn
                   : accountStatus?.signedIn
                   ? isZh

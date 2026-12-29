@@ -181,20 +181,22 @@ test('canvas "no model" reasons never say OpenDesign or offer to configure your 
   assert.equal(rainbowizeAccountWording(samples[0]), samples[0], 'official wording is untouched with Rainbow mode off');
 });
 
-// RAI-35: the owner's screenshot. In Rainbow mode the text AI gateway is not connected; "start breakdown" must not
-// say "OpenDesign Link HTTP 401 … 请重新登录 OpenDesign" (the customer IS signed in) and must not contact any old service.
-test('short-drama breakdown in Rainbow mode says the feature is not open yet, in plain Chinese, without any old brand or outside call (RAI-35)', async t => {
+// RAI-35 → RAI-57: the text AI gateway is now wired to the Rainbow backend (`/api/text/v1/*`).
+// Breakdown must reach that gateway and never touch the old OpenDesign cloud. The fake backend
+// answers 'hello from fake text', which is not valid JSON, so the request fails downstream — the
+// test still asserts the call went to the right place and no old brand leaked into the error.
+test('short-drama breakdown in Rainbow mode reaches the Rainbow text gateway, never the old cloud (RAI-57)', async t => {
   const { studio, cloud, backend } = await setup(t, 'on', true);
   const before = backend.state.requests.length;
   const res = await studio.app.request('/api/remake/adapt/analyze', {
     method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ storyText: '一个雨夜，旧友重逢，彼此都藏着一个秘密。'.repeat(4), title: 'RAI-35' }),
+    body: JSON.stringify({ storyText: '一个雨夜，旧友重逢，彼此都藏着一个秘密。'.repeat(4), title: 'RAI-57' }),
   });
   const body = await res.json() as { error?: { code?: string; message?: string } | string; code?: string; message?: string };
   const text = JSON.stringify(body);
-  assert.notEqual(res.status, 201, text);
   assert.doesNotMatch(text, /OpenDesign|OpenTV|Vela|HTTP 401|Sign in to/i, text);
-  assert.match(text, /内测期间暂未开放/, text);
   assert.deepEqual(cloud.hits, [], 'the old cloud is never called');
-  assert.equal(backend.state.requests.slice(before).some(r => /chat|completions|models\/text/i.test(String(r))), false, 'no text request is sent to the Rainbow backend either');
+  // RAI-57: the request must hit the Rainbow text endpoints (models and/or chat completions).
+  const textCalls = backend.state.requests.slice(before).filter(r => r.includes('/api/text/v1/'));
+  assert.ok(textCalls.length > 0, `expected /api/text/v1 calls, got: ${JSON.stringify(backend.state.requests.slice(before))}`);
 });

@@ -18,6 +18,7 @@ import type { OpenDesignVideoOptions } from './opendesign-video-options.ts';
 import type { AccountStatus, ModelDescriptor, ModelModality, VideoOrder } from '../../shared/types.ts';
 import { RAINBOW_DEFAULT_API_URL, rainbowModeEnabled } from '../../shared/rainbow-config.ts';
 import { clearRainbowToken, loadRainbowToken, saveRainbowToken } from './rainbow-session.ts';
+import { getRainbowTextAccount, listRainbowTextModels, toRainbowTextDescriptor } from './rainbow-text.ts';
 
 const ACCOUNT_TTL_MS = 30_000;
 const MODELS_TTL_MS = 60_000;
@@ -94,7 +95,7 @@ export function isRainbowAccountEnabled(): boolean {
 }
 
 /** Settings plus the customer's saved session token (a token from the environment is for development only). */
-async function requireConfig(): Promise<RainbowConfig> {
+export async function requireConfig(): Promise<RainbowConfig> {
   const cfg = readRainbowConfig(process.env, RAINBOW_DEFAULT_API_URL);
   if (!cfg) throw new Error('Rainbow account channel is not configured.');
   const stored = await loadRainbowToken(cfg.apiUrl);
@@ -229,7 +230,22 @@ export async function getRainbowAccountStatus(forceRefresh = false): Promise<Acc
     displayName: str(body.display_name) ?? str(body.username) ?? `Rainbow 账户 ${accountId}`,
     ...(str(body.email) ? { email: str(body.email) } : {}),
     personalWithoutWorkspace: true,
-    ...(balanceUsd !== undefined ? { billing: { balanceUsd, ...(balanceCnyFen !== undefined ? { balanceCnyFen } : {}), source: 'personal_summary' as const, updatedAt: checkedAt } } : {}),
+    ...(balanceUsd !== undefined ? {
+      billing: await (async () => {
+        // RAI-57: also pull text AI balance + gift quota so the UI can show both.
+        const textAccount = await getRainbowTextAccount().catch(() => null);
+        return {
+          balanceUsd,
+          ...(balanceCnyFen !== undefined ? { balanceCnyFen } : {}),
+          ...(textAccount?.balanceQuota !== undefined ? { balanceQuota: textAccount.balanceQuota } : {}),
+          ...(textAccount?.quotaPerUsd !== undefined ? { quotaPerUsd: textAccount.quotaPerUsd } : {}),
+          ...(textAccount?.grant?.remainingQuota !== undefined ? { giftRemainingQuota: textAccount.grant.remainingQuota } : {}),
+          ...(textAccount?.grant?.granted ? { giftGranted: true } : {}),
+          source: 'personal_summary' as const,
+          updatedAt: checkedAt,
+        };
+      })(),
+    } : {}),
     accountScope: accountScope.scope,
     connectorInstalled: true,
     checkedAt,
@@ -476,18 +492,32 @@ export async function listRainbowCatalog(forceRefresh = false, signal?: AbortSig
 export async function listRainbowModelsWithWarnings(forceRefresh = false, modality?: ModelModality) {
   const status = await getRainbowAccountStatus(false);
   if (!status.signedIn) return { models: [] as ModelDescriptor[], warnings: [] };
-  if (modality && modality !== 'video') return { models: [] as ModelDescriptor[], warnings: [] };
-  try {
-    return { models: (await listRainbowCatalog(forceRefresh)).map(toRainbowDescriptor), warnings: [] };
-  } catch (error) {
-    return {
-      models: [] as ModelDescriptor[],
-      warnings: [{
-        providerId: PROVIDER_ID, modality: 'video' as ModelModality, code: 'media_catalog_failed' as const,
+  const wantsVideo = !modality || modality === 'video';
+  const wantsText = !modality || modality === 'text';
+  const models: ModelDescriptor[] = [];
+  const warnings: { providerId: string; modality?: ModelModality; code: 'media_catalog_failed' | 'text_catalog_failed'; message: string }[] = [];
+  if (wantsVideo) {
+    try {
+      models.push(...(await listRainbowCatalog(forceRefresh)).map(toRainbowDescriptor));
+    } catch (error) {
+      warnings.push({
+        providerId: PROVIDER_ID, modality: 'video', code: 'media_catalog_failed',
         message: `Rainbow 模型列表加载失败：${error instanceof Error ? error.message : String(error)}`,
-      }],
-    };
+      });
+    }
   }
+  if (wantsText) {
+    try {
+      const { models: textModels } = await listRainbowTextModels(forceRefresh);
+      models.push(...textModels.map(toRainbowTextDescriptor));
+    } catch (error) {
+      warnings.push({
+        providerId: PROVIDER_ID, modality: 'text', code: 'text_catalog_failed',
+        message: `Rainbow 文字模型列表加载失败：${error instanceof Error ? error.message : String(error)}`,
+      });
+    }
+  }
+  return { models, warnings };
 }
 
 // ---------- video ----------
